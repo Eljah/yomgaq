@@ -13,6 +13,8 @@ import org.locationtech.jts.index.strtree.STRtree;
 import org.yomgaq.geo.Geo;
 import org.yomgaq.graph.Graph;
 import org.yomgaq.graph.Status;
+import org.yomgaq.gis.RasterTileService;
+import org.yomgaq.gis.WmsService;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,11 +34,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-/** Read-only HTTP interface over one completed analysis; no remote requests or report mutations. */
+/** HTTP GIS over a completed analysis. Only the derived raster cache is written. */
 public final class ReportServer {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> LAYERS = Set.of("city", "districts", "cells", "buildings", "entrances", "network", "roads", "transit", "gaps");
@@ -55,6 +59,8 @@ public final class ReportServer {
     private final int minimumDetourPairs = Integer.parseInt(System.getProperty("yomgaq.map.minimumDetourPairs", "5"));
     private final Map<String, Integer> entrances = new LinkedHashMap<>();
     private final Graph graph = new Graph();
+    private volatile WmsService wms;
+    private volatile RasterTileService raster;
     /** A few layers, not a second full copy of every city layer, remain in memory. */
     private final LinkedHashMap<String, LayerData> cache = new LinkedHashMap<>(8, .75f, true);
 
@@ -80,14 +86,25 @@ public final class ReportServer {
         ReportServer application = new ReportServer(reportDirectory);
         HttpServer server = HttpServer.create(new InetSocketAddress(bind, port), 64);
         AtomicInteger sequence = new AtomicInteger();
-        server.setExecutor(Executors.newFixedThreadPool(4, task -> {
+        ExecutorService executor = Executors.newFixedThreadPool(4, task -> {
             Thread worker = new Thread(task, "yomgaq-http-" + sequence.incrementAndGet());
             worker.setDaemon(true);
             return worker;
-        }));
+        });
+        server.setExecutor(executor);
         server.createContext("/", application::handle);
         server.start();
-        return server;
+        return new ManagedServer(server, executor, application);
+    }
+
+    private synchronized WmsService wms() throws IOException {
+        if (wms == null) wms = new WmsService(reportDirectory);
+        return wms;
+    }
+
+    private synchronized RasterTileService raster() throws IOException {
+        if (raster == null) raster = new RasterTileService(reportDirectory, graph, entrances);
+        return raster;
     }
 
     private void loadGraph(Path path) throws IOException {
@@ -133,11 +150,17 @@ public final class ReportServer {
             }
             String path = exchange.getRequestURI().getPath();
             Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
+            if (path.startsWith("/tiles/")) { rasterImage(exchange, path, query); return; }
             switch (path) {
                 case "/api/health" -> sendJson(exchange, 200, Map.of("status", "ok", "application", "yomgaq", "graphVertices", graph.vertices.size(), "graphEdges", graph.edges.size()));
                 case "/api/summary" -> sendJson(exchange, 200, summaryView());
                 case "/api/layer" -> sendJson(exchange, 200, layer(query));
                 case "/api/route" -> sendJson(exchange, 200, route(query));
+                case "/wms" -> wms(exchange, query);
+                case "/api/raster/summary" -> sendJson(exchange, 200, raster().summary(profile(query.getOrDefault("profile", "POTENTIAL"))));
+                case "/api/raster/status" -> sendJson(exchange, 200, raster().status(profile(query.getOrDefault("profile", "POTENTIAL")),
+                        RasterTileService.integer(query.getOrDefault("cellPixels", "64")), query.get("tiles")));
+                case "/api/raster/cell" -> rasterCell(exchange, query);
                 default -> staticResource(exchange, path);
             }
         } catch (IllegalArgumentException error) {
@@ -151,6 +174,35 @@ public final class ReportServer {
         } finally {
             exchange.close();
         }
+    }
+
+    private void wms(HttpExchange exchange, Map<String, String> query) throws IOException {
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        if (host == null || host.length() > 255 || !host.matches("[A-Za-z0-9.\\[\\]:-]+")) host = "localhost:" + exchange.getLocalAddress().getPort();
+        WmsService.Response response = wms().request(query, "http://" + host + "/wms");
+        exchange.getResponseHeaders().set("Cache-Control", response.cacheable() ? "no-cache" : "no-store");
+        send(exchange, response.status(), response.contentType(), response.body());
+    }
+
+    private void rasterImage(HttpExchange exchange, String path, Map<String, String> query) throws IOException {
+        String[] parts = path.split("/", -1);
+        if (parts.length != 7 || !parts[6].endsWith(".png")) throw new IllegalArgumentException("Tile URL must be /tiles/layer/profile/z/x/y.png");
+        RasterTileService.ImageResponse response = raster().tile(parts[2], profile(parts[3]), RasterTileService.integer(parts[4]),
+                RasterTileService.integer(parts[5]), RasterTileService.integer(parts[6].substring(0, parts[6].length() - 4)),
+                RasterTileService.integer(query.getOrDefault("cellPixels", "64")));
+        exchange.getResponseHeaders().set("Cache-Control", response.ready() ? "no-cache" : "no-store");
+        exchange.getResponseHeaders().set("X-Yomgaq-Dataset", response.datasetId());
+        exchange.getResponseHeaders().set("X-Yomgaq-Tile-State", response.ready() ? "ready" : response.status() == 202 ? "pending" : "error");
+        if (!response.ready()) exchange.getResponseHeaders().set("Retry-After", "2");
+        send(exchange, response.status(), "image/png", response.body());
+    }
+
+    private void rasterCell(HttpExchange exchange, Map<String, String> query) throws IOException {
+        RasterTileService.ApiResponse response = raster().cell(required(query, "layer"), profile(query.getOrDefault("profile", "POTENTIAL")),
+                RasterTileService.integer(required(query, "z")), RasterTileService.integer(required(query, "x")), RasterTileService.integer(required(query, "y")),
+                RasterTileService.integer(required(query, "column")), RasterTileService.integer(required(query, "row")),
+                RasterTileService.integer(query.getOrDefault("cellPixels", "64")));
+        sendJson(exchange, response.status(), response.body());
     }
 
     private ObjectNode layer(Map<String, String> query) throws IOException {
@@ -341,7 +393,7 @@ public final class ReportServer {
         headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
         headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         headers.set("Vary", "Accept-Encoding");
-        boolean gzip = bytes.length > 1024 && exchange.getRequestHeaders().getFirst("Accept-Encoding") != null
+        boolean gzip = !type.equals("image/png") && bytes.length > 1024 && exchange.getRequestHeaders().getFirst("Accept-Encoding") != null
                 && exchange.getRequestHeaders().getFirst("Accept-Encoding").toLowerCase(Locale.ROOT).contains("gzip");
         if (gzip) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -357,13 +409,13 @@ public final class ReportServer {
 
     private static Map<String, String> query(String raw) {
         if (raw == null || raw.isBlank()) return Map.of();
-        if (raw.length() > 4096) throw new IllegalArgumentException("Слишком длинный запрос");
+        if (raw.length() > 8192) throw new IllegalArgumentException("Слишком длинный запрос");
         String[] parts = raw.split("&"); if (parts.length > 16) throw new IllegalArgumentException("Слишком много параметров");
         Map<String, String> result = new LinkedHashMap<>();
         for (String part : parts) {
             String[] pair = part.split("=", 2);
             String key = URLDecoder.decode(pair[0], StandardCharsets.UTF_8), value = pair.length == 2 ? URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "";
-            if (key.length() > 40 || value.length() > 1024 || result.putIfAbsent(key, value) != null) throw new IllegalArgumentException("Некорректные или повторяющиеся параметры");
+            if (key.length() > 40 || value.length() > 4096 || result.putIfAbsent(key, value) != null) throw new IllegalArgumentException("Некорректные или повторяющиеся параметры");
         }
         return result;
     }
@@ -405,6 +457,23 @@ public final class ReportServer {
     }
 
     private record IndexedFeature(int order, ObjectNode feature, Envelope envelope) { }
+    /** Closing a server also interrupts queued exact calculations and releases its workers. */
+    private static final class ManagedServer extends HttpServer {
+        private final HttpServer delegate;
+        private final ExecutorService executor;
+        private final ReportServer application;
+        ManagedServer(HttpServer delegate, ExecutorService executor, ReportServer application) { this.delegate = delegate; this.executor = executor; this.application = application; }
+        @Override public void bind(InetSocketAddress address, int backlog) throws IOException { delegate.bind(address, backlog); }
+        @Override public void start() { delegate.start(); }
+        @Override public void setExecutor(Executor executor) { delegate.setExecutor(executor); }
+        @Override public Executor getExecutor() { return delegate.getExecutor(); }
+        @Override public void stop(int delay) { delegate.stop(delay); if (application.raster != null) application.raster.close(); executor.shutdownNow(); }
+        @Override public com.sun.net.httpserver.HttpContext createContext(String path, com.sun.net.httpserver.HttpHandler handler) { return delegate.createContext(path, handler); }
+        @Override public com.sun.net.httpserver.HttpContext createContext(String path) { return delegate.createContext(path); }
+        @Override public void removeContext(String path) { delegate.removeContext(path); }
+        @Override public void removeContext(com.sun.net.httpserver.HttpContext context) { delegate.removeContext(context); }
+        @Override public InetSocketAddress getAddress() { return delegate.getAddress(); }
+    }
     private static final class LayerData {
         private final List<IndexedFeature> features = new ArrayList<>();
         private final STRtree index = new STRtree();

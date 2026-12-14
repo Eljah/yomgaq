@@ -1,0 +1,160 @@
+{
+  "profile": "WALK",
+  "datasetId": "75dd7449cff9c6b74725066d",
+  "analysisVersion": "yomgaq-raster-2",
+  "walking": {
+    "profile": "WALK",
+    "transit": false,
+    "islandCount": 8326,
+    "networkIslandCount": 4627,
+    "isolatedEntranceIslands": 3699,
+    "entranceCount": 15102,
+    "largestIslandId": 14787,
+    "largestIslandEntrances": 10518,
+    "largestIslandBy": "physicalLengthM, then entrances, then vertices, then ascending id",
+    "mergedWalkingIslands": 0,
+    "mergedWalkingIslandsDefinition": "sum(max(0, walkingComponents - 1))",
+    "physicalLengthM": 4636891.557742929,
+    "crossComponentPhysicalLengthM": 0.0,
+    "physicalLengthDefinition": "Internal permitted pedestrian Edge lengths, counted once; excludes transit and entrance/platform connectors",
+    "hasPhysicalNetworkDefinition": "At least one incident permitted physical edge, including directed edges crossing SCCs"
+  },
+  "transit": {
+    "profile": "WALK",
+    "transit": true,
+    "islandCount": 8270,
+    "networkIslandCount": 4571,
+    "isolatedEntranceIslands": 3699,
+    "entranceCount": 15102,
+    "largestIslandId": 10132,
+    "largestIslandEntrances": 10584,
+    "largestIslandBy": "physicalLengthM, then entrances, then vertices, then ascending id",
+    "mergedWalkingIslands": 56,
+    "mergedWalkingIslandsDefinition": "sum(max(0, walkingComponents - 1))",
+    "physicalLengthM": 4636891.557742929,
+    "crossComponentPhysicalLengthM": 0.0,
+    "physicalLengthDefinition": "Internal permitted pedestrian Edge lengths, counted once; excludes transit and entrance/platform connectors",
+    "hasPhysicalNetworkDefinition": "At least one incident permitted physical edge, including directed edges crossing SCCs"
+  },
+  "comparison": {
+    "individualTransportNotModelled": true,
+    "transitIslands": 8270,
+    "walkingIslands": 8326,
+    "remainingEntranceIslands": 3947,
+    "mergedWalkingIslands": 56
+  },
+  "palette": {
+    "elbow": {
+      "missingRoute": "red diagonal hatch",
+      "greenAt": 1,
+      "yellowAt": 2,
+      "redAt": 3,
+      "noPairs": "gray/transparent"
+    },
+    "connectivity": {
+      "redAtM": 20,
+      "greenAtM": 5000000,
+      "measure": "internal physical pedestrian length in metres",
+      "scale": "logarithmic"
+    }
+  },
+  "cellPixels": 64,
+  "cellPixelsOptions": [
+    32,
+    64,
+    128
+  ],
+  "minIndexZoom": 12,
+  "maxZoom": 19,
+  "pairDefinition": "All ordered pairs of different entrance IDs in each square cell; full-city paths; no public transport in either elbow index",
+  "sampling": false,
+  "unlocatedEntrances": 0,
+  "context": {
+    "source": "OpenStreetMap",
+    "attribution": "© OpenStreetMap contributors",
+    "license": "ODbL-1.0",
+    "copyrightUrl": "https://www.openstreetmap.org/copyright",
+    "snapshot": "2026-12-13T00:02:44Z",
+    "generatedAt": "2026-12-14T08:21:26.178335706Z",
+    "boundaryRelation": 367666,
+    "boundaryName": "городской округ Казань",
+    "contextGeometryComplete": false,
+    "warnings": [
+      "OSM_CONTEXT_INCOMPLETE_GEOMETRY"
+    ],
+    "selection": "Original highway, railway and waterway ways regardless of access; linear natural features, closed water, landuse and natural areas and complete area relations. Buildings are supplied separately. Geometry is clipped to the city boundary.",
+    "counts": {
+      "candidateWays": 67345,
+      "candidateRelations": 547,
+      "exportedWays": 64548,
+      "exportedRelations": 541,
+      "outsideRelations": 2,
+      "unwrittenWays": 2794,
+      "suppressedMemberAreas": 98,
+      "features": 65158,
+      "featuresByKind": {
+        "natural": 3348,
+        "landuse": 4367,
+        "water": 290,
+        "highway": 55561,
+        "railway": 1307,
+        "waterway": 285
+      },
+      "skippedGeometryEvents": 9
+    },
+    "skippedGeometryByReason": {
+      "relation:incomplete_or_invalid_polygon": 4,
+      "way:missing_nodes": 3,
+      "way:open_area_way": 1,
+      "way:invalid_or_unclippable_area": 1
+    },
+    "skippedGeometryExamples": [
+      {
+        "id": "relation:116061",
+        "reason": "incomplete_or_invalid_polygon",
+        "detail": "Boundary 116061 refers to missing OSM way 280192413"
+      },
+      {
+        "id": "relation:2101875",
+        "reason": "incomplete_or_invalid_polygon",
+        "detail": "Boundary 2101875 refers to missing OSM way 872970600"
+      },
+      {
+        "id": "relation:9569784",
+        "reason": "incomplete_or_invalid_polygon",
+        "detail": "Invalid geometry in relation 9569784: Self-intersection at or near point (49.178065800000006, 55.91697370000001, NaN)"
+      },
+      {
+        "id": "relation:19382824",
+        "reason": "incomplete_or_invalid_polygon",
+        "detail": "Inner ring is not covered by an outer shell in relation 19382824"
+      },
+      {
+        "id": "way:175908806",
+        "reason": "missing_nodes",
+        "detail": "Way 175908806 refers to missing OSM node 300940901"
+      },
+      {
+        "id": "way:253462722",
+        "reason": "missing_nodes",
+        "detail": "Way 253462722 refers to missing OSM node 2593869888"
+      },
+      {
+        "id": "way:371363775",
+        "reason": "missing_nodes",
+        "detail": "Way 371363775 refers to missing OSM node 14417381449"
+      },
+      {
+        "id": "way:1396077223",
+        "reason": "open_area_way",
+        "detail": "Area geometry is not a closed ring"
+      },
+      {
+        "id": "way:1422133191",
+        "reason": "invalid_or_unclippable_area",
+        "detail": "Invalid polygon ring"
+      }
+    ]
+  },
+  "notice": "Remaining gaps mean no modelled pedestrian/public-transport connection. Car access and available accessible taxis are not verified. POTENTIAL includes unknown accessibility evidence."
+}

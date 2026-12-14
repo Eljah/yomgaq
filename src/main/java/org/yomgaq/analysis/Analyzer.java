@@ -89,7 +89,7 @@ public final class Analyzer {
         Map<String,Long> edgeStatus=new LinkedHashMap<>(),entryStatus=new LinkedHashMap<>();
         for(Status s:Status.values()){edgeStatus.put(s.name(),graph.edges.stream().filter(e->!graph.disabled.get(e.id())&&!e.kind().equals("transit")&&e.status()==s).count());entryStatus.put(s.name(),places.entrances.stream().filter(e->e.status==s).count());}
         counts.put("edgeStatuses",edgeStatus);counts.put("entranceStatuses",entryStatus);
-        summary.put("application","yomgaq");summary.put("version","0.1.0");summary.put("city",city.name());summary.put("boundaryRelation",city.relationId());summary.put("generatedAt",Instant.now().toString());summary.put("snapshot",data.metadata.getOrDefault("osmTimestamp","unknown"));summary.put("source",source());
+        summary.put("application","yomgaq");summary.put("version","0.2.0");summary.put("city",city.name());summary.put("boundaryRelation",city.relationId());summary.put("generatedAt",Instant.now().toString());summary.put("snapshot",data.metadata.getOrDefault("osmTimestamp","unknown"));summary.put("source",source());
         Envelope envelope=city.envelope();summary.put("bounds",List.of(envelope.getMinX(),envelope.getMinY(),envelope.getMaxX(),envelope.getMaxY()));
         summary.put("counts",counts);summary.put("metrics",global);summary.put("districts",districtStats);summary.put("policy",config);summary.put("extraction",data.metadata);
         summary.put("rejectedBuildingRelations",places.rejectedRelations);

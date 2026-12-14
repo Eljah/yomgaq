@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.yomgaq.graph.Graph;
 import org.yomgaq.graph.Status;
+import org.yomgaq.gis.WebMercator;
 
 import java.io.OutputStream;
 import java.net.URI;
@@ -72,6 +73,55 @@ class ReportServerTest {
         assertTrue(page.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
         assertEquals(200, get("/vendor/leaflet/leaflet.js").statusCode());
         assertEquals(200, get("/style.css").statusCode());
+    }
+
+    @Test void servesWmsAndExactRasterTilesAndReusesFinishedCache() throws Exception {
+        var p = WebMercator.pixel(49.10, 55.80, 12);
+        int x = (int) (p.x / 256), y = (int) (p.y / 256), column = (int) (p.x % 256 / 64), row = (int) (p.y % 256 / 64);
+        JsonNode summary = json("/api/raster/summary?profile=POTENTIAL");
+        assertFalse(summary.path("sampling").asBoolean(true));
+        assertEquals(1, summary.path("unlocatedEntrances").asInt());
+        assertTrue(summary.path("walking").path("islandCount").asInt() >= 2);
+        String key = "12/" + x + "/" + y;
+        String tile = "/tiles/elbow_walk/POTENTIAL/" + key + ".png?cellPixels=64";
+        var initial = client.send(HttpRequest.newBuilder(URI.create(base + tile)).build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertTrue(initial.statusCode() == 202 || initial.statusCode() == 200);
+        assertEquals(256, javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(initial.body())).getWidth());
+        String status = "";
+        long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (!status.equals("ready") && System.nanoTime() < end) {
+            status = json("/api/raster/status?profile=POTENTIAL&cellPixels=64&tiles=" + key).path("tiles").get(0).path("status").asText();
+            assertNotEquals("error", status); if (!status.equals("ready")) Thread.sleep(10);
+        }
+        assertEquals("ready", status);
+        String cellUrl = "/api/raster/cell?layer=elbow_walk&profile=POTENTIAL&z=12&x=" + x + "&y=" + y + "&column=" + column + "&row=" + row + "&cellPixels=64";
+        JsonNode cell = json(cellUrl).path("cell");
+        assertTrue(cell.path("entrances").asInt() >= 2);
+        long n = cell.path("entrances").asLong();
+        assertEquals(n * (n - 1), cell.path("orderedPairs").asLong());
+        assertEquals(1.0, cell.path("meanDisabilityToWalk").asDouble(), 1e-10);
+        var finished = client.send(HttpRequest.newBuilder(URI.create(base + tile)).header("Accept-Encoding", "gzip").build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, finished.statusCode());
+        assertEquals("image/png", finished.headers().firstValue("Content-Type").orElse(""));
+        assertFalse(finished.headers().firstValue("Content-Encoding").isPresent(), "PNG should not be gzip wrapped");
+        for (String layer : List.of("elbow_air", "connectivity", "connectivity_transit")) {
+            var image = client.send(HttpRequest.newBuilder(URI.create(base + "/tiles/" + layer + "/POTENTIAL/" + key + ".png")).build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, image.statusCode()); assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(image.body())));
+        }
+        assertEquals(400, get("/tiles/elbow_walk/WALK/" + key + ".png").statusCode());
+        assertEquals(400, get("/tiles/elbow_walk/POTENTIAL/11/0/0.png").statusCode());
+        assertEquals(400, get("/tiles/connectivity/POTENTIAL/12/4096/0.png").statusCode());
+        assertEquals(400, get(cellUrl.replace("column=" + column, "column=4")).statusCode());
+        var caps = get("/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0");
+        assertEquals(200, caps.statusCode()); assertTrue(caps.body().contains("osm_technical"));
+        assertEquals(400, get("/wms?REQUEST=GetMap&LAYERS=unknown").statusCode());
+        server.stop(0); server = ReportServer.start(directory, "127.0.0.1", 0); base = "http://127.0.0.1:" + server.getAddress().getPort();
+        var cached = client.send(HttpRequest.newBuilder(URI.create(base + tile)).build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, cached.statusCode()); assertArrayEquals(finished.body(), cached.body());
+        assertEquals(cell.path("orderedPairs").asLong(), json(cellUrl).path("cell").path("orderedPairs").asLong());
+        JsonNode cachedState = json("/api/raster/status?profile=POTENTIAL&cellPixels=64&tiles=" + key).path("tiles").get(0);
+        assertTrue(cachedState.path("totalSources").asInt() >= 2);
+        assertEquals(cachedState.path("totalSources").asInt(), cachedState.path("doneSources").asInt());
     }
 
     @Test void filtersViewportAndKeepsProfileLayersIndependent() throws Exception {

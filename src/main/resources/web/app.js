@@ -1,51 +1,51 @@
 'use strict';
 
-/* Yomgaq: local GeoJSON layers. No external map requests until the user enables tiles. */
+/* Local WMS context + exact raster analysis. No external basemap requests. */
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const TILE_SIZE = 256, POLL_MS = 2000, STATUS_BATCH = 24;
   const state = {
-    summary: null, profile: 'STRICT', metric: 'connectivity', islandColors: false, tab: 'overview', layers: new Map(), controllers: new Map(),
-    enabled: new Set(['districts', 'roads', 'network', 'buildings', 'entrances']),
+    summary: null, rasterSummary: null, profile: 'POTENTIAL', analysisLayer: 'connectivity', cellPixels: 64, opacity: .8,
+    tab: 'overview', enabled: new Set(), layers: new Map(), controllers: new Map(), entranceFeatures: [],
     from: null, to: null, picking: null, routeController: null, routeVersion: 0,
-    districtFeatures: new Map(), entranceFeatures: [], layerProfiles: new Map(), cityBounds: null, initialFit: false, requestCount: 0, failures: new Set(),
+    cityBounds: null, initialFit: false, interacted: false, moving: false, requests: 0, failures: new Set(),
+    raster: null, rasterGeneration: 0, rasterTiles: new Map(), tileStates: new Map(), tileRevisions: new Map(),
+    pollTimer: null, statusController: null, pollError: '', minIndexZoom: 12, maxZoom: 19,
+    summaryController: null, rasterSummaryController: null, datasetKey: null,
+    selectedCell: null, cellController: null, basePending: new Set(), baseErrors: new Set(),
   };
   const colors = { CONFIRMED: '#20866e', UNKNOWN: '#bb8b34', LIMITED: '#ca7651', BLOCKED: '#bd5360', UNCONNECTED: '#bd5360' };
   const statusNames = { CONFIRMED: 'По сведениям доступно', UNKNOWN: 'Недостаточно сведений', LIMITED: 'Есть ограничения', BLOCKED: 'Известный барьер', UNCONNECTED: 'Нет подключения к графу' };
-  const layerNames = { districts: 'районы', cells: 'квартальная сетка', roads: 'улицы', network: 'пешеходная сеть', buildings: 'здания', entrances: 'входы', transit: 'транспорт', gaps: 'разрывы' };
-  const minimumZoom = { districts: 0, cells: 12, roads: 0, network: 12, buildings: 15, entrances: 16, transit: 12, gaps: 14 };
+  const profileNames = { STRICT: 'строгий', POTENTIAL: 'потенциальный', ASSISTED: 'с помощью', WALK: 'обычная ходьба' };
   const profileNotes = {
-    STRICT: 'Проходы с неизвестными условиями исключены. Работоспособность лифта требует актуальных сведений.',
-    POTENTIAL: 'Включены проходы с неизвестными условиями. Этот сценарий показывает возможную связь и требует проверки.',
-    ASSISTED: 'Дополнительно включены проходы с ограничениями. Необходимая помощь и возможность прохода требуют проверки.',
-    WALK: 'Сравнение с обычной ходьбой, включая лестницы. Такой маршрут не считается инклюзивным.',
+    STRICT: 'Неизвестные и ограниченные проходы исключены. Для лифта нужны актуальные сведения о работе.',
+    POTENTIAL: 'Включены проходы с неизвестными условиями. Их доступность требует проверки.',
+    ASSISTED: 'Включены проходы с ограничениями. Необходимая помощь и возможность прохода требуют проверки.',
+    WALK: 'Сравнение с обычной ходьбой, включая лестницы. Этот сценарий не подтверждает инклюзивную доступность.',
   };
-  const number = (value) => Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : null;
+  const analysisNames = { connectivity: 'Связность пешком', connectivity_transit: 'Пешком и транспорт', elbow_walk: 'К обычной ходьбе', elbow_air: 'Относительно прямой' };
+  const layerNames = { districts: 'границы районов', network: 'теги участков', buildings: 'здания', entrances: 'входы', transit: 'транспорт', gaps: 'подходы' };
+  const minimumZoom = { districts: 9, network: 16, buildings: 16, entrances: 16, transit: 14, gaps: 16 };
+  const number = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
   const count = (value) => number(value) === null ? '—' : new Intl.NumberFormat('ru-RU').format(Number(value));
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const pct = (value, fractional = true) => {
-    const n = number(value); if (n === null) return '—';
-    const v = n * (fractional ? 100 : 1);
-    if (v > 0 && v < 0.01) return '<0,01%';
-    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: v < 1 ? 2 : 1 }).format(v) + '%';
-  };
+  const pct = (value) => number(value) === null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(Number(value) * 100) + '%';
   const metres = (value) => {
     const n = number(value); if (n === null) return '—';
-    return n >= 1000 ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n / 1000) + ' км' : count(Math.round(n)) + ' м';
+    return Math.abs(n) >= 1000 ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: Math.abs(n) >= 100000 ? 0 : 2 }).format(n / 1000) + ' км' : count(Math.round(n)) + ' м';
   };
   const ratio = (value) => number(value) === null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(Number(value)) + ' ×';
   const date = (value) => {
-    if (!value) return 'Не указано';
+    if (!value || value === 'unknown') return 'Не указано';
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short', year: 'numeric' });
   };
   const normalizedStatus = (properties) => String(properties.status || properties.accessibility || 'UNKNOWN').toUpperCase();
-  const networkPermitted = (properties) => properties.walkAllowed !== false && (normalizedStatus(properties) === 'CONFIRMED' || state.profile === 'POTENTIAL' && normalizedStatus(properties) === 'UNKNOWN');
-  function networkColor(properties) {
-    const status = normalizedStatus(properties), component = number(properties.component ?? properties[state.profile === 'STRICT' ? 'componentStrict' : 'componentPotential']);
-    if (!state.islandColors || !networkPermitted(properties) || component === null || component < 0) return colors[status] || colors.UNKNOWN;
-    return 'hsl(' + Math.round((component * 137.508 + 205) % 360) + ', 57%, ' + (38 + component % 3 * 6) + '%)';
-  }
+  const isIndex = (layer = state.analysisLayer) => layer === 'elbow_walk' || layer === 'elbow_air';
+  const tileId = ({ z, x, y }) => z + '/' + x + '/' + y;
+  const jobKey = (coords, profile = state.profile, cellPixels = state.cellPixels) => profile + '|' + cellPixels + '|' + tileId(coords);
+  const setText = (selector, text) => { const e = $(selector); if (e.textContent !== String(text)) e.textContent = text; };
   const reasonLabels = {
     wheelchair_yes: 'В OSM отмечена доступность для коляски.', wheelchair_designated: 'Путь обозначен как предназначенный для колясок.',
     wheelchair_no: 'В OSM отмечено отсутствие доступности для коляски.', wheelchair_limited: 'В OSM отмечена ограниченная доступность.',
@@ -77,280 +77,283 @@
     return raw;
   };
   const reasonArray = (value) => Array.isArray(value) ? value.map(reasonText) : value ? [reasonText(value)] : [];
-  const scoreColor = (score) => {
-    const n = number(score); if (n === null) return '#cbd3c4';
-    return n < 20 ? '#dfab94' : n < 40 ? '#e5cca6' : n < 60 ? '#cdd9a2' : n < 80 ? '#8fbd97' : '#3b927c';
-  };
 
   if (typeof L === 'undefined') {
-    $('#snapshotLabel').textContent = 'Не удалось загрузить локальный модуль карты';
-    $('#mapStatus').textContent = 'Проверьте, что сервер отдаёт vendor/leaflet/leaflet.js';
+    setText('#snapshotLabel', 'Локальный модуль карты не загружен');
+    setText('#mapStatus', 'Не удалось открыть карту. Проверьте загрузку Leaflet.');
     $('#statusDot').classList.add('error');
     return;
   }
-
-  const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 9, maxZoom: 20, attributionControl: true }).setView([55.794, 49.112], 12);
+  const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 9, maxZoom: 19, zoomSnap: 1, attributionControl: true }).setView([55.794, 49.112], 12);
+  const panes = { base: 200, analysis: 260, city: 280, districts: 290, buildings: 310, network: 330, gaps: 340, transit: 350, entrances: 370, selection: 390, route: 410 };
+  Object.entries(panes).forEach(([name, z]) => { map.createPane(name); map.getPane(name).style.zIndex = String(z); });
+  map.getPane('analysis').style.pointerEvents = 'none'; map.getPane('selection').style.pointerEvents = 'none';
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 100 }).addTo(map);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
   map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ODbL');
-  ['districts', 'cells', 'roads', 'buildings', 'network', 'gaps', 'transit', 'entrances', 'route'].forEach((name, i) => {
-    map.createPane(name); map.getPane(name).style.zIndex = String(210 + i * 25);
-  });
-  const routeLayer = L.layerGroup().addTo(map);
-  const endpointLayer = L.layerGroup().addTo(map);
-  const basemap = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '', detectRetina: false });
-  let basemapErrorAt = 0;
-  basemap.on('tileerror', () => { if (Date.now() - basemapErrorAt > 12000) { toast('Онлайн-подложка недоступна. Слои городского графа продолжают работать.'); basemapErrorAt = Date.now(); } });
-
-  let toastTimer;
-  function toast(message, duration = 4500) {
-    const element = $('#toast'); element.textContent = message; element.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { element.hidden = true; }, duration);
+  const base = L.tileLayer.wms('/wms', { layers: 'osm_technical', version: '1.3.0', format: 'image/png', transparent: false, crs: L.CRS.EPSG3857, pane: 'base', minZoom: 9, maxZoom: 19, noWrap: true, keepBuffer: 1, updateWhenIdle: true, detectRetina: false });
+  base.on('tileloadstart', (e) => { state.basePending.add(tileId(e.coords)); updateMapStatus(); });
+  base.on('tileload', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.delete(tileId(e.coords)); updateMapStatus(); });
+  base.on('tileerror', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.add(tileId(e.coords)); updateMapStatus(); });
+  base.on('tileunload', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.delete(tileId(e.coords)); });
+  const routeLayer = L.layerGroup().addTo(map), endpointLayer = L.layerGroup().addTo(map), selectionLayer = L.layerGroup().addTo(map);
+  let toastTimer, vectorTimer;
+  function toast(message, duration = 5000) {
+    $('#toast').textContent = message; $('#toast').hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, duration);
   }
-  async function api(url, signal) {
-    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) {
-      let detail = '';
-      try { const body = await response.json(); detail = body.message || body.error || ''; } catch (_) { /* An error may be plain text. */ }
-      throw new Error(detail || 'Сервер вернул HTTP ' + response.status);
-    }
-    return response.json();
-  }
-  function loading(delta) {
-    state.requestCount = Math.max(0, state.requestCount + delta);
-    $('#mapLoading').classList.toggle('visible', state.requestCount > 0);
+  function busy(delta) { state.requests = Math.max(0, state.requests + delta); updateMapStatus(); }
+  async function api(url, signal, quiet = false) {
+    if (!quiet) busy(1);
+    try {
+      const response = await fetch(url, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
+      let body;
+      try { body = await response.json(); } catch (_) { throw new Error('Сервер передал ответ, который не удалось прочитать.'); }
+      if (!response.ok) throw new Error(body.message || body.error || 'HTTP ' + response.status);
+      return body;
+    } finally { if (!quiet) busy(-1); }
   }
   function switchTab(name) {
     state.tab = name;
     $$('[data-tab]').forEach((button) => { const active = button.dataset.tab === name; button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
     $$('.tab-panel').forEach((panel) => { panel.hidden = panel.id !== 'panel-' + name; });
     $('.sidebar-scroll').scrollTop = 0;
+    if (name === 'route') enableEntrances(false);
   }
   function setProfile(profile) {
-    state.profile = profile;
-    state.districtFeatures.clear(); $('#featureCard').hidden = true;
-    $$('[data-profile]').forEach((button) => { const active = button.dataset.profile === profile; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
-    $('#profileExplanation').textContent = profile === 'STRICT' ? 'Только проходы с достаточными сведениями о доступности для модели.' : 'Добавлены проходы без достаточных сведений. Их доступность требует проверки.';
-    $('#mapScenario').textContent = profile === 'STRICT' ? 'Строгий сценарий' : 'Потенциальный сценарий';
+    if (isIndex() && profile === 'WALK') profile = 'POTENTIAL';
+    $('#analysisProfile').value = profile;
+    if (state.profile === profile) return;
+    state.profile = profile; $('#analysisProfile').value = profile; state.rasterSummary = null;
     $('#routeProfile').value = profile; $('#routeProfileNote').textContent = profileNotes[profile];
-    renderSummary(); refreshLayers();
+    closeCell(); $('#featureCard').hidden = true;
+    updateAnalysisControls(); renderNetworkSummary(); rebuildRaster(); refreshLayers(); loadRasterSummary();
     if (state.from && state.to) buildRoute();
   }
-  function metricScale() { return state.summary?.mapMetrics?.detour || { goodRatio: 1, badRatio: 3, minimumPairs: 5 }; }
-  function metricData(properties) {
-    const scenario = state.profile === 'STRICT' ? 'strict' : 'potential';
-    let value, score = null, pairs = null;
-    if (state.metric === 'detour') {
-      value = number(properties[scenario + 'CircuityP90']); pairs = number(properties[scenario + 'ReachablePairs']) || 0;
-      const scale = metricScale();
-      if (value !== null && pairs >= scale.minimumPairs) score = Math.max(0, Math.min(100, (scale.badRatio - value) / (scale.badRatio - scale.goodRatio) * 100));
-    } else {
-      value = number(properties[state.metric === 'coverage' ? 'entranceMappingCoverage' : scenario + 'PairConnectivity']);
-      if (value !== null) score = Math.max(0, Math.min(100, value * 100));
+  function setAnalysisLayer(layer) {
+    if (!Object.hasOwn(analysisNames, layer)) return;
+    state.analysisLayer = layer;
+    if (isIndex() && state.profile === 'WALK') {
+      state.profile = 'POTENTIAL'; state.rasterSummary = null; $('#analysisProfile').value = state.profile;
+      $('#routeProfile').value = state.profile; $('#routeProfileNote').textContent = profileNotes[state.profile];
+      loadRasterSummary(); refreshLayers();
+      toast('Индексы обходов рассчитаны для профилей доступности. Выбран потенциальный сценарий.');
     }
-    if (properties.metric === state.metric && properties.score !== undefined) score = number(properties.score);
-    return { value, score, pairs, label: state.metric === 'detour' ? ratio(value) : pct(value) };
+    updateAnalysisControls(); renderNetworkSummary(); rebuildRaster();
   }
-  function updateMetricLegend() {
-    const detour = state.metric === 'detour', coverage = state.metric === 'coverage', scale = metricScale();
-    $('#districtMetricLabel').textContent = detour ? 'Обход / прямая' : coverage ? 'Зданий со входом' : 'Связность';
-    $('#legendMetric').textContent = detour ? 'Обход / прямая · P90 выборки' : coverage ? 'Доля зданий с входами в OSM' : 'Связность пар входов в районе';
-    $('#legendLow').textContent = detour ? '≥ ' + ratio(scale.badRatio) : '0%';
-    $('#legendHigh').textContent = detour ? ratio(scale.goodRatio) : '100%';
-    $('#metricNote').textContent = detour ? 'P90 отношения пути к прямой для успешных пар выборки. Цвет — от ' + scale.minimumPairs + ' пар; без маршрута пары в P90 не входят.' : coverage ? 'Доля зданий хотя бы с одним нанесённым входом. Это полнота картографирования, а не доступность.' : 'Доля пар известных входов, связанных в обоих направлениях.';
+  function updateAnalysisControls() {
+    const index = isIndex();
+    $('#analysisProfile').value = state.profile;
+    $('#analysisProfile option[value="WALK"]').disabled = index;
+    setText('#profileExplanation', profileNotes[state.profile] + (index ? ' Обычная ходьба служит ориентиром сравнения.' : ''));
+    $$('[name="analysisLayer"]').forEach((input) => { input.checked = input.value === state.analysisLayer; });
+    $('#indexControls').hidden = !index; $('#inspectCenter').hidden = !index;
+    setText('#mapLayerTitle', analysisNames[state.analysisLayer]);
+    setText('#mapScenario', profileNames[state.profile] + (state.profile === 'WALK' ? '' : ' сценарий'));
+    const below = map.getZoom() < state.minIndexZoom;
+    $('#indexZoomHint').hidden = !index || !below;
+    setText('#indexZoomText', 'Обходы доступны с масштаба ' + state.minIndexZoom + '. Увеличьте карту для расчёта ячеек.');
+    $('#calculationStatus').hidden = below;
+    updateCellSizePreview(); updateLegend(); renderRasterProgress();
   }
-  function setMetric(metric) {
-    state.metric = metric; state.districtFeatures.clear(); $('#featureCard').hidden = true;
-    for (const name of ['districts', 'cells']) { if (state.layers.has(name)) { map.removeLayer(state.layers.get(name)); state.layers.delete(name); } fetchLayer(name); }
-    renderSummary(); updateMetricLegend();
+  function updateCellSizePreview() {
+    const z = map.getZoom(), p = map.project(map.getCenter(), z), half = state.cellPixels / 2;
+    const left = map.unproject(L.point(p.x - half, p.y), z), right = map.unproject(L.point(p.x + half, p.y), z);
+    setText('#cellSizePreview', 'Сейчас около ' + metres(left.distanceTo(right)) + ' по стороне. Размер на местности меняется с масштабом.');
   }
-
+  function updateLegend() {
+    const index = isIndex(), walk = state.analysisLayer === 'elbow_walk';
+    const palette = state.rasterSummary?.palette || {};
+    $('#legendRamp').className = 'color-ramp ' + (index ? 'index-ramp' : 'network-ramp');
+    $('#indexLegend').hidden = !index;
+    setText('#legendTitle', index ? (walk ? 'Среднее: путь профиля / обычный путь' : 'Среднее: путь профиля / прямая') : 'Длина сети внутри острова');
+    setText('#legendLow', index ? ratio(palette.elbow?.greenAt ?? 1) : metres(palette.connectivity?.redAtM ?? 20));
+    setText('#legendMiddle', index ? ratio(palette.elbow?.yellowAt ?? 2) : '10 км');
+    setText('#legendHigh', index ? '≥ ' + ratio(palette.elbow?.redAt ?? 3) : metres(palette.connectivity?.greenAtM ?? 5000000));
+    setText('#legendExplanation', index ? 'Нажмите ячейку: коэффициенты, все пары и отдельный учёт недостижимости.' : 'Единая логарифмическая шкала. Изолированные входы — красные.');
+    setText('#hatchLabel', walk ? 'Обычный путь есть, путь профиля не найден' : 'Есть пары без пути выбранного профиля');
+  }
   async function loadSummary() {
-    $('#refreshData').classList.add('loading');
+    state.summaryController?.abort(); const controller = new AbortController(); state.summaryController = controller;
     try {
-      state.summary = await api('/api/summary');
-      state.failures.delete('summary');
-      $('#statusDot').className = 'status-dot ready';
-      renderSummary();
+      const summary = await api('/api/summary', controller.signal);
+      if (controller !== state.summaryController) return;
+      state.summary = summary; state.failures.delete('summary'); renderSource();
+      if (Array.isArray(summary.bounds) && summary.bounds.length === 4 && summary.bounds.every((v) => number(v) !== null)) {
+        const [w, s, e, n] = summary.bounds; state.cityBounds = L.latLngBounds([s, w], [n, e]);
+        if (!state.initialFit && !state.interacted) { state.initialFit = true; map.fitBounds(state.cityBounds, { padding: [35, 35], maxZoom: 12 }); }
+      }
     } catch (error) {
-      state.failures.add('summary');
-      $('#statusDot').className = 'status-dot error';
-      $('#snapshotLabel').textContent = 'Нет связи с городским набором данных';
-      $('#connectivityContext').textContent = 'Сводка пока недоступна. Обновите сведения после загрузки данных.';
-      $('#districtList').innerHTML = '<p class="empty-note error-note">Не удалось получить список районов.</p>';
-      $('#warningsList').innerHTML = '<p class="empty-note error-note">' + esc(error.message) + '</p>';
-      toast('Не удалось загрузить сводку: ' + error.message, 7000);
-    } finally { $('#refreshData').classList.remove('loading'); }
+      if (error.name !== 'AbortError') { state.failures.add('summary'); setText('#snapshotLabel', 'Сводка недоступна · нажмите обновление'); setText('#mappingNote', 'Полнота исходных данных пока неизвестна.'); }
+    } finally { updateMapStatus(); }
   }
-  function renderSummary() {
-    const summary = state.summary; if (!summary) return;
-    const c = summary.counts || {}, m = summary.metrics || {}, strict = state.profile === 'STRICT';
-    const connectivity = strict ? m.strictPairConnectivity : m.potentialPairConnectivity;
-    $('#connectivityValue').textContent = pct(connectivity);
-    $('#connectivityBar').style.width = Math.max(0, Math.min(100, (number(connectivity) || 0) * 100)) + '%';
-    $('#connectivityContext').textContent = strict ? 'Связь в обоих направлениях. Неизвестные проходы исключены.' : 'Связь с учётом неизвестных проходов. Доступность не подтверждена.';
-    $('#entranceCount').textContent = count(c.entrances);
-    $('#islandCount').textContent = count(strict ? c.strictComponents : c.potentialComponents);
-    $('#connectedCount').textContent = count(strict ? c.strictConnectedEntrances : c.potentialConnectedEntrances);
-    $('#mappingNote').textContent = number(m.entranceMappingCoverage) !== null ? 'Входы отмечены у ' + pct(m.entranceMappingCoverage) + ' зданий. Остальные здания остаются пробелом данных.' : 'Отсутствие входов или тегов в OSM не доказывает отсутствие доступной среды.';
-    const timestamp = summary.source?.timestamp || summary.snapshot || summary.generatedAt;
-    $('#snapshotLabel').textContent = 'Снимок OSM · ' + date(timestamp);
-    $('#mapScope').textContent = summary.scope || 'Муниципальная граница · OSM';
-    const districts = [...(summary.districts || [])];
-    $('#districtList').innerHTML = districts.length ? districts.map((district) => {
-      const detail = metricData(district);
-      return '<button class="district-row" data-district="' + esc(district.name) + '"><span>' + esc(district.name) + '</span><span class="mini-track"><span style="width:' + Math.max(0, Math.min(100, detail.score || 0)) + '%;background:' + scoreColor(detail.score) + '"></span></span><strong>' + (detail.score === null ? '—' : esc(detail.label)) + '</strong></button>';
-    }).join('') : '<p class="empty-note">В наборе пока нет районов для сравнения.</p>';
-    const warnings = summary.warnings || [];
-    $('#warningsList').innerHTML = warnings.length ? warnings.map((warning) => '<div class="warning-item">' + (number(warning.count) !== null ? '<strong>' + count(warning.count) + '</strong> ' : '') + esc(warning.message || warning.code || reasonText(warning)) + '</div>').join('') : '<p class="empty-note">Автоматических предупреждений нет. Это не заменяет проверку условий на месте.</p>';
-    const source = summary.source || {};
-    const sourceRows = [ ['Город', summary.city || 'Казань'], ['Снимок', date(timestamp)], ['Зданий', count(c.buildings)], ['Входов в OSM', count(c.entrances)], ['Зданий без входа', count(c.buildingsWithoutEntrances)], ['Узлов графа', count(c.graphVertices)], ['Рёбер графа', count(c.graphEdges)], ['Маршрутов ОТ', count(c.transitRoutes)], ['Маршрутов с доступным транспортом по OSM', count(c.vehicleConfirmedTransitRoutes)] ];
-    if (source.sha256) sourceRows.push(['SHA-256', source.sha256]);
-    $('#sourceDetails').innerHTML = sourceRows.map(([key, value]) => '<dt>' + esc(key) + '</dt><dd>' + esc(value) + '</dd>').join('');
+  async function loadRasterSummary() {
+    state.rasterSummaryController?.abort(); const controller = new AbortController(); state.rasterSummaryController = controller;
+    const profile = state.profile;
+    try {
+      const data = await api('/api/raster/summary?' + new URLSearchParams({ profile }), controller.signal);
+      if (controller !== state.rasterSummaryController || profile !== state.profile) return;
+      state.rasterSummary = data; state.failures.delete('rasterSummary');
+      const nextKey = String(data.datasetId ?? '') + ':' + String(data.analysisVersion ?? '');
+      const changed = state.datasetKey !== nextKey;
+      state.datasetKey = nextKey;
+      if (Number.isInteger(data.minIndexZoom) && data.minIndexZoom >= 9 && data.minIndexZoom <= 19) state.minIndexZoom = data.minIndexZoom;
+      if (Number.isInteger(data.maxZoom) && data.maxZoom >= state.minIndexZoom && data.maxZoom <= 19) { state.maxZoom = data.maxZoom; map.setMaxZoom(data.maxZoom); }
+      if (changed) { state.tileStates.clear(); state.tileRevisions.clear(); rebuildRaster(); }
+      renderNetworkSummary(); renderSource(); updateAnalysisControls();
+    } catch (error) {
+      if (error.name !== 'AbortError' && profile === state.profile) {
+        state.failures.add('rasterSummary'); state.rasterSummary = null; renderNetworkSummary();
+        setText('#residualText', 'Сводка этого сценария недоступна. Обновите сведения; отсутствие ответа не означает отсутствие связи.');
+      }
+    } finally { updateMapStatus(); }
+  }
+  function renderNetworkSummary() {
+    const data = state.rasterSummary, transit = state.analysisLayer === 'connectivity_transit';
+    const network = (transit ? data?.transit : data?.walking) || {};
+    setText('#networkSummaryTitle', transit ? 'Острова с учётом ОТ' : 'Пешеходные острова');
+    setText('#summaryProfile', profileNames[state.profile]);
+    for (const [selector, key] of [['#networkIslandTotal','islandCount'],['#networkIslandCount','networkIslandCount'],['#isolatedEntranceCount','isolatedEntranceIslands'],['#summaryEntranceCount','entranceCount'],['#largestIslandEntrances','largestIslandEntrances']]) setText(selector, count(network[key]));
+    setText('#physicalNetworkLength', metres(network.physicalLengthM));
+    setText('#walkingIslandCount', count(data?.walking?.islandCount)); setText('#transitIslandCount', count(data?.transit?.islandCount));
+    const comparison = data?.comparison || {}, merged = number(comparison.mergedWalkingIslands ?? data?.transit?.mergedWalkingIslands);
+    setText('#mergeDescription', merged === null ? 'Сравниваем острова одного сценария.' : 'Объединений пешеходных островов за счёт ОТ: ' + count(merged) + '. Направления движения учтены.');
+    const remaining = number(comparison.remainingEntranceIslands);
+    $('#residualNote').classList.toggle('connected-note', remaining === 1);
+    setText('#residualTitle', remaining === null ? 'Связность с учётом транспорта' : remaining > 1 ? 'Нет связи пешком и ОТ' : remaining === 1 ? 'Одна группа входов в модели' : 'Нет входов для сравнения');
+    setText('#residualText', remaining === null ? 'Загружаем сведения. Подъезд на автомобиле и доступность такси не моделируются.' : (remaining > 1 ? 'Остаётся ' + count(remaining) + ' раздельных групп входов по взаимной достижимости в выбранном сценарии. ' : remaining === 1 ? 'Все учтённые входы входят в одну группу выбранного сценария. ' : 'Нет групп входов для сравнения. ') + 'Подъезд на автомобиле и доступность такси не моделируются.');
+  }
+  function renderSource() {
+    const summary = state.summary || {}, c = summary.counts || {}, source = summary.source || {}, raster = state.rasterSummary;
+    const timestamp = source.timestamp || summary.snapshot || summary.generatedAt;
+    if (state.summary) setText('#snapshotLabel', 'OSM · ' + date(timestamp));
+    setText('#mappingNote', number(summary.metrics?.entranceMappingCoverage) !== null ? 'Входы нанесены у ' + pct(summary.metrics.entranceMappingCoverage) + ' зданий. Остальные остаются пробелом данных.' : 'Отсутствующий вход остаётся пробелом карты.');
+    const rows = [['Город', summary.city || 'Казань'], ['Снимок OSM', date(timestamp)], ['Зданий', count(c.buildings)], ['Входов в OSM', count(c.entrances)], ['Зданий без входа', count(c.buildingsWithoutEntrances)], ['Узлов графа', count(c.graphVertices)], ['Рёбер графа', count(c.graphEdges)], ['Маршрутов ОТ', count(c.transitRoutes)], ['Маршрутов с доступным транспортом по OSM', count(c.vehicleConfirmedTransitRoutes)]];
+    if (raster?.analysisVersion) rows.push(['Версия расчёта', raster.analysisVersion]);
+    if (source.sha256) rows.push(['SHA-256', source.sha256]);
+    $('#sourceDetails').innerHTML = rows.map(([k,v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
     if (source.url && /^https?:\/\//.test(source.url)) $('#sourceDetails').insertAdjacentHTML('beforeend', '<dt>Первоисточник</dt><dd><a href="' + esc(source.url) + '" target="_blank" rel="noopener">Открыть источник ↗</a></dd>');
-    const policyLabels = { minWidthM: ['Мин. ширина', ' м'], maxInclinePercent: ['Макс. уклон', '%'], maxKerbM: ['Макс. бордюр', ' м'], maxSnapM: ['Поиск подхода', ' м'], sampleRadiusM: ['Радиус пар', ' м'], maxSamplePairs: ['Лимит пар', ''], longDetourRatio: ['Длинный обход', ' ×'], longDetourExtraM: ['Лишнее расстояние', ' м'], randomSeed: ['Seed выборки', ''] };
-    $('#policyDetails').innerHTML = Object.entries(summary.policy || {}).map(([key, value]) => '<dt>' + esc(policyLabels[key]?.[0] || key) + '</dt><dd>' + esc(value) + esc(policyLabels[key]?.[1] || '') + '</dd>').join('') || '<dt>Параметры</dt><dd>Не переданы сервером</dd>';
-    if (summary.limits?.length) $('#limitsList').innerHTML = summary.limits.map((limit) => '<li>' + esc(reasonText(limit)) + '</li>').join('');
-    updateMetricLegend();
+    const context = raster?.context;
+    setText('#contextCompleteness', !context ? 'Полнота контекстной подложки ещё не подтверждена.' : context.fallback ? 'Резервная подложка: полнота контекстной геометрии не подтверждена.' : context.contextGeometryComplete === true ? 'Проверка подложки: пропусков контекстной геометрии не зарегистрировано.' : 'Подложка неполная: часть отсутствующих или некорректных геометрий пропущена.');
+    $('#contextCompleteness').classList.toggle('incomplete', context?.contextGeometryComplete !== true);
+    const policyLabels = { minWidthM: ['Мин. ширина', ' м'], maxInclinePercent: ['Макс. уклон', '%'], maxKerbM: ['Макс. бордюр', ' м'], maxSnapM: ['Поиск подхода', ' м'], destinationAccessAuthorized: ['Право пользоваться конечным входом', ''] };
+    $('#policyDetails').innerHTML = Object.entries(policyLabels).filter(([k]) => summary.policy?.[k] !== undefined).map(([k,[label,unit]]) => '<dt>' + esc(label) + '</dt><dd>' + esc(typeof summary.policy[k] === 'boolean' ? summary.policy[k] ? 'Предполагается' : 'Не предполагается' : summary.policy[k]) + unit + '</dd>').join('');
+    const warnings = summary.warnings || [];
+    $('#warningsList').innerHTML = warnings.length ? warnings.map((w) => '<div class="warning-item"><strong>' + count(w.count) + '</strong> ' + esc(w.message || w.code || '') + '</div>').join('') : '<p class="muted">' + (state.summary ? 'Предупреждений в сводке нет. Это не заменяет обследование.' : 'Сводка пока недоступна.') + '</p>';
+    if (summary.limits?.length) $('#limitsList').innerHTML = summary.limits.map((v) => '<li>' + esc(reasonText(v)) + '</li>').join('');
   }
-
-  function featureScore(properties) {
-    return metricData(properties).score;
-  }
+  function vectorProfile() { return state.profile === 'STRICT' ? 'STRICT' : 'POTENTIAL'; }
   function lineStyle(name, feature) {
-    const p = feature.properties || {}, z = map.getZoom(), status = normalizedStatus(p);
-    if (name === 'districts' || name === 'cells') {
-      const score = featureScore(p);
-      return { color: name === 'districts' ? '#8aa381' : '#a3b99b', weight: name === 'districts' ? 1.3 : .65, opacity: .7, fillColor: scoreColor(score), fillOpacity: name === 'districts' ? .29 : .38, dashArray: score === null ? '4 5' : null };
-    }
-    if (name === 'buildings') return { color: p.missingEntrances ? '#b9aa8e' : '#8ca582', weight: .7, fillColor: p.missingEntrances ? '#e6dfcf' : '#d9e3cf', fillOpacity: .72, opacity: .9 };
-    if (name === 'roads') {
-      const kind = p.highway || p.kind;
-      const major = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'].includes(kind);
-      return { color: major ? '#aebca6' : '#c7d0bf', weight: major ? (z >= 14 ? 3.2 : 1.7) : (z >= 15 ? 1.8 : .7), opacity: .65, lineCap: 'round' };
-    }
-    if (name === 'gaps') return { color: '#b86779', weight: 2, dashArray: '4 6', opacity: .85 };
-    if (name === 'transit') return { color: '#6c87ad', weight: 2.8, dashArray: status === 'CONFIRMED' ? null : '6 5', opacity: .75 };
-    const excluded = name === 'network' && !networkPermitted(p);
-    return { color: name === 'network' ? networkColor(p) : colors[status] || colors.UNKNOWN, weight: z < 14 ? 1 : z < 16 ? 1.6 : 2.8, opacity: z < 14 ? .45 : .85, dashArray: excluded ? '5 4' : p.kind === 'connector' || p.connection === 'INFERRED' ? '3 4' : null, lineCap: 'round' };
+    const p = feature.properties || {}, status = normalizedStatus(p);
+    if (name === 'districts' || name === 'city') return { color: name === 'city' ? '#748f82' : '#7b8c79', weight: name === 'city' ? 1.3 : 1, fill: false, opacity: .65, dashArray: name === 'city' ? '5 7' : '3 6', interactive: false };
+    if (name === 'buildings') return { color: p.missingEntrances ? '#a68763' : '#647b67', weight: 1, fillColor: p.missingEntrances ? '#e3d6bf' : '#d8e3d1', fillOpacity: .25 };
+    if (name === 'transit') return { color: '#526f98', weight: 2, dashArray: '5 5', opacity: .7 };
+    if (name === 'gaps') return { color: '#ad5263', weight: 2, dashArray: '3 5', opacity: .9 };
+    return { color: colors[status] || colors.UNKNOWN, weight: 2.7, opacity: .85, dashArray: ['BLOCKED','LIMITED','UNKNOWN'].includes(status) || p.kind?.endsWith('_connection') ? '4 4' : null };
   }
   function pointStyle(name, feature) {
-    const p = feature.properties || {}, status = normalizedStatus(p), c = colors[status] || colors.UNKNOWN;
-    if (name === 'transit') return { radius: 4.8, fillColor: '#eaf0f8', fillOpacity: 1, color: '#657eaa', weight: 1.8 };
-    if (name === 'gaps') return { radius: 5, fillColor: '#f8ecef', fillOpacity: 1, color: '#ba687a', weight: 1.8 };
-    if (name === 'network') return { radius: 4, fillColor: networkColor(p), fillOpacity: .9, color: networkColor(p), weight: 1.6, dashArray: networkPermitted(p) ? null : '3 3' };
-    return { radius: map.getZoom() >= 18 ? 5.6 : 4, fillColor: p.connection === 'INFERRED' ? '#fffaf1' : c, fillOpacity: 1, color: p.connection === 'UNCONNECTED' ? colors.UNCONNECTED : c, weight: p.connection === 'INFERRED' ? 2 : 1.3 };
+    const p = feature.properties || {};
+    if (name === 'entrances') return { radius: map.getZoom() >= 18 ? 5.5 : 4.4, fillColor: '#fffef8', fillOpacity: .95, color: '#294f42', weight: p.connection === 'INFERRED' ? 1.8 : 1.4, dashArray: p.connection === 'INFERRED' ? '2 2' : null };
+    if (name === 'transit') return { radius: 4.8, fillColor: '#eaf0f8', fillOpacity: 1, color: '#526f98', weight: 1.6 };
+    return { radius: 4, fillColor: colors[normalizedStatus(p)] || '#ad5263', fillOpacity: .9, color: '#fffef8', weight: 1 };
+  }
+  async function loadCityBoundary() {
+    try {
+      const data = await api('/api/layer?name=city&profile=STRICT', undefined, true);
+      if (data.type === 'FeatureCollection') L.geoJSON(data, { pane: 'city', interactive: false, style: (f) => lineStyle('city', f) }).addTo(map);
+    } catch (_) { /* The WMS and graph remain usable without the outline. */ }
   }
   function renderLayer(name, collection) {
     if (state.layers.has(name)) map.removeLayer(state.layers.get(name));
     const layer = L.geoJSON(collection, {
-      pane: name,
-      interactive: name !== 'roads',
-      style: (feature) => lineStyle(name, feature),
+      pane: name, interactive: name !== 'districts', style: (f) => lineStyle(name, f),
       pointToLayer: (feature, latlng) => L.circleMarker(latlng, { ...pointStyle(name, feature), pane: name }),
       onEachFeature: (feature, part) => {
         const p = feature.properties || {};
-        if (name === 'districts') {
-          state.districtFeatures.set(p.name, { feature, layer: part });
-          if (p.name) part.bindTooltip(esc(p.name.replace(/\s+район$/i, '')), { permanent: true, direction: 'center', className: 'district-label', interactive: false });
-        }
-        if (name !== 'roads') part.on('click', (event) => { L.DomEvent.stopPropagation(event); selectFeature(name, feature); });
-        if (name === 'entrances') part.bindTooltip(esc(p.address || p.name || 'Вход ' + entranceId(feature)), { direction: 'top', offset: [0, -4] });
-        if (name === 'transit' && p.name) part.bindTooltip(esc(p.name), { direction: 'top' });
+        if (name === 'districts' && p.name) part.bindTooltip(esc(p.name.replace(/\s+район$/i, '')), { permanent: true, direction: 'center', className: 'district-label', interactive: false });
+        if (name !== 'districts') part.on('click', (event) => { L.DomEvent.stopPropagation(event); selectFeature(name, feature); });
+        if (name === 'entrances') part.bindTooltip(esc(entranceLabel(feature)), { direction: 'top', offset: [0, -4] });
       },
     }).addTo(map);
     state.layers.set(name, layer);
-    state.layerProfiles.set(name, state.profile);
     if (name === 'entrances') { state.entranceFeatures = collection.features; renderEntranceList(); }
-    if (name === 'districts' && layer.getBounds().isValid()) {
-      state.cityBounds = layer.getBounds();
-      if (!state.initialFit) { state.initialFit = true; map.fitBounds(state.cityBounds, { padding: [35, 35], maxZoom: 12 }); }
-    }
   }
   async function fetchLayer(name) {
     state.controllers.get(name)?.abort();
-    if (!state.enabled.has(name) || map.getZoom() < (minimumZoom[name] || 0)) {
+    if (!state.enabled.has(name) || map.getZoom() < minimumZoom[name]) {
       if (state.layers.has(name)) { map.removeLayer(state.layers.get(name)); state.layers.delete(name); }
       if (name === 'entrances') { state.entranceFeatures = []; renderEntranceList(); }
-      return;
+      updateMapStatus(); return;
     }
-    if (state.layers.has(name) && state.layerProfiles.get(name) !== state.profile) { map.removeLayer(state.layers.get(name)); state.layers.delete(name); }
     const controller = new AbortController(); state.controllers.set(name, controller);
-    const params = new URLSearchParams({ name, profile: state.profile, metric: state.metric, zoom: String(map.getZoom()) });
-    if (name !== 'districts') { const b = map.getBounds(); params.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(6)).join(',')); }
-    loading(1);
+    const b = map.getBounds(), params = new URLSearchParams({ name, profile: vectorProfile(), zoom: String(map.getZoom()) });
+    if (name !== 'districts') params.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(6)).join(','));
     try {
       const data = await api('/api/layer?' + params, controller.signal);
-      if (controller.signal.aborted || !state.enabled.has(name)) return;
-      if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Неверный формат GeoJSON');
-      renderLayer(name, data);
-      state.failures.delete(name);
-      if (data.truncated || data.meta?.truncated) toast('Видимая область содержит много объектов. Увеличьте карту для подробностей.');
-    } catch (error) {
-      if (error.name !== 'AbortError') { state.failures.add(name); console.warn('Yomgaq layer ' + name + ': ' + error.message); }
-    } finally { loading(-1); updateMapStatus(); }
+      if (controller.signal.aborted || state.controllers.get(name) !== controller || !state.enabled.has(name)) return;
+      if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Неверный формат слоя');
+      renderLayer(name, data); state.failures.delete(name);
+      if (data.truncated) toast('Объектов больше лимита ответа. Увеличьте карту для полного списка входов в области.');
+    } catch (error) { if (error.name !== 'AbortError') state.failures.add(name); }
+    finally { updateMapStatus(); }
+  }
+  function refreshLayers() { Object.keys(layerNames).forEach(fetchLayer); }
+  function enableEntrances(zoom) {
+    state.enabled.add('entrances'); $('[data-layer="entrances"]').checked = true;
+    if (zoom && map.getZoom() < 16) map.setZoom(16); else fetchLayer('entrances');
   }
   function updateMapStatus() {
-    const loaded = [...state.layers.values()].reduce((sum, layer) => sum + layer.getLayers().length, 0);
-    const failed = [...state.failures].filter((name) => name !== 'summary' && state.enabled.has(name));
-    $('#mapStatus').textContent = failed.length ? 'Не загружены: ' + failed.map((name) => layerNames[name] || name).join(', ') + ' · нажмите обновление' : count(loaded) + ' объектов в видимой области · масштаб ' + map.getZoom();
-    for (const name of ['network', 'buildings', 'entrances']) {
-      const hint = $('#hint-' + name), tooFar = map.getZoom() < minimumZoom[name];
+    const index = isIndex(), z = map.getZoom();
+    const rasterFailed = [...state.rasterTiles.values()].some((r) => r.coords.z === z && r.imageError);
+    const failure = state.baseErrors.size ? 'Часть локальной подложки не загрузилась · ' : rasterFailed ? 'Часть аналитического слоя не загрузилась · ' : '';
+    const instruction = state.picking ? 'Выберите вход' : index ? z < state.minIndexZoom ? 'Увеличьте карту для обходов' : 'Нажмите ячейку для подробностей' : 'Входы для маршрута — в разделе «Маршрут»';
+    setText('#mapStatus', failure + instruction + ' · масштаб ' + z);
+    const pending = state.requests > 0 || state.basePending.size > 0;
+    $('#mapLoading').classList.toggle('visible', pending);
+    setText('#mapLoadingText', state.basePending.size > 0 ? 'Локальная подложка…' : 'Загрузка данных…');
+    $('#statusDot').className = 'status-dot ' + (state.failures.has('summary') || state.failures.has('rasterSummary') ? 'error' : state.summary && state.rasterSummary ? 'ready' : '');
+    for (const name of ['network','buildings','entrances']) {
+      const hint = $('#hint-' + name), tooFar = z < minimumZoom[name];
       hint.classList.toggle('needs-zoom', tooFar);
-      hint.textContent = tooFar ? 'Увеличьте до масштаба ' + minimumZoom[name] : { network: 'Тротуары и дворовые проезды', buildings: 'Контуры зданий из OSM', entrances: 'Нажмите для выбора маршрута' }[name];
+      hint.textContent = tooFar ? 'При масштабе ' + minimumZoom[name] + ' и крупнее' : state.failures.has(name) ? 'Не загрузилось · обновите сведения' : { network: 'Цвет состояния, не размера острова', buildings: 'Нажмите контур для сведений', entrances: 'Нажмите вход для маршрута' }[name];
     }
   }
-  function refreshLayers() {
-    updateMapStatus();
-    Promise.allSettled(Object.keys(layerNames).map(fetchLayer));
-  }
-  let moveTimer;
-  map.on('moveend', () => { clearTimeout(moveTimer); moveTimer = setTimeout(refreshLayers, 220); });
-
-  function entranceId(feature) { return String(feature.properties?.id ?? feature.id ?? feature.properties?.osmId ?? ''); }
+  function entranceId(feature) { return String(feature?.properties?.id ?? feature?.id ?? ''); }
   function entranceLabel(feature) { const p = feature.properties || {}; return p.address || (p.name && p.name !== 'Вход' ? p.name : 'Вход ' + entranceId(feature)); }
   function renderEntranceList() {
     const term = $('#entranceSearch').value.toLocaleLowerCase('ru-RU').trim(), select = $('#entranceSelect'), previous = select.value;
     const matches = state.entranceFeatures.filter((feature) => (entranceLabel(feature) + ' ' + entranceId(feature)).toLocaleLowerCase('ru-RU').includes(term));
     select.innerHTML = matches.slice(0, 300).map((feature) => '<option value="' + esc(entranceId(feature)) + '">' + esc(entranceLabel(feature)) + '</option>').join('');
-    if (matches.some((feature) => entranceId(feature) === previous)) select.value = previous;
+    if (matches.slice(0, 300).some((feature) => entranceId(feature) === previous)) select.value = previous;
     $('#listFrom').disabled = !select.value; $('#listTo').disabled = !select.value;
-    $('#entranceListHint').textContent = !state.entranceFeatures.length ? 'Увеличьте карту до масштаба 16 и включите слой входов.' : matches.length > 300 ? 'Показаны первые 300 из ' + count(matches.length) + '. Уточните фильтр или приблизьте карту.' : 'В видимой области: ' + count(matches.length) + ' входов.';
+    setText('#entranceListHint', !state.entranceFeatures.length ? map.getZoom() < 16 ? 'Увеличьте карту до масштаба 16 для списка входов.' : 'В текущей области нет загруженных входов. Переместите карту или обновите сведения.' : matches.length > 300 ? 'Первые 300 из ' + count(matches.length) + '. Уточните фильтр или приблизьте карту.' : 'В видимой области: ' + count(matches.length) + ' входов.');
   }
-  function showFeature(title, eyebrow, status, rows, reasons, note, actions, source) {
-    $('#featureContent').innerHTML = '<span class="eyebrow">' + esc(eyebrow) + '</span><h2>' + esc(title) + '</h2>' + (status ? '<span class="feature-status ' + esc(status) + '"><i class="legend-dot" style="background:' + (colors[status] || colors.UNKNOWN) + '"></i>' + esc(statusNames[status] || status) + '</span>' : '') + '<dl>' + rows.filter((row) => row[1] !== undefined && row[1] !== null && row[1] !== '').map(([key, value]) => '<dt>' + esc(key) + '</dt><dd>' + esc(value) + '</dd>').join('') + '</dl>' + (note ? '<p>' + esc(note) + '</p>' : '') + (reasons.length ? '<div class="feature-reasons"><ul>' + reasons.map((reason) => '<li>' + esc(reason) + '</li>').join('') + '</ul></div>' : '') + (actions || '') + (source || '');
+  function showFeature(title, eyebrow, status, rows, reasons, note, actions = '', source = '') {
+    closeCell();
+    $('#featureContent').innerHTML = '<span class="eyebrow">' + esc(eyebrow) + '</span><h2>' + esc(title) + '</h2>' + (status ? '<span class="feature-status ' + esc(status) + '"><i style="background:' + (colors[status] || colors.UNKNOWN) + '"></i>' + esc(statusNames[status] || status) + '</span>' : '') + '<dl>' + rows.filter(([, value]) => value !== undefined && value !== null && value !== '').map(([key, value]) => '<dt>' + esc(key) + '</dt><dd>' + esc(value) + '</dd>').join('') + '</dl>' + (note ? '<p>' + esc(note) + '</p>' : '') + (reasons.length ? '<div class="feature-reasons"><ul>' + reasons.map((reason) => '<li>' + esc(reason) + '</li>').join('') + '</ul></div>' : '') + actions + source;
     $('#featureCard').hidden = false;
   }
-  function osmLink(properties, fallbackType) {
-    const id = String(properties.osmId || properties.id || '').replace(/^(node|way|relation):/, ''), type = properties.osmType || (String(properties.id || '').split(':')[0]) || fallbackType;
-    if (!/^\d+$/.test(id) || !['node', 'way', 'relation'].includes(type)) return '';
-    return '<a class="feature-source" href="https://www.openstreetmap.org/' + type + '/' + id + '" target="_blank" rel="noopener">Исходный объект в OSM ↗</a>';
+  function osmLink(p, fallbackType) {
+    const raw = String(p.osmId || p.id || ''), id = raw.replace(/^(node|way|relation):/, '');
+    const type = p.osmType || (/^(node|way|relation):/.test(String(p.id)) ? String(p.id).split(':')[0] : fallbackType);
+    return /^\d+$/.test(id) && ['node','way','relation'].includes(type) ? '<a class="feature-source" href="https://www.openstreetmap.org/' + type + '/' + id + '" target="_blank" rel="noopener">Объект в OpenStreetMap ↗</a>' : '';
   }
   function selectFeature(name, feature) {
-    const p = feature.properties || {}, status = normalizedStatus(p), reasons = reasonArray(p.reasons || p.reason);
+    const p = feature.properties || {}, status = normalizedStatus(p), reasons = reasonArray(p.reasons);
     if (name === 'entrances' && state.picking) { chooseEndpoint(state.picking, feature); return; }
     if (name === 'entrances') {
       const connections = { DIRECT: 'Прямая связь в OSM', INFERRED: 'Предполагаемый подход', UNCONNECTED: 'Связь не найдена' };
-      const component = state.profile === 'STRICT' ? p.componentStrict : p.componentPotential;
-      showFeature(entranceLabel(feature), 'ВХОДНАЯ ГРУППА', status, [['OSM ID', entranceId(feature)], ['Подключение', connections[p.connection] || p.connection || 'Неизвестно'], ['Остров графа', number(component) !== null && Number(component) >= 0 ? '#' + component : 'Не определён'], ['Здание', Array.isArray(p.buildingIds) ? p.buildingIds.join(', ') : p.buildingId]], reasons, p.connection === 'INFERRED' ? 'Близость к пути не подтверждает проход. Предполагаемое соединение требует проверки.' : '', '<div class="feature-actions"><button id="featureFrom">А · Отсюда</button><button id="featureTo">Б · Сюда</button></div>', osmLink(p, 'node'));
-      $('#featureFrom').onclick = () => chooseEndpoint('from', feature);
-      $('#featureTo').onclick = () => chooseEndpoint('to', feature);
-    } else if (name === 'districts' || name === 'cells') {
-      const strict = state.profile === 'STRICT';
-      const scenario = strict ? 'strict' : 'potential', detail = metricData(p);
-      const rows = [['Связность пар', pct(p[scenario + 'PairConnectivity'])], ['Входов', count(p.entrances)], ['Подключено', count(strict ? p.strictConnected ?? p.connected : p.potentialConnected ?? p.connected)], ['Зданий со входом', pct(p.entranceMappingCoverage)], ['Островов', count(p[scenario + 'EntranceComponents'] ?? p.components)]];
-      if (state.metric === 'detour' || p[scenario + 'CircuityP90'] !== undefined) rows.push(['P90: путь / прямая', ratio(p[scenario + 'CircuityP90'])], ['P90: к обычной ходьбе', ratio(p[scenario + 'RatioP90'])], ['Успешных пар', count(p[scenario + 'ReachablePairs'])], ['Всего в выборке', count(p.sampledPairs)]);
-      const note = state.metric === 'detour' ? 'Статистика только по успешным парам выборки. ' + (detail.score === null ? 'Для цвета нужно не менее ' + metricScale().minimumPairs + ' успешных пар. ' : '') + 'Удлинение к обычной ходьбе и обход относительно прямой — разные показатели.' : detail.score === null ? 'Недостаточно данных для показателя. Серый цвет не означает нулевую доступность.' : state.metric === 'coverage' ? 'Доля зданий с нанесёнными входами описывает полноту карты, а не условия прохода.' : 'Показатель рассчитан по входам, известным модели. Отсутствующие входы остаются пробелом карты.';
-      showFeature(p.name || 'Квартальная ячейка', name === 'districts' ? 'РАЙОН КАЗАНИ' : 'ЛОКАЛЬНАЯ СВЯЗНОСТЬ', null, rows, reasons, note);
+      showFeature(entranceLabel(feature), 'ВХОДНАЯ ГРУППА', status, [['OSM ID', entranceId(feature)], ['Подключение', connections[p.connection] || p.connection], ['Здания', Array.isArray(p.buildingIds) ? p.buildingIds.join(', ') : null]], reasons, p.connection === 'INFERRED' ? 'Близость к пути не доказывает проход: подход требует обследования.' : 'Условия входа и условия дальнейшего пути оцениваются отдельно.', '<div class="feature-actions"><button id="featureFrom">А · Отсюда</button><button id="featureTo">Б · Сюда</button></div>', osmLink(p, 'node'));
+      $('#featureFrom').onclick = () => chooseEndpoint('from', feature); $('#featureTo').onclick = () => chooseEndpoint('to', feature);
     } else if (name === 'buildings') {
-      showFeature(p.address || p.name || 'Здание', 'КОНТУР ИЗ OSM', null, [['Входов в OSM', count(p.entrances)], ['OSM ID', p.osmId || p.id]], reasons, p.missingEntrances ? 'У здания не отмечены входы. Модель не может оценить его подключения.' : 'Каждый отмеченный вход рассматривается как отдельный объект подключения.', '', osmLink(p, 'way'));
+      showFeature(p.address || p.name || 'Здание', 'КОНТУР ИЗ OSM', null, [['Входов в OSM', count(p.entrances)], ['OSM ID', p.id || p.osmId]], reasons, p.missingEntrances ? 'Входы не нанесены. Подключения этого здания не выдумываются.' : 'Каждый вход — отдельный объект подключения.', '', osmLink(p, 'way'));
     } else if (name === 'network') {
-      showFeature(p.name || ({ footway: 'Пешеходный путь', steps: 'Лестница', elevator: 'Лифт', connector: 'Предполагаемый подход', path: 'Дорожка', service: 'Внутриквартальный проезд', crossing: 'Переход' }[p.kind || p.highway]) || 'Участок пешеходного графа', 'ПЕШЕХОДНАЯ СЕТЬ', status, [['Длина', metres(p.lengthM || p.distanceM)], ['Тип', p.kind || p.highway], ['Остров графа', !networkPermitted(p) ? 'Путь исключён из сценария' : number(p.component) !== null && Number(p.component) >= 0 ? '#' + p.component : 'Не определён']], reasons, 'Условия основаны на тегах карты и правилах выбранной модели.', '', osmLink(p, 'way'));
+      showFeature(p.name || ({ footway: 'Пешеходный путь', steps: 'Лестница', elevator: 'Лифт', path: 'Дорожка', service: 'Дворовый проезд', entrance_connection: 'Подход к входу', platform_connection: 'Подход к платформе' }[p.kind]) || 'Участок графа', 'СВЕДЕНИЯ ОБ УЧАСТКЕ', status, [['Длина', metres(p.lengthM)], ['Тип', p.kind], ['Уровень', p.level]], reasons, 'Статус описывает теги и ограничения этого участка, цвет основного слоя — размер острова.', '', osmLink(p, 'way'));
     } else if (name === 'transit') {
-      showFeature(p.name || p.ref || 'Общественный транспорт', 'ТРАНСПОРТНАЯ СВЯЗЬ', status, [['Тип', p.mode || p.kind], ['Маршрут', p.ref]], reasons, 'Для доступной поездки должны быть связаны подход, посадка, транспорт и выход на другой стороне.', '', osmLink(p, 'node'));
+      showFeature(p.name || 'Транспортная связь', 'ОБЩЕСТВЕННЫЙ ТРАНСПОРТ', status, [['Тип', p.kind], ['Маршрут', p.ref]], reasons, 'Нужны доступные подход, посадка, транспорт и выход. Расписание и фактический выпуск не проверены.', '', osmLink(p, 'node'));
     } else {
-      showFeature(p.name || 'Возможное место разрыва', 'ТРЕБУЕТ ПРОВЕРКИ', null, [['Расстояние', metres(p.distanceM)], ['От входа', p.entranceId || p.from], ['До объекта', p.to]], reasons, 'Линия обозначает диагностическую гипотезу. Она не добавляет подтверждённого прохода в сеть.');
+      showFeature('Предполагаемый подход', 'ТРЕБУЕТ ПРОВЕРКИ', status, [['Длина', metres(p.lengthM || p.distanceM)]], reasons, 'Геометрическая гипотеза не является подтверждённым проходом.');
     }
   }
 
@@ -423,47 +426,327 @@
     } finally { if (version === state.routeVersion) $('#buildRoute').disabled = !state.from || !state.to; }
   }
 
+  // Tile jobs are keyed by profile, zoom, tile and cell size. The two indices share a job.
+  function visibleTiles() {
+    const z = Math.round(map.getZoom());
+    if (!isIndex() || z < state.minIndexZoom || z > state.maxZoom) return [];
+    const bounds = map.getPixelBounds(), world = 2 ** z, result = [];
+    const minX = Math.max(0, Math.floor(bounds.min.x / TILE_SIZE)), minY = Math.max(0, Math.floor(bounds.min.y / TILE_SIZE));
+    const maxX = Math.min(world - 1, Math.floor((bounds.max.x - .000001) / TILE_SIZE)), maxY = Math.min(world - 1, Math.floor((bounds.max.y - .000001) / TILE_SIZE));
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) result.push({ z, x, y });
+    return result;
+  }
+  function rasterUrl(config, coords) {
+    const revision = state.tileRevisions.get(jobKey(coords, config.profile, config.cellPixels)) || 0;
+    return '/tiles/' + config.layer + '/' + config.profile + '/' + tileId(coords) + '.png?' + new URLSearchParams({ cellPixels: String(config.cellPixels), v: (config.datasetKey || 'initial') + '-' + revision });
+  }
+  function cancelRasterPolling() {
+    clearTimeout(state.pollTimer); state.pollTimer = null;
+    state.statusController?.abort(); state.statusController = null;
+  }
+  function rebuildRaster() {
+    cancelRasterPolling(); closeCell(); state.pollError = '';
+    const generation = ++state.rasterGeneration;
+    if (state.raster) map.removeLayer(state.raster);
+    state.rasterTiles.clear();
+    const config = { layer: state.analysisLayer, profile: state.profile, cellPixels: state.cellPixels, datasetKey: state.datasetKey };
+    const raster = L.tileLayer('', { pane: 'analysis', opacity: state.opacity, tileSize: TILE_SIZE, minZoom: isIndex() ? state.minIndexZoom : 9, maxZoom: state.maxZoom, maxNativeZoom: state.maxZoom, noWrap: true, keepBuffer: 0, updateWhenIdle: true, updateWhenZooming: false, detectRetina: false });
+    raster.getTileUrl = (coords) => rasterUrl(config, coords);
+    raster.on('tileloadstart', (event) => {
+      if (generation !== state.rasterGeneration) return;
+      state.rasterTiles.set(tileId(event.coords), { coords: event.coords, element: event.tile, loading: true, imageError: false, config });
+      if (isIndex(config.layer)) scheduleStatusPoll(200);
+    });
+    raster.on('tileload', (event) => {
+      if (generation !== state.rasterGeneration) return;
+      const record = state.rasterTiles.get(tileId(event.coords));
+      if (record?.element === event.tile) { record.loading = false; record.imageError = false; }
+      if (isIndex(config.layer)) scheduleStatusPoll(200);
+      renderRasterProgress(); updateMapStatus();
+    });
+    raster.on('tileerror', (event) => {
+      if (generation !== state.rasterGeneration) return;
+      const record = state.rasterTiles.get(tileId(event.coords));
+      if (record?.element === event.tile) { record.loading = false; record.imageError = true; }
+      if (isIndex(config.layer)) scheduleStatusPoll(250);
+      renderRasterProgress(); updateMapStatus();
+    });
+    raster.on('tileunload', (event) => {
+      if (generation !== state.rasterGeneration) return;
+      const record = state.rasterTiles.get(tileId(event.coords));
+      if (record?.element === event.tile) state.rasterTiles.delete(tileId(event.coords));
+    });
+    state.raster = raster; raster.addTo(map);
+    renderRasterProgress(); updateMapStatus();
+    if (isIndex()) scheduleStatusPoll(250);
+  }
+  function reloadRasterTile(coords) {
+    const record = state.rasterTiles.get(tileId(coords));
+    if (!record || !record.element.isConnected) return false;
+    const key = jobKey(coords, record.config.profile, record.config.cellPixels);
+    state.tileRevisions.set(key, (state.tileRevisions.get(key) || 0) + 1);
+    record.loading = true; record.imageError = false;
+    record.element.src = rasterUrl(record.config, coords);
+    return true;
+  }
+  function scheduleStatusPoll(delay = POLL_MS) {
+    if (!isIndex() || state.moving || document.hidden || map.getZoom() < state.minIndexZoom || state.statusController) return;
+    clearTimeout(state.pollTimer);
+    state.pollTimer = setTimeout(pollRasterStatus, delay);
+  }
+  async function pollRasterStatus() {
+    state.pollTimer = null;
+    if (!isIndex() || state.moving || document.hidden || state.statusController) return;
+    const visible = visibleTiles(), targets = visible.filter((c) => {
+      const status = state.tileStates.get(jobKey(c))?.status;
+      return state.rasterTiles.has(tileId(c)) && status !== 'ready' && status !== 'error';
+    });
+    if (!targets.length) { renderRasterProgress(); return; }
+    const generation = state.rasterGeneration, profile = state.profile, cellPixels = state.cellPixels;
+    const controller = new AbortController(); state.statusController = controller;
+    const batches = [];
+    for (let i = 0; i < targets.length; i += STATUS_BATCH) batches.push(targets.slice(i, i + STATUS_BATCH));
+    try {
+      const results = await Promise.allSettled(batches.map((batch) => api('/api/raster/status?' + new URLSearchParams({ profile, cellPixels: String(cellPixels), tiles: batch.map(tileId).join(',') }), controller.signal, true)));
+      if (controller.signal.aborted || generation !== state.rasterGeneration || controller !== state.statusController) return;
+      const requested = new Set(targets.map(tileId)); let failed = false;
+      for (const result of results) {
+        if (result.status !== 'fulfilled' || !Array.isArray(result.value.tiles)) { failed = true; continue; }
+        for (const entry of result.value.tiles) {
+          const coords = { z: Number(entry.z), x: Number(entry.x), y: Number(entry.y) };
+          if (!requested.has(tileId(coords))) continue;
+          const key = jobKey(coords, profile, cellPixels), previous = state.tileStates.get(key);
+          const status = ['queued','running','ready','error','queue_full'].includes(entry.status) ? entry.status : 'queued';
+          const next = { ...previous, ...entry, status }; state.tileStates.set(key, next);
+          if (status === 'ready' && previous?.status !== 'ready') {
+            // A 202 PNG may already be displayed. Refresh only this newly completed image.
+            reloadRasterTile(coords);
+            const selection = state.selectedCell;
+            if (selection?.pending && tileId(selection.coords) === tileId(coords) && selection.profile === profile && selection.cellPixels === cellPixels) requestCell(selection);
+          } else if (status === 'queue_full' && Date.now() >= (previous?.nextRetryAt || 0)) {
+            const retries = (previous?.retries || 0) + 1;
+            next.retries = retries; next.nextRetryAt = Date.now() + Math.min(15000, 2500 * 2 ** Math.min(retries - 1, 3));
+            // queue_full was not accepted by the server; a new PNG request retries enqueueing.
+            reloadRasterTile(coords);
+          }
+          if (state.selectedCell?.pending && tileId(state.selectedCell.coords) === tileId(coords)) {
+            if (status === 'error') showCellFailure(state.selectedCell, entry.error || 'Не удалось завершить расчёт этой области.');
+            else if (status !== 'ready') renderCellPending(state.selectedCell, next);
+          }
+        }
+      }
+      state.pollError = failed ? 'Часть сведений о расчёте временно недоступна.' : '';
+      pruneTileStates(); renderRasterProgress();
+    } catch (error) {
+      if (error.name !== 'AbortError' && generation === state.rasterGeneration) { state.pollError = 'Не удалось получить состояние расчёта. Повторяем запрос.'; renderRasterProgress(); }
+    } finally {
+      if (controller === state.statusController) {
+        state.statusController = null;
+        const pending = visibleTiles().some((c) => state.rasterTiles.has(tileId(c)) && !['ready','error'].includes(state.tileStates.get(jobKey(c))?.status));
+        if (pending) scheduleStatusPoll(state.pollError ? 6000 : POLL_MS);
+      }
+    }
+  }
+  function pruneTileStates() {
+    if (state.tileStates.size <= 400) return;
+    const current = new Set(visibleTiles().map((c) => jobKey(c)));
+    for (const key of state.tileStates.keys()) {
+      if (state.tileStates.size <= 300) break;
+      if (!current.has(key)) { state.tileStates.delete(key); state.tileRevisions.delete(key); }
+    }
+  }
+  function renderRasterProgress() {
+    if (!isIndex()) return;
+    const visible = visibleTiles(); let ready = 0, errors = 0, full = 0, running = 0, partial = 0, done = 0, total = 0, imageErrors = 0;
+    for (const coords of visible) {
+      const data = state.tileStates.get(jobKey(coords)) || {}, status = data.status;
+      if (status === 'ready') { ready++; partial++; }
+      else if (status === 'error') errors++;
+      else if (status === 'queue_full') full++;
+      else if (status === 'running') { running++; if (number(data.totalSources) > 0) partial += Math.min(.98, Math.max(0, (number(data.doneSources) || 0) / data.totalSources)); }
+      if (number(data.totalSources) > 0) { total += Number(data.totalSources); done += Math.min(Number(data.totalSources), Math.max(0, number(data.doneSources) || 0)); }
+      if (state.rasterTiles.get(tileId(coords))?.imageError) imageErrors++;
+    }
+    const percent = visible.length ? Math.round(partial / visible.length * 100) : 0;
+    $('#calculationBar').style.width = percent + '%'; $('#calculationProgress').setAttribute('aria-valuenow', String(percent));
+    let label = 'Ожидание', text = 'Появляющиеся области рассчитываются на сервере.';
+    if (map.getZoom() < state.minIndexZoom) text = 'Увеличьте карту до масштаба ' + state.minIndexZoom + '.';
+    else if (document.hidden) { label = 'Пауза опроса'; text = 'Расчёт на сервере продолжается. Сведения обновятся при возвращении к карте.'; }
+    else if (state.moving) { label = 'Перемещение'; text = 'После остановки карты проверим только видимые области.'; }
+    else if (visible.length && ready === visible.length) { label = imageErrors ? 'Ошибка картинки' : 'Готово'; text = 'Готово ' + ready + ' из ' + visible.length + ' участков карты. Нажмите ячейку для подробностей.'; }
+    else if (errors) { label = 'Есть ошибки'; text = 'Готово ' + ready + ' из ' + visible.length + '; не рассчитано из-за ошибки: ' + errors + '.'; }
+    else if (full) { label = 'Очередь занята'; text = 'Готово ' + ready + ' из ' + visible.length + '. Для ' + full + ' участков повторяем постановку в очередь.'; }
+    else if (running) { label = 'Рассчитывается'; text = 'Готово ' + ready + ' из ' + visible.length + ' участков карты; в работе: ' + running + '.'; }
+    else if (visible.length) { label = 'В очереди'; text = 'Готово ' + ready + ' из ' + visible.length + '. Ожидаем расчёт остальных участков.'; }
+    if (state.pollError) { label = 'Нет ответа'; text = state.pollError + ' Готово ' + ready + ' из ' + visible.length + '.'; }
+    setText('#calculationState', label); $('#calculationState').className = 'calc-state ' + (ready === visible.length && visible.length && !imageErrors ? 'done' : errors || state.pollError || imageErrors ? 'error' : '');
+    setText('#calculationText', text);
+    setText('#calculationSources', total > 0 ? 'Исходных входов обработано: ' + count(done) + ' / ' + count(total) + '. Каждый сравнивается с остальными входами своей ячейки.' : ready === visible.length && visible.length ? 'Готовый результат; пустые ячейки могут не содержать пары входов.' : 'Нерассчитанная область не означает нулевой обход.');
+    $('#retryRaster').hidden = !(errors || full || state.pollError || imageErrors);
+  }
+  function retryVisibleRaster() {
+    cancelRasterPolling(); state.pollError = '';
+    for (const coords of visibleTiles()) {
+      const key = jobKey(coords), value = state.tileStates.get(key), record = state.rasterTiles.get(tileId(coords));
+      if (!value || value.status === 'error' || value.status === 'queue_full' || record?.imageError) {
+        state.tileStates.delete(key); reloadRasterTile(coords);
+      }
+    }
+    if (state.selectedCell) { state.selectedCell.pending = true; requestCell(state.selectedCell); }
+    renderRasterProgress(); scheduleStatusPoll(200);
+  }
+  // Grid addressing is derived from global EPSG:3857 pixels, not container pixels.
+  function cellAtLatLng(latlng) {
+    const z = Math.round(map.getZoom()), pixels = map.project(latlng, z), x = Math.floor(pixels.x / TILE_SIZE), y = Math.floor(pixels.y / TILE_SIZE);
+    const column = Math.floor((pixels.x - x * TILE_SIZE) / state.cellPixels), row = Math.floor((pixels.y - y * TILE_SIZE) / state.cellPixels);
+    const left = x * TILE_SIZE + column * state.cellPixels, top = y * TILE_SIZE + row * state.cellPixels;
+    return { coords: { z, x, y }, column, row, bounds: L.latLngBounds(map.unproject(L.point(left, top), z), map.unproject(L.point(left + state.cellPixels, top + state.cellPixels), z)), center: map.unproject(L.point(left + state.cellPixels / 2, top + state.cellPixels / 2), z) };
+  }
+  function inspectCell(latlng) {
+    if (!isIndex()) return;
+    if (map.getZoom() < state.minIndexZoom) { toast('Увеличьте карту до масштаба ' + state.minIndexZoom + ' для расчёта ячеек.'); return; }
+    if (state.moving) return;
+    cancelPicking(); closeCell(); $('#featureCard').hidden = true;
+    const selected = { ...cellAtLatLng(latlng), layer: state.analysisLayer, profile: state.profile, cellPixels: state.cellPixels, pending: true, loading: false };
+    const limit = 2 ** selected.coords.z;
+    if (selected.coords.x < 0 || selected.coords.x >= limit || selected.coords.y < 0 || selected.coords.y >= limit) return;
+    state.selectedCell = selected;
+    $('.map-panel').classList.add('cell-open');
+    L.rectangle(selected.bounds, { pane: 'selection', interactive: false, color: '#163f35', weight: 2.2, fillColor: '#fff', fillOpacity: .08, dashArray: '5 4' }).addTo(selectionLayer);
+    selected.popup = L.popup({ className: 'analysis-cell-popup', maxWidth: 360, minWidth: 270, maxHeight: 460, autoPanPadding: [22, 22], closeButton: true }).setLatLng(selected.center);
+    renderCellPending(selected, {}); selected.popup.openOn(map);
+    requestCell(selected);
+  }
+  function closeCell() {
+    const selected = state.selectedCell; state.selectedCell = null;
+    $('.map-panel').classList.remove('cell-open');
+    state.cellController?.abort(); state.cellController = null;
+    selectionLayer.clearLayers();
+    if (selected?.popup && map.hasLayer(selected.popup)) map.removeLayer(selected.popup);
+  }
+  function cellHeading(selected) {
+    const width = selected.bounds.getSouthWest().distanceTo(selected.bounds.getSouthEast());
+    return '<span class="eyebrow">' + esc(profileNames[selected.profile]) + ' сценарий</span><h2>' + esc(analysisNames[selected.layer]) + '</h2><p class="cell-size">Ячейка около ' + esc(metres(width)) + ' по стороне</p>';
+  }
+  function setCellContent(selected, html) {
+    if (state.selectedCell !== selected) return;
+    const container = document.createElement('div'); container.className = 'cell-popup-body'; container.innerHTML = html;
+    container.querySelector('[data-cell-retry]')?.addEventListener('click', () => {
+      state.tileStates.delete(jobKey(selected.coords, selected.profile, selected.cellPixels)); reloadRasterTile(selected.coords); requestCell(selected); scheduleStatusPoll(200);
+    });
+    selected.popup.setContent(container);
+  }
+  function renderCellPending(selected, progress) {
+    if (state.selectedCell !== selected || !selected.pending) return;
+    const text = progress.status === 'queue_full' ? 'Очередь занята. Повторяем запрос для видимой области.' : progress.status === 'running' ? 'Рассчитываем все направленные пары входов…' : 'Ожидаем завершения расчёта…';
+    const total = number(progress.totalSources), done = number(progress.doneSources);
+    setCellContent(selected, cellHeading(selected) + '<div class="cell-pending" role="status"><span class="spinner"></span><span>' + esc(text) + '</span></div>' + (total > 0 ? '<p class="cell-note">Исходных входов: ' + count(done || 0) + ' / ' + count(total) + '.</p>' : '') + '<p class="cell-note">Сведения появятся автоматически. Ожидание не означает отсутствия пути.</p>');
+  }
+  function showCellFailure(selected, message) {
+    if (state.selectedCell !== selected) return;
+    selected.pending = false;
+    setCellContent(selected, cellHeading(selected) + '<div class="cell-error"><strong>Расчёт недоступен</strong><p>' + esc(message) + '</p></div><button class="small-button" data-cell-retry>Проверить ещё раз</button>');
+  }
+  async function requestCell(selected) {
+    if (state.selectedCell !== selected || selected.loading) return;
+    state.cellController?.abort(); const controller = new AbortController(); state.cellController = controller; selected.loading = true;
+    const params = new URLSearchParams({ layer: selected.layer, profile: selected.profile, z: String(selected.coords.z), x: String(selected.coords.x), y: String(selected.coords.y), column: String(selected.column), row: String(selected.row), cellPixels: String(selected.cellPixels) });
+    try {
+      const result = await api('/api/raster/cell?' + params, controller.signal, true);
+      if (controller.signal.aborted || state.selectedCell !== selected) return;
+      if (result.status === 'ready' && result.cell) {
+        selected.pending = false; selected.data = result.cell; renderCellResult(selected, result.cell);
+      } else {
+        selected.pending = true;
+        const key = jobKey(selected.coords, selected.profile, selected.cellPixels), prior = state.tileStates.get(key);
+        state.tileStates.set(key, { ...prior, ...result, status: result.status || 'queued' });
+        renderCellPending(selected, result); renderRasterProgress(); scheduleStatusPoll(200);
+      }
+    } catch (error) { if (error.name !== 'AbortError') showCellFailure(selected, error.message); }
+    finally { selected.loading = false; if (state.cellController === controller) state.cellController = null; }
+  }
+  function renderCellResult(selected, cell) {
+    const primary = selected.layer === 'elbow_walk' ? cell.meanDisabilityToWalk : cell.meanDisabilityToAir;
+    const rows = [['Входов', cell.entrances], ['Направленных пар', cell.orderedPairs], ['Путь обычной ходьбы есть', cell.walkingReachablePairs], ['Путь выбранного профиля есть', cell.accessibleReachablePairs], ['Оба пути найдены', cell.comparablePairs], ['Обычный есть, профиль недостижим', cell.accessibilityGapPairs], ['Нет пути в обоих графах', cell.unreachableBothPairs], ['Только путь выбранного профиля', cell.accessibleOnlyPairs], ['Пары с нулевой прямой', cell.zeroAirPairs]];
+    const metricPairs = selected.layer === 'elbow_walk' ? cell.disabilityToWalkPairs : cell.disabilityToAirPairs;
+    const means = [['Средний путь профиля', cell.meanAccessibleM], ['Средний обычный путь', cell.meanWalkingM], ['Средняя прямая', cell.meanAirM], ['Средние лишние метры к ходьбе', cell.meanExtraM]];
+    let note = 'Коэффициенты — средние по парам, для которых соответствующее отношение определено. Недостижимость учтена отдельно.';
+    if ((number(cell.entrances) || 0) < 2) note = 'В этой ячейке меньше двух известных входов. Пары для сравнения отсутствуют; это не оценка доступности территории.';
+    else if (number(primary) === null) note = 'Определённого коэффициента для этой ячейки нет. Счётчики показывают недостижимые пары и случаи без подходящего ориентира.';
+    const gap = selected.layer === 'elbow_walk' ? number(cell.accessibilityGapPairs) || 0 : Math.max(0, (number(cell.orderedPairs) || 0) - (number(cell.accessibleReachablePairs) || 0));
+    let html = cellHeading(selected) + '<div class="cell-ratios"><div' + (selected.layer === 'elbow_walk' ? ' class="primary"' : '') + '><span>К обычной ходьбе</span><strong>' + esc(ratio(cell.meanDisabilityToWalk)) + '</strong></div><div' + (selected.layer === 'elbow_air' ? ' class="primary"' : '') + '><span>К прямой</span><strong>' + esc(ratio(cell.meanDisabilityToAir)) + '</strong></div></div>';
+    if (gap > 0) html += '<p class="cell-gap"><i class="hatch-swatch"></i>' + esc(selected.layer === 'elbow_walk' ? 'Обычный путь есть, путь профиля не найден: ' : 'Без пути выбранного профиля: ') + count(gap) + ' пар.</p>';
+    html += '<dl class="cell-counts">' + rows.map(([label, value]) => '<dt>' + esc(label) + '</dt><dd>' + count(value) + '</dd>').join('') + '</dl>';
+    if (number(metricPairs) !== null) html += '<p class="cell-note">Пар в выбранном среднем коэффициенте: ' + count(metricPairs) + '.</p>';
+    html += '<details class="cell-details"><summary>Средние длины и знаменатели</summary><dl>' + means.map(([label, value]) => '<dt>' + esc(label) + '</dt><dd>' + esc(metres(value)) + '</dd>').join('') + '</dl><p>Средние длины относятся к своим наборам достижимых пар. Нулевой обычный путь и нулевая прямая исключаются из соответствующих отношений.</p></details><p class="cell-note">' + esc(note) + '</p><p class="cell-note">Все направленные пары внутри ячейки · без общественного транспорта.</p>';
+    setCellContent(selected, html);
+    selectionLayer.eachLayer((layer) => layer.setStyle?.({ dashArray: null }));
+  }
+
   $$('[data-tab]').forEach((button, index, buttons) => {
     button.onclick = () => switchTab(button.dataset.tab);
     button.onkeydown = (event) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
       switchTab(buttons[next].dataset.tab); buttons[next].focus();
     };
   });
-  $$('[data-profile]').forEach((button) => { button.onclick = () => setProfile(button.dataset.profile); });
-  $('#mapMetric').onchange = () => setMetric($('#mapMetric').value);
-  $('#islandColorsToggle').onchange = (event) => {
-    state.islandColors = event.target.checked;
-    state.layers.get('network')?.eachLayer((part) => part.setStyle(part.feature.geometry.type === 'Point' ? pointStyle('network', part.feature) : lineStyle('network', part.feature)));
-    $('#islandLegend').hidden = !state.islandColors;
+  $('#analysisProfile').onchange = (event) => setProfile(event.target.value);
+  $$('[name="analysisLayer"]').forEach((input) => { input.onchange = () => { if (input.checked) setAnalysisLayer(input.value); }; });
+  $('#overlayOpacity').oninput = (event) => { state.opacity = Number(event.target.value) / 100; setText('#opacityValue', event.target.value + '%'); state.raster?.setOpacity(state.opacity); };
+  $('#cellPixels').onchange = (event) => {
+    const pixels = Number(event.target.value); if (![32,64,128].includes(pixels)) return;
+    state.cellPixels = pixels; updateAnalysisControls(); rebuildRaster();
   };
+  $('#zoomToIndex').onclick = () => map.setZoom(state.minIndexZoom);
+  $('#retryRaster').onclick = retryVisibleRaster;
+  $('#inspectCenter').onclick = () => inspectCell(map.getCenter());
   $$('[data-layer]').forEach((input) => { input.onchange = () => { if (input.checked) state.enabled.add(input.dataset.layer); else state.enabled.delete(input.dataset.layer); fetchLayer(input.dataset.layer); }; });
-  $('#basemapToggle').onchange = (event) => { if (event.target.checked) basemap.addTo(map); else map.removeLayer(basemap); };
-  $('#fitCity').onclick = () => { if (state.cityBounds) map.fitBounds(state.cityBounds, { padding: [35, 35], maxZoom: 12 }); else map.setView([55.794, 49.112], 12); };
-  $('#refreshData').onclick = async () => { await loadSummary(); refreshLayers(); };
+  $('#fitCity').onclick = () => { if (state.cityBounds) map.fitBounds(state.cityBounds, { padding: [35,35], maxZoom: 12 }); else map.setView([55.794,49.112], 12); };
+  $('#refreshData').onclick = async () => {
+    const button = $('#refreshData'); if (button.disabled) return; button.disabled = true; button.classList.add('loading');
+    cancelRasterPolling(); state.tileStates.clear(); state.tileRevisions.clear();
+    try { await Promise.allSettled([loadSummary(), loadRasterSummary()]); base.redraw(); rebuildRaster(); refreshLayers(); }
+    finally { button.disabled = false; button.classList.remove('loading'); }
+  };
   $('#closeFeature').onclick = () => { $('#featureCard').hidden = true; };
-  $('#pickFrom').onclick = () => startPicking('from'); $('#pickTo').onclick = () => startPicking('to');
+  $('#pickFrom').onclick = () => { closeCell(); startPicking('from'); }; $('#pickTo').onclick = () => { closeCell(); startPicking('to'); };
+  $('#entrancePicker').ontoggle = () => { if ($('#entrancePicker').open) enableEntrances(true); };
   $('#entranceSearch').oninput = renderEntranceList;
   $('#entranceSelect').onchange = () => { $('#listFrom').disabled = !$('#entranceSelect').value; $('#listTo').disabled = !$('#entranceSelect').value; };
-  for (const [id, which] of [['listFrom', 'from'], ['listTo', 'to']]) $('#' + id).onclick = () => { const feature = state.entranceFeatures.find((entry) => entranceId(entry) === $('#entranceSelect').value); if (feature) chooseEndpoint(which, feature); };
-  $('#cancelPick').onclick = cancelPicking;
-  $('#buildRoute').onclick = buildRoute; $('#clearRoute').onclick = clearRoute;
+  for (const [id, which] of [['listFrom','from'],['listTo','to']]) $('#' + id).onclick = () => { const feature = state.entranceFeatures.find((f) => entranceId(f) === $('#entranceSelect').value); if (feature) chooseEndpoint(which, feature); };
+  $('#cancelPick').onclick = cancelPicking; $('#buildRoute').onclick = buildRoute; $('#clearRoute').onclick = clearRoute;
   $('#swapRoute').onclick = () => { [state.from, state.to] = [state.to, state.from]; renderEndpoints(); if (state.from && state.to) buildRoute(); };
   $('#routeProfile').onchange = () => { $('#routeProfileNote').textContent = profileNotes[$('#routeProfile').value]; if (state.from && state.to) buildRoute(); };
   $('#routeTransit').onchange = () => { if (state.from && state.to) buildRoute(); };
-  $('#legendToggle').onclick = () => { const button = $('#legendToggle'), expanded = button.getAttribute('aria-expanded') !== 'true'; button.setAttribute('aria-expanded', String(expanded)); $('#legendBody').hidden = !expanded; };
-  $('#openSidebar').onclick = () => $('#sidebar').classList.add('is-open');
-  $('#closeSidebar').onclick = () => $('#sidebar').classList.remove('is-open');
-  $('#districtList').onclick = (event) => {
-    const button = event.target.closest('[data-district]'); if (!button) return;
-    const district = state.districtFeatures.get(button.dataset.district);
-    if (!district) { toast('Геометрия района ещё не загружена.'); return; }
-    map.fitBounds(district.layer.getBounds(), { padding: [45, 45], maxZoom: 14 }); selectFeature('districts', district.feature);
-    if (window.innerWidth <= 760) $('#sidebar').classList.remove('is-open');
-  };
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { cancelPicking(); $('#featureCard').hidden = true; $('#sidebar').classList.remove('is-open'); } });
-  map.on('click', () => { if (!state.picking) $('#featureCard').hidden = true; });
-  loadSummary(); refreshLayers();
+  $('#legendToggle').onclick = () => { const expanded = $('#legendToggle').getAttribute('aria-expanded') !== 'true'; $('#legendToggle').setAttribute('aria-expanded', String(expanded)); $('#legendBody').hidden = !expanded; };
+  $('#openSidebar').onclick = () => { $('#sidebar').classList.add('is-open'); $('#closeSidebar').focus(); };
+  $('#closeSidebar').onclick = () => { $('#sidebar').classList.remove('is-open'); $('#openSidebar').focus(); };
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { cancelPicking(); closeCell(); $('#featureCard').hidden = true; $('#sidebar').classList.remove('is-open'); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelRasterPolling(); else scheduleStatusPoll(100);
+    renderRasterProgress();
+  });
+  map.on('dragstart', () => { state.interacted = true; });
+  map.on('movestart', () => { state.moving = true; cancelRasterPolling(); renderRasterProgress(); });
+  map.on('zoomstart', closeCell);
+  map.on('moveend', () => {
+    state.moving = false; clearTimeout(vectorTimer); vectorTimer = setTimeout(refreshLayers, 180);
+    updateAnalysisControls(); updateMapStatus(); scheduleStatusPoll(200);
+  });
+  map.on('resize', () => { updateCellSizePreview(); scheduleStatusPoll(250); });
+  map.on('click', (event) => {
+    state.interacted = true;
+    if (state.picking) { toast('Нажмите кружок входа. Произвольная точка не заменяет входную группу.'); return; }
+    $('#featureCard').hidden = true;
+    if (isIndex()) inspectCell(event.latlng);
+  });
+  map.on('popupclose', (event) => { if (state.selectedCell?.popup === event.popup) closeCell(); });
+  $('#routeProfileNote').textContent = profileNotes[state.profile];
+  if (window.innerWidth <= 760) { $('#legendToggle').setAttribute('aria-expanded', 'false'); $('#legendBody').hidden = true; }
+  base.addTo(map); rebuildRaster(); updateAnalysisControls(); renderNetworkSummary(); renderEntranceList();
+  loadSummary(); loadRasterSummary(); loadCityBoundary();
 })();

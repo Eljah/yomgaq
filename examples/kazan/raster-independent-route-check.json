@@ -1,0 +1,654 @@
+{
+  "validation": "Independent real-data all-ordered-pairs check of RasterAnalysisEngine against legacy Graph.route HTTP API",
+  "passed": true,
+  "datasetId": "75dd7449cff9c6b74725066d",
+  "profile": "POTENTIAL",
+  "baselineProfile": "WALK",
+  "transit": false,
+  "samplingWithinBuckets": false,
+  "selection": {
+    "requestedEntrancesRange": [
+      4,
+      8
+    ],
+    "requestedMeanDisabilityToWalkAbove": 1.1,
+    "matchingBuckets": 0,
+    "scannedTileFiles": 210,
+    "fallbackReason": "No z13 cell has both 4..8 entrances and mean above 1.1. Checked the strongest detour among 2..8 entrances and the strongest detour among 4..8 entrances, exhaustively for both cells."
+  },
+  "method": {
+    "routeBackend": "Existing JAR ReportServer /api/route -> Graph.route (object adjacency lists and PriorityQueue); independent of primitive CSR Dijkstra",
+    "pairSelection": "Every ordered pair of distinct entrance IDs inside the half-open global Web Mercator pixel bucket; full-city routes may leave the bucket",
+    "apiDistancePrecisionM": 0.01,
+    "perDistanceRoundingHalfWidthM": 0.005,
+    "ratioInterval": "For each reachable pair: [(A-0.005)/(W+0.005), (A+0.005)/(W-0.005)], with nonnegative numerator bounds. Average interval endpoints over exactly the ratio denominator pairs.",
+    "airDistance": "Haversine from saved entrance coordinates, Earth radius 6371008.8m; no API rounding",
+    "zeroDistanceCheck": "All finite route distances in these fixtures exceed 0.01m, so rounding cannot change epsilon-based denominator eligibility.",
+    "missingRoutes": "Counted separately; excluded from means; never replaced with zero"
+  },
+  "inputs": {
+    "graphSha256": "40604eefc651fdcaf1da042f64c1534118f57c5ac9ca9c0a12e04ec006870a5f",
+    "entranceIndexSha256": "e210556f5754fbbf685db30cc3220bbd604c5dee65b83fb26f1cd3fbce743798",
+    "jarSha256": "52f9a021fdd2e35a6b00880861c1d7a7e2ba20fbac8cf06872abd09c1da27360",
+    "graphVertices": 187578,
+    "graphEdges": 205883
+  },
+  "httpRouteRequests": 52,
+  "orderedPairs": 26,
+  "server": {
+    "bind": "127.0.0.1",
+    "port": 8798,
+    "terminatedInFinally": true
+  },
+  "durationSeconds": 4.102,
+  "buckets": [
+    {
+      "sourceTile": "reports/kazan/tiles/75dd7449cff9c6b74725066d/POTENTIAL/64/13/5213/2556.json",
+      "z": 13,
+      "x": 5213,
+      "y": 2556,
+      "column": 1,
+      "row": 3,
+      "cellPixels": 64,
+      "boundsWgs84": [
+        49.097900390625,
+        55.85064987433714,
+        49.10888671875,
+        55.856816582438526
+      ],
+      "entrances": [
+        {
+          "id": "node:10046086433",
+          "vertexId": 161135,
+          "lon": 49.101985400000004,
+          "lat": 55.8553634,
+          "globalPixelX": 1334615.7969043911,
+          "globalPixelY": 654543.0824905639
+        },
+        {
+          "id": "node:10046086435",
+          "vertexId": 161136,
+          "lon": 49.102695100000005,
+          "lat": 55.8548136,
+          "globalPixelX": 1334619.9312065423,
+          "globalPixelY": 654548.7886836533
+        },
+        {
+          "id": "node:2609212711",
+          "vertexId": 156821,
+          "lon": 49.098365,
+          "lat": 55.8559521,
+          "globalPixelX": 1334594.7065457779,
+          "globalPixelY": 654536.972477679
+        }
+      ],
+      "rasterCell": {
+        "orderedPairs": 6,
+        "walkingReachablePairs": 2,
+        "accessibleReachablePairs": 2,
+        "comparablePairs": 2,
+        "accessibilityGapPairs": 0,
+        "unreachableBothPairs": 4,
+        "accessibleOnlyPairs": 0,
+        "zeroAirPairs": 0,
+        "zeroWalkingPairs": 0,
+        "zeroAccessiblePairs": 0,
+        "disabilityToWalkPairs": 2,
+        "disabilityToAirPairs": 2,
+        "meanDisabilityToWalk": 1.3223273311652461,
+        "meanDisabilityToAir": 1.9233357130388704,
+        "meanExtraM": 110.2897833530289,
+        "meanAccessibleM": 452.4568064047821,
+        "meanWalkingM": 342.16702305175323,
+        "meanAirM": 203.05750950495758,
+        "column": 1,
+        "row": 3,
+        "entrances": 3,
+        "status": "ok"
+      },
+      "pairs": [
+        {
+          "from": "node:10046086433",
+          "to": "node:10046086435",
+          "airDistanceM": 75.49479353030765,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:10046086433",
+          "to": "node:2609212711",
+          "airDistanceM": 235.24588210858954,
+          "walkingDistanceM": 342.17,
+          "walkingPathVertices": 19,
+          "walkingGeometrySha256": "a3bc76db14162d3989503d56379d4ad58c401352ce887d988b13715a2506866f",
+          "accessibleDistanceM": 452.46,
+          "accessiblePathVertices": 29,
+          "accessibleGeometrySha256": "3d53c4ee4d67f801e74416ce33e8f8457dc821db3bbe9a32b749a7357cbbdec0",
+          "disabilityToWalkFromRoundedHttp": 1.322325160008183,
+          "disabilityToAirFromRoundedHttp": 1.9233492886015509
+        },
+        {
+          "from": "node:10046086435",
+          "to": "node:10046086433",
+          "airDistanceM": 75.49479353030765,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:10046086435",
+          "to": "node:2609212711",
+          "airDistanceM": 298.43185287597555,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:2609212711",
+          "to": "node:10046086433",
+          "airDistanceM": 235.24588210858954,
+          "walkingDistanceM": 342.17,
+          "walkingPathVertices": 19,
+          "walkingGeometrySha256": "03f6e5835f87ebadf75156f7b63a17472d94dfbe067ad26817bf68f0f53297ae",
+          "accessibleDistanceM": 452.46,
+          "accessiblePathVertices": 29,
+          "accessibleGeometrySha256": "7594ef12d663d5ecaaf038e71aea3c374d14dc24209f486e820c70c709953a8a",
+          "disabilityToWalkFromRoundedHttp": 1.322325160008183,
+          "disabilityToAirFromRoundedHttp": 1.9233492886015509
+        },
+        {
+          "from": "node:2609212711",
+          "to": "node:10046086435",
+          "airDistanceM": 298.43185287597555,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        }
+      ],
+      "independentCounts": {
+        "orderedPairs": 6,
+        "walkingReachablePairs": 2,
+        "accessibleReachablePairs": 2,
+        "comparablePairs": 2,
+        "accessibilityGapPairs": 0,
+        "unreachableBothPairs": 4,
+        "accessibleOnlyPairs": 0,
+        "zeroAirPairs": 0,
+        "zeroWalkingPairs": 0,
+        "zeroAccessiblePairs": 0,
+        "disabilityToWalkPairs": 2,
+        "disabilityToAirPairs": 2
+      },
+      "countsExactlyEqual": true,
+      "meanComparisons": {
+        "meanDisabilityToWalk": {
+          "roundedHttpMean": 1.322325160008183,
+          "roundingLowerBound": 1.3222912252502375,
+          "roundingUpperBound": 1.3223590957578943,
+          "pairCount": 2,
+          "rasterMean": 1.3223273311652461,
+          "floatingTolerance": 1e-11,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 2.1711570632465538e-06
+        },
+        "meanDisabilityToAir": {
+          "roundedHttpMean": 1.9233492886015509,
+          "roundingLowerBound": 1.9233280342443855,
+          "roundingUpperBound": 1.923370542958716,
+          "pairCount": 2,
+          "rasterMean": 1.9233357130388704,
+          "floatingTolerance": 1e-11,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 1.3575562680445685e-05
+        },
+        "meanExtraM": {
+          "roundedHttpMean": 110.28999999999996,
+          "roundingLowerBound": 110.27999999999997,
+          "roundingUpperBound": 110.29999999999995,
+          "pairCount": 2,
+          "rasterMean": 110.2897833530289,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.00021664697106871245
+        },
+        "meanAccessibleM": {
+          "roundedHttpMean": 452.46,
+          "roundingLowerBound": 452.455,
+          "roundingUpperBound": 452.465,
+          "pairCount": 2,
+          "rasterMean": 452.4568064047821,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0031935952178514526
+        },
+        "meanWalkingM": {
+          "roundedHttpMean": 342.17,
+          "roundingLowerBound": 342.165,
+          "roundingUpperBound": 342.175,
+          "pairCount": 2,
+          "rasterMean": 342.16702305175323,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.00297694824678274
+        },
+        "meanAirM": {
+          "roundedHttpMean": 203.05750950495758,
+          "roundingLowerBound": 203.05750950495758,
+          "roundingUpperBound": 203.05750950495758,
+          "pairCount": 6,
+          "rasterMean": 203.05750950495758,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "sourceTile": "reports/kazan/tiles/75dd7449cff9c6b74725066d/POTENTIAL/64/13/5215/2561.json",
+      "z": 13,
+      "x": 5215,
+      "y": 2561,
+      "column": 1,
+      "row": 3,
+      "cellPixels": 64,
+      "boundsWgs84": [
+        49.185791015625,
+        55.72711008504598,
+        49.19677734375,
+        55.73329638198708
+      ],
+      "entrances": [
+        {
+          "id": "node:13621056996",
+          "vertexId": 170828,
+          "lon": 49.1945564,
+          "lat": 55.7291036,
+          "globalPixelX": 1335155.0620649245,
+          "globalPixelY": 655851.3773064313
+        },
+        {
+          "id": "node:2420452097",
+          "vertexId": 156743,
+          "lon": 49.1948586,
+          "lat": 55.7292944,
+          "globalPixelX": 1335156.82250752,
+          "globalPixelY": 655849.4034461421
+        },
+        {
+          "id": "node:4267702518",
+          "vertexId": 157470,
+          "lon": 49.188492600000004,
+          "lat": 55.730337500000005,
+          "globalPixelX": 1335119.7378696534,
+          "globalPixelY": 655838.6122186554
+        },
+        {
+          "id": "node:4549729173",
+          "vertexId": 157569,
+          "lon": 49.189222300000004,
+          "lat": 55.732142800000005,
+          "globalPixelX": 1335123.9886802488,
+          "globalPixelY": 655819.9350892405
+        },
+        {
+          "id": "node:4549729174",
+          "vertexId": 157570,
+          "lon": 49.1910991,
+          "lat": 55.730723600000005,
+          "globalPixelX": 1335134.9218326756,
+          "globalPixelY": 655834.6178085346
+        }
+      ],
+      "rasterCell": {
+        "orderedPairs": 20,
+        "walkingReachablePairs": 6,
+        "accessibleReachablePairs": 6,
+        "comparablePairs": 6,
+        "accessibilityGapPairs": 0,
+        "unreachableBothPairs": 14,
+        "accessibleOnlyPairs": 0,
+        "zeroAirPairs": 0,
+        "zeroWalkingPairs": 0,
+        "zeroAccessiblePairs": 0,
+        "disabilityToWalkPairs": 6,
+        "disabilityToAirPairs": 6,
+        "meanDisabilityToWalk": 1.0087442703009029,
+        "meanDisabilityToAir": 1.5589396160781963,
+        "meanExtraM": 3.3518179475662087,
+        "meanAccessibleM": 539.980545959953,
+        "meanWalkingM": 536.6287280123869,
+        "meanAirM": 293.36004389994,
+        "column": 1,
+        "row": 3,
+        "entrances": 5,
+        "status": "ok"
+      },
+      "pairs": [
+        {
+          "from": "node:13621056996",
+          "to": "node:2420452097",
+          "airDistanceM": 28.42825250562395,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:13621056996",
+          "to": "node:4267702518",
+          "airDistanceM": 403.7069085854392,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:13621056996",
+          "to": "node:4549729173",
+          "airDistanceM": 475.13023411401565,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:13621056996",
+          "to": "node:4549729174",
+          "airDistanceM": 281.6196345244235,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:2420452097",
+          "to": "node:13621056996",
+          "airDistanceM": 28.42825250562395,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:2420452097",
+          "to": "node:4267702518",
+          "airDistanceM": 415.13033067111456,
+          "walkingDistanceM": 598.0,
+          "walkingPathVertices": 37,
+          "walkingGeometrySha256": "479bec9f46c883f5034aa4e5976e57189eaf71dfa604e32f1bc9fef5190b1e19",
+          "accessibleDistanceM": 598.0,
+          "accessiblePathVertices": 37,
+          "accessibleGeometrySha256": "479bec9f46c883f5034aa4e5976e57189eaf71dfa604e32f1bc9fef5190b1e19",
+          "disabilityToWalkFromRoundedHttp": 1.0,
+          "disabilityToAirFromRoundedHttp": 1.4405114630705296
+        },
+        {
+          "from": "node:2420452097",
+          "to": "node:4549729173",
+          "airDistanceM": 474.18915310375775,
+          "walkingDistanceM": 628.57,
+          "walkingPathVertices": 28,
+          "walkingGeometrySha256": "74498698443876b21c6db8dcf55115a901862050d6ab568f3ca8c1ee7acc2c3d",
+          "accessibleDistanceM": 628.57,
+          "accessiblePathVertices": 28,
+          "accessibleGeometrySha256": "74498698443876b21c6db8dcf55115a901862050d6ab568f3ca8c1ee7acc2c3d",
+          "disabilityToWalkFromRoundedHttp": 1.0,
+          "disabilityToAirFromRoundedHttp": 1.3255680689567821
+        },
+        {
+          "from": "node:2420452097",
+          "to": "node:4549729174",
+          "airDistanceM": 284.0177202166968,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4267702518",
+          "to": "node:13621056996",
+          "airDistanceM": 403.7069085854392,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4267702518",
+          "to": "node:2420452097",
+          "airDistanceM": 415.13033067111456,
+          "walkingDistanceM": 598.0,
+          "walkingPathVertices": 37,
+          "walkingGeometrySha256": "7ef5357fedd156e8659dec56b2cc30f977475a8964d0c2ce5f09ec3ed598a831",
+          "accessibleDistanceM": 598.0,
+          "accessiblePathVertices": 37,
+          "accessibleGeometrySha256": "7ef5357fedd156e8659dec56b2cc30f977475a8964d0c2ce5f09ec3ed598a831",
+          "disabilityToWalkFromRoundedHttp": 1.0,
+          "disabilityToAirFromRoundedHttp": 1.4405114630705296
+        },
+        {
+          "from": "node:4267702518",
+          "to": "node:4549729173",
+          "airDistanceM": 205.87394076253298,
+          "walkingDistanceM": 383.32,
+          "walkingPathVertices": 25,
+          "walkingGeometrySha256": "a820ec8d4d70ada681e0490d8010c451f4e23b6c22cb9f92ff8402187cc1239b",
+          "accessibleDistanceM": 393.37,
+          "accessiblePathVertices": 25,
+          "accessibleGeometrySha256": "2de94fea6950d20c7b21c505edd6d6fed92ad3f69a8d3f119aa5a0639e56ba34",
+          "disabilityToWalkFromRoundedHttp": 1.0262183032453303,
+          "disabilityToAirFromRoundedHttp": 1.9107323566207728
+        },
+        {
+          "from": "node:4267702518",
+          "to": "node:4549729174",
+          "airDistanceM": 168.75174392671587,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729173",
+          "to": "node:13621056996",
+          "airDistanceM": 475.13023411401565,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729173",
+          "to": "node:2420452097",
+          "airDistanceM": 474.18915310375775,
+          "walkingDistanceM": 628.57,
+          "walkingPathVertices": 28,
+          "walkingGeometrySha256": "790e8e628c1b98881c11efa5e1ac34a008b302de9fab28948786749a94f1881c",
+          "accessibleDistanceM": 628.57,
+          "accessiblePathVertices": 28,
+          "accessibleGeometrySha256": "790e8e628c1b98881c11efa5e1ac34a008b302de9fab28948786749a94f1881c",
+          "disabilityToWalkFromRoundedHttp": 1.0,
+          "disabilityToAirFromRoundedHttp": 1.3255680689567821
+        },
+        {
+          "from": "node:4549729173",
+          "to": "node:4267702518",
+          "airDistanceM": 205.87394076253298,
+          "walkingDistanceM": 383.32,
+          "walkingPathVertices": 25,
+          "walkingGeometrySha256": "72e4b01c18db42509a9126175650ab251148062a9dfbecd184252c4f0b6e5fe2",
+          "accessibleDistanceM": 393.37,
+          "accessiblePathVertices": 25,
+          "accessibleGeometrySha256": "113fb8f59bb8207c19cefb0c7df30cc405d9ad980d3df6e166800129dc3fad51",
+          "disabilityToWalkFromRoundedHttp": 1.0262183032453303,
+          "disabilityToAirFromRoundedHttp": 1.9107323566207728
+        },
+        {
+          "from": "node:4549729173",
+          "to": "node:4549729174",
+          "airDistanceM": 196.75252058908026,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729174",
+          "to": "node:13621056996",
+          "airDistanceM": 281.6196345244235,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729174",
+          "to": "node:2420452097",
+          "airDistanceM": 284.0177202166968,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729174",
+          "to": "node:4267702518",
+          "airDistanceM": 168.75174392671587,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        },
+        {
+          "from": "node:4549729174",
+          "to": "node:4549729173",
+          "airDistanceM": 196.75252058908026,
+          "walkingDistanceM": null,
+          "walkingPathVertices": null,
+          "accessibleDistanceM": null,
+          "accessiblePathVertices": null,
+          "disabilityToWalkFromRoundedHttp": null,
+          "disabilityToAirFromRoundedHttp": null
+        }
+      ],
+      "independentCounts": {
+        "orderedPairs": 20,
+        "walkingReachablePairs": 6,
+        "accessibleReachablePairs": 6,
+        "comparablePairs": 6,
+        "accessibilityGapPairs": 0,
+        "unreachableBothPairs": 14,
+        "accessibleOnlyPairs": 0,
+        "zeroAirPairs": 0,
+        "zeroWalkingPairs": 0,
+        "zeroAccessiblePairs": 0,
+        "disabilityToWalkPairs": 6,
+        "disabilityToAirPairs": 6
+      },
+      "countsExactlyEqual": true,
+      "meanComparisons": {
+        "meanDisabilityToWalk": {
+          "roundedHttpMean": 1.0087394344151102,
+          "roundingLowerBound": 1.00871974748922,
+          "roundingUpperBound": 1.0087591217484126,
+          "pairCount": 6,
+          "rasterMean": 1.0087442703009029,
+          "floatingTolerance": 1e-11,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 4.8358857926977805e-06
+        },
+        "meanDisabilityToAir": {
+          "roundedHttpMean": 1.5589372962160282,
+          "roundingLowerBound": 1.558921671071939,
+          "roundingUpperBound": 1.5589529213601174,
+          "pairCount": 6,
+          "rasterMean": 1.5589396160781963,
+          "floatingTolerance": 1e-11,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 2.319862168143061e-06
+        },
+        "meanExtraM": {
+          "roundedHttpMean": 3.3500000000000036,
+          "roundingLowerBound": 3.3400000000000127,
+          "roundingUpperBound": 3.3599999999999945,
+          "pairCount": 6,
+          "rasterMean": 3.3518179475662087,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0018179475662050137
+        },
+        "meanAccessibleM": {
+          "roundedHttpMean": 539.98,
+          "roundingLowerBound": 539.975,
+          "roundingUpperBound": 539.985,
+          "pairCount": 6,
+          "rasterMean": 539.980545959953,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0005459599530013293
+        },
+        "meanWalkingM": {
+          "roundedHttpMean": 536.63,
+          "roundingLowerBound": 536.625,
+          "roundingUpperBound": 536.635,
+          "pairCount": 6,
+          "rasterMean": 536.6287280123869,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0012719876131086494
+        },
+        "meanAirM": {
+          "roundedHttpMean": 293.36004389994,
+          "roundingLowerBound": 293.36004389994,
+          "roundingUpperBound": 293.36004389994,
+          "pairCount": 20,
+          "rasterMean": 293.36004389994,
+          "floatingTolerance": 1e-08,
+          "withinRoundingBounds": true,
+          "absoluteDifference": 0.0
+        }
+      },
+      "passed": true
+    }
+  ]
+}

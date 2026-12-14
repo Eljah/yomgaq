@@ -1,0 +1,327 @@
+{
+  "passed": true,
+  "sourceSnapshot": "2026-12-13T00:02:44Z",
+  "datasetId": "75dd7449cff9c6b74725066d",
+  "httpChecks": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "bytes": 81,
+      "seconds": 0.0032,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/summary?profile=POTENTIAL",
+      "status": 200,
+      "bytes": 4667,
+      "seconds": 1.162,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/summary?profile=STRICT",
+      "status": 200,
+      "bytes": 4649,
+      "seconds": 0.0756,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/summary?profile=ASSISTED",
+      "status": 200,
+      "bytes": 4664,
+      "seconds": 0.0832,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/summary?profile=WALK",
+      "status": 200,
+      "bytes": 4650,
+      "seconds": 0.2009,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "status": 200,
+      "bytes": 2205,
+      "seconds": 0.0303,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "status": 200,
+      "bytes": 1795,
+      "seconds": 0.0016,
+      "passed": true
+    },
+    {
+      "path": "/wms?REQUEST=GetMap&LAYERS=invalid",
+      "status": 400,
+      "bytes": 232,
+      "seconds": 0.002,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A4326&BBOX=55.78%2C49.10%2C55.80%2C49.14&WIDTH=512&HEIGHT=512&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 363116,
+      "seconds": 2.1547,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_walk/WALK/13/5213/2560.png",
+      "status": 400,
+      "bytes": 112,
+      "seconds": 0.0017,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_walk/POTENTIAL/11/0/0.png",
+      "status": 400,
+      "bytes": 97,
+      "seconds": 0.003,
+      "passed": true
+    },
+    {
+      "path": "/tiles/connectivity/POTENTIAL/13/8192/0.png",
+      "status": 400,
+      "bytes": 78,
+      "seconds": 0.0044,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/cell?layer=elbow_walk&profile=POTENTIAL&z=13&x=5213&y=2560&column=4&row=0",
+      "status": 400,
+      "bytes": 74,
+      "seconds": 0.0015,
+      "passed": true
+    },
+    {
+      "path": "/api/raster/cell?layer=elbow_walk&profile=POTENTIAL&z=13&x=5214&y=2558&column=2&row=0&cellPixels=64",
+      "status": 200,
+      "bytes": 2096,
+      "seconds": 0.0028,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5420302.549758419%2C7474929.870063957%2C5498574.066722438%2C7553201.387027977&WIDTH=1024&HEIGHT=1024&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 316278,
+      "seconds": 0.3038,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5420302.549758419%2C7474929.870063957%2C5498574.066722438%2C7553201.387027977&WIDTH=1024&HEIGHT=1024&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 316278,
+      "seconds": 0.0022,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5470445.240313493%2C7514065.628545966%2C5475337.210123744%2C7517734.605903655&WIDTH=1024&HEIGHT=768&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 766666,
+      "seconds": 0.1809,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5470445.240313493%2C7514065.628545966%2C5475337.210123744%2C7517734.605903655&WIDTH=1024&HEIGHT=768&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 766666,
+      "seconds": 0.0045,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5470445.240313493%2C7514065.628545966%2C5475337.210123744%2C7517734.605903655&WIDTH=1024&HEIGHT=768&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 766666,
+      "seconds": 0.0024,
+      "passed": true
+    },
+    {
+      "path": "/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=osm_technical&CRS=EPSG%3A3857&BBOX=5470445.240313493%2C7514065.628545966%2C5475337.210123744%2C7517734.605903655&WIDTH=1024&HEIGHT=768&FORMAT=image%2Fpng",
+      "status": 200,
+      "bytes": 766666,
+      "seconds": 0.0031,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_walk/STRICT/15/20858/10239.png",
+      "status": 200,
+      "bytes": 2320,
+      "seconds": 0.001,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_walk/ASSISTED/15/20858/10239.png",
+      "status": 200,
+      "bytes": 1122,
+      "seconds": 0.001,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_walk/POTENTIAL/15/20858/10239.png",
+      "status": 200,
+      "bytes": 1122,
+      "seconds": 0.0007,
+      "passed": true
+    },
+    {
+      "path": "/tiles/elbow_air/POTENTIAL/15/20858/10239.png",
+      "status": 200,
+      "bytes": 2181,
+      "seconds": 0.0008,
+      "passed": true
+    },
+    {
+      "path": "/tiles/connectivity/POTENTIAL/15/20858/10239.png",
+      "status": 200,
+      "bytes": 20130,
+      "seconds": 0.0007,
+      "passed": true
+    },
+    {
+      "path": "/tiles/connectivity_transit/POTENTIAL/15/20858/10239.png",
+      "status": 200,
+      "bytes": 20137,
+      "seconds": 0.0007,
+      "passed": true
+    }
+  ],
+  "httpCheckCount": 26,
+  "cityExact": {
+    "entranceCount": 15102,
+    "cellsWithPairs": 295,
+    "orderedPairs": 1699494,
+    "walkingReachablePairs": 1063454,
+    "accessibleReachablePairs": 458306,
+    "comparablePairs": 458306,
+    "accessibilityGapPairs": 605148,
+    "unreachableBothPairs": 636040,
+    "accessibleOnlyPairs": 0,
+    "disabilityToWalkPairs": 458306,
+    "disabilityToAirPairs": 458306,
+    "totalSources": 15070,
+    "completedSources": 15070,
+    "dijkstraRuns": 18865,
+    "settledVertices": 42401599,
+    "zeroAirPairs": 0,
+    "zeroWalkingPairs": 0,
+    "meanDisabilityToWalk": 1.0535821005820507,
+    "meanDisabilityToAir": 1.9027730094792894,
+    "meanExtraM": 33.31923381452532,
+    "zoom": 13,
+    "cellPixels": 64,
+    "tileCount": 210,
+    "elapsedSeconds": 0.147,
+    "coldComputeObservedSeconds": 5.038,
+    "cacheAlreadyAvailable": true,
+    "profile": "POTENTIAL",
+    "exact": true,
+    "sampling": false,
+    "datasetId": "75dd7449cff9c6b74725066d"
+  },
+  "figures": [
+    {
+      "file": "raster-city-connectivity.png",
+      "z": 11,
+      "x": 1301,
+      "y": 638,
+      "columns": 4,
+      "rows": 4,
+      "profile": "POTENTIAL",
+      "layer": "connectivity",
+      "cellPixels": 64,
+      "bbox3857": [
+        5420302.549758419,
+        7474929.870063957,
+        5498574.066722438,
+        7553201.387027977
+      ]
+    },
+    {
+      "file": "raster-city-connectivity_transit.png",
+      "z": 11,
+      "x": 1301,
+      "y": 638,
+      "columns": 4,
+      "rows": 4,
+      "profile": "POTENTIAL",
+      "layer": "connectivity_transit",
+      "cellPixels": 64,
+      "bbox3857": [
+        5420302.549758419,
+        7474929.870063957,
+        5498574.066722438,
+        7553201.387027977
+      ]
+    },
+    {
+      "file": "raster-detail-connectivity.png",
+      "z": 15,
+      "x": 20857,
+      "y": 10237,
+      "columns": 4,
+      "rows": 3,
+      "profile": "POTENTIAL",
+      "layer": "connectivity",
+      "cellPixels": 64,
+      "bbox3857": [
+        5470445.240313493,
+        7514065.628545966,
+        5475337.210123744,
+        7517734.605903655
+      ]
+    },
+    {
+      "file": "raster-detail-connectivity_transit.png",
+      "z": 15,
+      "x": 20857,
+      "y": 10237,
+      "columns": 4,
+      "rows": 3,
+      "profile": "POTENTIAL",
+      "layer": "connectivity_transit",
+      "cellPixels": 64,
+      "bbox3857": [
+        5470445.240313493,
+        7514065.628545966,
+        5475337.210123744,
+        7517734.605903655
+      ]
+    },
+    {
+      "file": "raster-detail-elbow_walk.png",
+      "z": 15,
+      "x": 20857,
+      "y": 10237,
+      "columns": 4,
+      "rows": 3,
+      "profile": "POTENTIAL",
+      "layer": "elbow_walk",
+      "cellPixels": 64,
+      "bbox3857": [
+        5470445.240313493,
+        7514065.628545966,
+        5475337.210123744,
+        7517734.605903655
+      ]
+    },
+    {
+      "file": "raster-detail-elbow_air.png",
+      "z": 15,
+      "x": 20857,
+      "y": 10237,
+      "columns": 4,
+      "rows": 3,
+      "profile": "POTENTIAL",
+      "layer": "elbow_air",
+      "cellPixels": 64,
+      "bbox3857": [
+        5470445.240313493,
+        7514065.628545966,
+        5475337.210123744,
+        7517734.605903655
+      ]
+    }
+  ],
+  "browserAutomation": "not performed: no available browser runtime connected to this local service"
+}
