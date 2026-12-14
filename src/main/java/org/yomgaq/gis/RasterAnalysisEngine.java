@@ -363,6 +363,27 @@ public final class RasterAnalysisEngine {
         return component;
     }
 
+    // Distances beyond the farthest comparable destination cannot improve any route in this cell.
+    public final class CellSearch {
+        private final Workspace work = new Workspace(vertexCount);
+        private final Map<String,Integer> ids = new HashMap<>();
+        public CellSearch() {
+            for (int i=0; i<entrances.length; i++) ids.put(entrances[i].id, i);
+        }
+        public double[] distances(Profile profile, String source, List<String> destinations, int[] endpoints, double[] output) {
+            IntBag targets = new IntBag();
+            for (String id : destinations) targets.add(ids.get(id));
+            double[] result = new double[destinations.size()];
+            int v = entrances[ids.get(source)].vertex;
+            search(csr(new Key(profile,false)), v, targets, work, result);
+            for (int i=0; i<endpoints.length; i++) {
+                int u = endpoints[i];
+                output[i] = u == v ? 0 : work.settledStamp[u] == work.generation ? work.distance[u] : Double.POSITIVE_INFINITY;
+            }
+            return result;
+        }
+    }
+
     private void search(Csr graph, int source, IntBag targets, Workspace work, double[] result) {
         checkInterrupted();
         Arrays.fill(result, Double.POSITIVE_INFINITY);

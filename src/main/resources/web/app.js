@@ -97,6 +97,38 @@
   base.on('tileload', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.delete(tileId(e.coords)); updateMapStatus(); });
   base.on('tileerror', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.add(tileId(e.coords)); updateMapStatus(); });
   base.on('tileunload', (e) => { state.basePending.delete(tileId(e.coords)); state.baseErrors.delete(tileId(e.coords)); });
+  map.createPane('repair'); map.getPane('repair').style.cssText = 'z-index:420;pointer-events:none';
+  const repairs = L.tileLayer.wms('/wms', {layers:'repair_priority', version:'1.3.0', format:'image/png', transparent:true, crs:L.CRS.EPSG3857, pane:'repair', minZoom:9, maxZoom:19, noWrap:true});
+  const repairKinds = {kerb:'Бордюр',width:'Ширина прохода',steps:'Лестница',incline:'Уклон',surface:'Покрытие',unknown:'Причина требует проверки'};
+  let repairData, repairPopup;
+  const decimal = v => Number(v).toLocaleString('ru-RU',{maximumFractionDigits:3});
+  function showRepair(p, fly) {
+    const point = [p.lat,p.lon];
+    if (fly) map.setView(point,17);
+    const gain = p.improved ? '<p>Средний индекс для '+p.improved+' улучшенных направленных пар<br><strong>'+ratio(p.before)+' → '+ratio(p.after)+'</strong></p><p>Суммарное снижение '+decimal(p.score*p.cost)+'<br>Эффект / затраты <strong>'+decimal(p.score)+'</strong></p>' :
+      '<p>Впервые доступны <strong>'+p.restored+'</strong> направленных пар. До ремонта индекс не определён.</p>';
+    const osm='https://www.openstreetmap.org/way/'+Number(p.way);
+    repairPopup=L.popup({maxWidth:300}).setLatLng(point).setContent('<strong>№ '+p.rank+' · '+esc(repairKinds[p.kind])+'</strong><br>'+metres(p.length)+' · '+decimal(p.cost)+' усл. ед.'+gain+
+      '<small>Сценарий POTENTIAL · один ремонт<br>'+esc(p.reasons.join(', '))+'</small><br><a href="'+osm+'" target="_blank" rel="noopener">Участок OSM '+Number(p.way)+'</a><br>'+p.lat.toFixed(6)+', '+p.lon.toFixed(6)).openOn(map);
+    $('#repairSelect').value=String(p.rank);
+  }
+  $('#showRepairs').onchange=async function(){
+    $('#repairInfo').hidden=!this.checked;
+    if(!this.checked){map.removeLayer(repairs);if(repairPopup)map.closePopup(repairPopup);return;}
+    setText('#repairCount','Загрузка рейтинга…');
+    try {
+      repairData ??= await api('/api/repair-priority');
+      if(!this.checked)return;
+      const select=$('#repairSelect');
+      select.length=1;
+      for(const p of repairData.points) select.add(new Option('№ '+p.rank+' · '+repairKinds[p.kind]+' · '+(p.restored?'+'+p.restored+' пар':decimal(p.score)),p.rank));
+      const improved=repairData.points.filter(p=>p.improved).length;
+      setText('#repairCount', improved+' участков сокращают путь, ещё '+(repairData.points.length-improved)+' восстанавливают связь.');
+      repairs.addTo(map);
+    }catch(e){setText('#repairCount',e.message);}
+  };
+  repairs.on('tileerror',()=>setText('#repairCount','Не удалось загрузить часть слоя WMS.'));
+  $('#repairSelect').onchange=function(){if(this.value)showRepair(repairData.points[Number(this.value)-1],true);};
   const routeLayer = L.layerGroup().addTo(map), endpointLayer = L.layerGroup().addTo(map), selectionLayer = L.layerGroup().addTo(map);
   let toastTimer, vectorTimer;
   function toast(message, duration = 5000) {
@@ -742,6 +774,10 @@
     state.interacted = true;
     if (state.picking) { toast('Нажмите кружок входа. Произвольная точка не заменяет входную группу.'); return; }
     $('#featureCard').hidden = true;
+    if (map.hasLayer(repairs) && repairData) {
+      const hit=repairData.points.find(p=>map.latLngToContainerPoint([p.lat,p.lon]).distanceTo(event.containerPoint)<=(p.rank<=10?14:p.rank<=50?10:8));
+      if(hit){showRepair(hit,false);return;}
+    }
     if (isIndex()) inspectCell(event.latlng);
   });
   map.on('popupclose', (event) => { if (state.selectedCell?.popup === event.popup) closeCell(); });

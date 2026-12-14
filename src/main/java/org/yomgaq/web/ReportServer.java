@@ -156,6 +156,11 @@ public final class ReportServer {
                 case "/api/summary" -> sendJson(exchange, 200, summaryView());
                 case "/api/layer" -> sendJson(exchange, 200, layer(query));
                 case "/api/route" -> sendJson(exchange, 200, route(query));
+                case "/api/repair-priority" -> {
+                    var data=wms().priorities();
+                    if(data==null) sendJson(exchange,404,Map.of("message","Для этого отчёта выполните команду priorities и перезапустите сервер."));
+                    else sendJson(exchange,200,data);
+                }
                 case "/wms" -> wms(exchange, query);
                 case "/api/raster/summary" -> sendJson(exchange, 200, raster().summary(profile(query.getOrDefault("profile", "POTENTIAL"))));
                 case "/api/raster/status" -> sendJson(exchange, 200, raster().status(profile(query.getOrDefault("profile", "POTENTIAL")),

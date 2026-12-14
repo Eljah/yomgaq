@@ -54,6 +54,17 @@
           <label class="analysis-option"><input type="radio" name="analysisLayer" value="elbow_walk"><span class="analysis-option-body"><svg><use href="#i-detour"/></svg><span><strong>К обычной ходьбе</strong><small>Насколько длиннее путь профиля</small></span><i aria-hidden="true"></i></span></label>
           <label class="analysis-option"><input type="radio" name="analysisLayer" value="elbow_air"><span class="analysis-option-body"><svg><use href="#i-direct"/></svg><span><strong>Относительно прямой</strong><small>Обход по сети между входами</small></span><i aria-hidden="true"></i></span></label>
         </fieldset>
+        <section class="repair-panel">
+          <label class="layer-row"><span>Где устранить разрывы в первую очередь<small>Дополнительный слой WMS</small></span><input type="checkbox" id="showRepairs"><i class="switch" aria-hidden="true"></i></label>
+          <div id="repairInfo" hidden>
+            <p class="muted compact">Сумма снижений индекса «коляска / пешком» на единицу условных затрат. Фиксированный расчёт POTENTIAL, z13, ячейка 64 пикселя.</p>
+            <div class="repair-key"><span>1–10</span><span>11–50</span><span>Остальные</span><span>Новые связи</span></div>
+            <p id="repairCount" class="compact" role="status"></p>
+            <label for="repairSelect" class="field-label">Перейти к участку</label>
+            <select id="repairSelect"><option value="">Выбрать из рейтинга</option></select>
+            <p class="muted compact">Нажмите точку для сравнения. Стоимость условная, доступность требует проверки на месте.</p>
+          </div>
+        </section>
         <div class="opacity-control"><label for="overlayOpacity">Насыщенность слоя</label><output id="opacityValue" for="overlayOpacity">80%</output><input id="overlayOpacity" type="range" min="0" max="100" value="80" step="5" aria-label="Насыщенность аналитического слоя"></div>
         <section id="indexControls" class="index-controls" hidden aria-label="Параметры обходов">
           <label class="field-label" for="cellPixels">Размер ячейки на экране</label><select id="cellPixels"><option value="32">Мелкая · 32 пикселя</option><option value="64" selected>Средняя · 64 пикселя</option><option value="128">Крупная · 128 пикселей</option></select>

@@ -19,6 +19,7 @@ public final class Main {
         Path output=Path.of(options.getOrDefault("out",options.getOrDefault("report","reports/kazan")));
         long boundary=Long.parseLong(options.getOrDefault("boundary",String.valueOf(Boundary.KAZAN_RELATION)));
         if(command.equals("fetch")){System.out.println(Fetcher.fetch(dataDir));return;}
+        if(command.equals("priorities")){repairs(output,options);return;}
         if(command.equals("serve")){serve(output,options);return;}
         if(command.equals("render")){MapRenderer.render(output);System.out.println("PNG maps: "+output.toAbsolutePath());return;}
         if(!Set.of("extract","analyze","run","context").contains(command))throw new IllegalArgumentException("Unknown command: "+command+"; use help");
@@ -33,7 +34,15 @@ public final class Main {
         Map<String,EquipmentObservation> equipment=options.containsKey("equipment")?EquipmentObservation.load(Path.of(options.get("equipment"))):Map.of();
         AccessibilityPolicy policy=new AccessibilityPolicy(config,equipment,Instant.now());Analyzer analyzer=new Analyzer(data,city,config,policy);
         analyzer.run();analyzer.write(output);ContextExporter.write(data,city,output);MapRenderer.render(output);System.out.println("Report: "+output.toAbsolutePath());
-        if(command.equals("run")){analyzer=null;data=null;System.gc();serve(output,options);}
+        analyzer=null;data=null;
+        if (Files.isRegularFile(Path.of(options.getOrDefault("costs","config/repair-costs.json")))) {
+            try { repairs(output,options); }
+            catch (Exception ex) { System.err.println("Repair layer unavailable: "+ex); }
+        }
+        if(command.equals("run")){System.gc();serve(output,options);}
+    }
+    private static void repairs(Path output,Map<String,String> options)throws Exception{
+        org.yomgaq.web.RepairAnalysis.main(new String[]{output.toString(),options.getOrDefault("costs","config/repair-costs.json"),output.resolve("repair-priority.json").toString()});
     }
     private static void serve(Path output,Map<String,String> options)throws Exception{
         int port=Integer.parseInt(options.getOrDefault("port","8787"));String bind=options.getOrDefault("bind","127.0.0.1");
@@ -41,7 +50,7 @@ public final class Main {
         System.out.println("Yomgaq: http://"+bind+":"+port+"/ (Ctrl+C to stop)");
         Thread.currentThread().join();
     }
-    private static Map<String,String> parse(String[] args){Map<String,String> options=new LinkedHashMap<>();Set<String> allowed=Set.of("data","out","report","boundary","input","policy","pairs","equipment","port","bind");for(int i=1;i<args.length;i++){String key=args[i];if(!key.startsWith("--")||!allowed.contains(key.substring(2))||i+1>=args.length)throw new IllegalArgumentException("Invalid option: "+key);options.put(key.substring(2),args[++i]);}return options;}
+    private static Map<String,String> parse(String[] args){Map<String,String> options=new LinkedHashMap<>();Set<String> allowed=Set.of("data","out","report","boundary","input","policy","pairs","equipment","costs","port","bind");for(int i=1;i<args.length;i++){String key=args[i];if(!key.startsWith("--")||!allowed.contains(key.substring(2))||i+1>=args.length)throw new IllegalArgumentException("Invalid option: "+key);options.put(key.substring(2),args[++i]);}return options;}
     private static void help(){System.out.println("""
         Yomgaq 0.2.0 — Kazan raster GIS, Java 17 + Maven
 
@@ -56,6 +65,7 @@ public final class Main {
         Analysis options: --boundary 367666 --policy config/policy.json
                           --equipment config/equipment-status.json --pairs 600
         Server: --bind 127.0.0.1 (use 0.0.0.0 explicitly for LAN/container)
+        java -Xmx4g -jar target/yomgaq.jar priorities --report reports/kazan --costs config/repair-costs.json
         GIS: local /wms technical OSM base; four PNG tile analyses under /tiles/.
         Exact pair indices: 32/64/128-pixel cells, zoom 12..19, asynchronous disk cache.
         Data: OSM France regional PBF; exact Kazan municipality; local caches and provenance.

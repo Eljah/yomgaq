@@ -20,7 +20,9 @@ import java.util.Map;
 public final class WmsService {
     public record Response(int status, String contentType, byte[] body, boolean cacheable) { }
     public record MapRequest(String version, String crs, Envelope bounds, Envelope mercatorBounds,
-                             int width, int height) { }
+                             int width, int height, boolean repairs, boolean transparent) { }
+    private final JsonNode priorities;
+    public JsonNode priorities(){return priorities;}
     private final Path directory;
     private final Envelope geographicBounds;
     private volatile TechnicalMapRenderer renderer;
@@ -28,6 +30,7 @@ public final class WmsService {
 
     public WmsService(Path directory) throws IOException {
         this.directory = directory;
+        priorities = RepairLayer.read(directory);
         geographicBounds = new Envelope();
         Path city = directory.resolve("city.geojson");
         if (Files.isRegularFile(city)) extend(new ObjectMapper().readTree(city.toFile()), geographicBounds);
@@ -48,7 +51,8 @@ public final class WmsService {
             byte[] result;
             synchronized (maps) { result = maps.get(spec); }
             if (result == null) {
-                result = renderer().render(spec.mercatorBounds(), spec.width(), spec.height());
+                if(spec.repairs() && priorities == null) throw new IllegalArgumentException("Run priorities for this report first");
+                result = spec.repairs() ? RepairLayer.render(priorities,spec.mercatorBounds(),spec.width(),spec.height(),spec.transparent()) : renderer().render(spec.mercatorBounds(), spec.width(), spec.height());
                 if (!spec.crs().equals("EPSG:3857")) result = geographicImage(result, spec);
                 synchronized (maps) {
                     maps.put(spec, result);
@@ -83,10 +87,13 @@ public final class WmsService {
     /** 1.3.0 EPSG:4326 uses latitude,longitude; 1.1.1 and CRS:84 use longitude,latitude. */
     public static MapRequest parseMap(Map<String, String> query) {
         String version = query.getOrDefault("VERSION", "1.3.0"); validateVersion(version);
-        if (!query.getOrDefault("LAYERS", "").equals("osm_technical")) throw new IllegalArgumentException("LAYERS must be osm_technical");
-        if (!query.getOrDefault("STYLES", "").isEmpty() && !query.get("STYLES").equals("technical")) throw new IllegalArgumentException("Unknown map style");
+        boolean repairs="repair_priority".equals(query.get("LAYERS"));
+        if (!repairs && !"osm_technical".equals(query.get("LAYERS"))) throw new IllegalArgumentException("Unknown WMS layer");
+        if (!query.getOrDefault("STYLES", "").isEmpty() && !query.get("STYLES").equals(repairs?"priority":"technical")) throw new IllegalArgumentException("Unknown map style");
         if (!query.getOrDefault("FORMAT", "image/png").equalsIgnoreCase("image/png")) throw new IllegalArgumentException("FORMAT must be image/png");
-        if (!query.getOrDefault("TRANSPARENT", "FALSE").equalsIgnoreCase("FALSE")) throw new IllegalArgumentException("The technical base layer is opaque; TRANSPARENT must be FALSE");
+        boolean transparent="TRUE".equalsIgnoreCase(query.get("TRANSPARENT"));
+        if (!transparent && !"FALSE".equalsIgnoreCase(query.getOrDefault("TRANSPARENT","FALSE"))) throw new IllegalArgumentException("Invalid TRANSPARENT");
+        if (!repairs && transparent) throw new IllegalArgumentException("The technical base layer is opaque; TRANSPARENT must be FALSE");
         if (query.containsKey("BGCOLOR") && !query.get("BGCOLOR").equalsIgnoreCase("0xFFFFFF")) throw new IllegalArgumentException("Only the default BGCOLOR is supported");
         if (query.containsKey("EXCEPTIONS") && !query.get("EXCEPTIONS").equalsIgnoreCase("XML") && !query.get("EXCEPTIONS").equalsIgnoreCase("application/vnd.ogc.se_xml")) throw new IllegalArgumentException("Only XML exceptions are supported");
         String crs = query.getOrDefault(version.equals("1.3.0") ? "CRS" : "SRS", "").toUpperCase(Locale.ROOT);
@@ -110,12 +117,12 @@ public final class WmsService {
             Coordinate low = WebMercator.project(bounds.getMinX(), bounds.getMinY()), high = WebMercator.project(bounds.getMaxX(), bounds.getMaxY());
             projected = new Envelope(low.x, high.x, low.y, high.y);
         }
-        return new MapRequest(version, crs, bounds, projected, width, height);
+        return new MapRequest(version, crs, bounds, projected, width, height, repairs, transparent);
     }
 
     private static byte[] geographicImage(byte[] mercator, MapRequest spec) throws IOException {
         BufferedImage source = ImageIO.read(new ByteArrayInputStream(mercator));
-        BufferedImage target = new BufferedImage(spec.width(), spec.height(), BufferedImage.TYPE_INT_RGB);
+        BufferedImage target = new BufferedImage(spec.width(), spec.height(), BufferedImage.TYPE_INT_ARGB);
         int[] line = new int[spec.width()];
         for (int y = 0; y < spec.height(); y++) {
             double lat = spec.bounds().getMaxY() - (y + .5) / spec.height() * spec.bounds().getHeight();
@@ -135,7 +142,8 @@ public final class WmsService {
         String dcp = "<DCPType><HTTP><Get>" + endpoint + "</Get></HTTP></DCPType>";
         String geographic = old ? "<LatLonBoundingBox minx=\"" + geographicBounds.getMinX() + "\" miny=\"" + geographicBounds.getMinY() + "\" maxx=\"" + geographicBounds.getMaxX() + "\" maxy=\"" + geographicBounds.getMaxY() + "\"/>" : "<EX_GeographicBoundingBox><westBoundLongitude>" + geographicBounds.getMinX() + "</westBoundLongitude><eastBoundLongitude>" + geographicBounds.getMaxX() + "</eastBoundLongitude><southBoundLatitude>" + geographicBounds.getMinY() + "</southBoundLatitude><northBoundLatitude>" + geographicBounds.getMaxY() + "</northBoundLatitude></EX_GeographicBoundingBox>";
         Coordinate low = WebMercator.project(geographicBounds.getMinX(), geographicBounds.getMinY()), high = WebMercator.project(geographicBounds.getMaxX(), geographicBounds.getMaxY());
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + start + "<Service><Name>WMS</Name><Title>Yomgaq — OSM technical map, Kazan</Title><Abstract>Local OSM snapshot. Buildings, highways, footways, rail, water and land use. OSM data © OpenStreetMap contributors, ODbL 1.0. Missing data is not proof of accessibility.</Abstract>" + endpoint + "<Fees>none</Fees><AccessConstraints>OSM data: ODbL 1.0</AccessConstraints>" + (old ? "" : "<MaxWidth>2048</MaxWidth><MaxHeight>2048</MaxHeight>") + "</Service><Capability><Request><GetCapabilities><Format>" + (old ? "application/vnd.ogc.wms_xml" : "text/xml") + "</Format>" + dcp + "</GetCapabilities><GetMap><Format>image/png</Format>" + dcp + "</GetMap></Request><Exception><Format>" + (old ? "application/vnd.ogc.se_xml" : "XML") + "</Format></Exception><Layer queryable=\"0\"><Name>osm_technical</Name><Title>OSM technical — Казань</Title><" + crsTag + ">EPSG:3857</" + crsTag + "><" + crsTag + ">EPSG:4326</" + crsTag + "><" + crsTag + ">CRS:84</" + crsTag + ">" + geographic + "<BoundingBox " + crsTag + "=\"EPSG:3857\" minx=\"" + low.x + "\" miny=\"" + low.y + "\" maxx=\"" + high.x + "\" maxy=\"" + high.y + "\"/><Attribution><Title>© OpenStreetMap contributors — ODbL 1.0</Title><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:type=\"simple\" xlink:href=\"https://www.openstreetmap.org/copyright\"/></Attribution><Style><Name>technical</Name><Title>Neutral technical style</Title></Style></Layer></Capability>" + (old ? "</WMT_MS_Capabilities>" : "</WMS_Capabilities>");
+        String overlay = priorities==null ? "" : "<Layer queryable=\"0\"><Name>repair_priority</Name><Title>Приоритет устранения разрывов</Title><Abstract>Казань, POTENTIAL, z13, 64 px. Снижение индекса к ходьбе на единицу затрат.</Abstract><Style><Name>priority</Name><Title>Рейтинг и новые связи</Title></Style></Layer>";
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + start + "<Service><Name>WMS</Name><Title>Yomgaq — OSM technical map, Kazan</Title><Abstract>Local OSM snapshot. Buildings, highways, footways, rail, water and land use. OSM data © OpenStreetMap contributors, ODbL 1.0. Missing data is not proof of accessibility.</Abstract>" + endpoint + "<Fees>none</Fees><AccessConstraints>OSM data: ODbL 1.0</AccessConstraints>" + (old ? "" : "<MaxWidth>2048</MaxWidth><MaxHeight>2048</MaxHeight>") + "</Service><Capability><Request><GetCapabilities><Format>" + (old ? "application/vnd.ogc.wms_xml" : "text/xml") + "</Format>" + dcp + "</GetCapabilities><GetMap><Format>image/png</Format>" + dcp + "</GetMap></Request><Exception><Format>" + (old ? "application/vnd.ogc.se_xml" : "XML") + "</Format></Exception><Layer queryable=\"0\"><Title>Yomgaq — Казань</Title><" + crsTag + ">EPSG:3857</" + crsTag + "><" + crsTag + ">EPSG:4326</" + crsTag + "><" + crsTag + ">CRS:84</" + crsTag + ">" + geographic + "<BoundingBox " + crsTag + "=\"EPSG:3857\" minx=\"" + low.x + "\" miny=\"" + low.y + "\" maxx=\"" + high.x + "\" maxy=\"" + high.y + "\"/><Attribution><Title>© OpenStreetMap contributors — ODbL 1.0</Title><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:type=\"simple\" xlink:href=\"https://www.openstreetmap.org/copyright\"/></Attribution><Layer queryable=\"0\"><Name>osm_technical</Name><Title>OSM technical — Казань</Title><Style><Name>technical</Name><Title>Neutral technical style</Title></Style></Layer>" + overlay + "</Layer></Capability>" + (old ? "</WMT_MS_Capabilities>" : "</WMS_Capabilities>");
     }
 
     private static void extend(JsonNode node, Envelope bounds) {
