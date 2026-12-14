@@ -200,11 +200,11 @@
     $('#legendRamp').className = 'color-ramp ' + (index ? 'index-ramp' : 'network-ramp');
     $('#indexLegend').hidden = !index;
     setText('#legendTitle', index ? (walk ? 'Среднее: путь профиля / обычный путь' : 'Среднее: путь профиля / прямая') : 'Длина сети внутри острова');
-    setText('#legendLow', index ? ratio(palette.elbow?.greenAt ?? 1) : metres(palette.connectivity?.redAtM ?? 20));
-    setText('#legendMiddle', index ? ratio(palette.elbow?.yellowAt ?? 2) : '10 км');
-    setText('#legendHigh', index ? '≥ ' + ratio(palette.elbow?.redAt ?? 3) : metres(palette.connectivity?.greenAtM ?? 5000000));
+    setText('#legendLow', index ? ratio(palette.elbow?.lowAt ?? 1) : metres(palette.connectivity?.redAtM ?? 20));
+    setText('#legendMiddle', index ? ratio(palette.elbow?.middleAt ?? 2) : '10 км');
+    setText('#legendHigh', index ? '≥ ' + ratio(palette.elbow?.highAt ?? 3) : metres(palette.connectivity?.greenAtM ?? 5000000));
     setText('#legendExplanation', index ? 'Нажмите ячейку: коэффициенты, все пары и отдельный учёт недостижимости.' : 'Единая логарифмическая шкала. Изолированные входы — красные.');
-    setText('#hatchLabel', walk ? 'Обычный путь есть, путь профиля не найден' : 'Есть пары без пути выбранного профиля');
+    setText('#hatchLabel', 'Нет коэффициента. ' + (walk ? 'Обычный путь есть, путь профиля не найден' : 'Есть пары без пути выбранного профиля'));
   }
   async function loadSummary() {
     state.summaryController?.abort(); const controller = new AbortController(); state.summaryController = controller;

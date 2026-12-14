@@ -52,13 +52,26 @@ public final class TechnicalMapRenderer {
     private int nextId;
 
     private record Feature(int id, Geometry geometry, String kind, String subtype, String name, String ref, int layer) {}
-    private record Label(String text, double x, double y, int priority) {}
+    private record Label(String text, double x, double y, int priority, double angle) {}
+    private JsonNode streetNames;
 
     /** Indexes compact projected geometries while reading one GeoJSON feature at a time. */
     public TechnicalMapRenderer(Path reportDir) throws IOException {
         Map<String, Object> info = new LinkedHashMap<>();
         Path context = reportDir.resolve("osm-context.geojson");
         fallback = !Files.isRegularFile(context);
+        JsonNode extra = KazanContext.read(reportDir);
+        if (extra != null) {
+            for (var water : extra.path("water")) add(water, "water");
+            streetNames = extra.path("names");
+            double scale = 2 * WebMercator.ORIGIN / (1 << 27);
+            for (var addr : extra.path("addresses")) {
+                var point = org.yomgaq.geo.Geo.point(addr.get(0).asDouble() * scale - WebMercator.ORIGIN,
+                        WebMercator.ORIGIN - addr.get(1).asDouble() * scale);
+                index.insert(point.getEnvelopeInternal(), new Feature(nextId++, point, "number", "", addr.get(2).asText(), "", 0));
+            }
+            info.put("addresses", extra.path("addresses").size());
+        }
         if (!fallback) {
             JsonNode sourceMetadata = RasterDrawing.features(context, node -> add(node, null));
             info.put("contextSource", "osm-context.geojson");
@@ -98,6 +111,11 @@ public final class TechnicalMapRenderer {
         String subtype = p.path("subtype").asText("");
         if (subtype.isBlank()) subtype = p.path(kind).asText(p.path("kind").asText(""));
         String name = p.path("name").asText(""), ref = p.path("ref").asText("");
+        if (kind.equals("highway")) {
+            String ru = p.path("name:ru").asText(name), tt = p.path("name:tt").asText(p.path("name:tt-Cyrl").asText(""));
+            name = tt.isBlank() || tt.equals(ru) ? ru : tt + "\n" + ru;
+            if (streetNames != null) name = streetNames.path(p.path("id").asText()).asText(name).strip();
+        }
         int layer = 0;
         try { layer = Math.max(-10, Math.min(10, Integer.parseInt(p.path("layer").asText("0")))); }
         catch (NumberFormatException ignored) { /* Unknown level remains a neutral drawing order. */ }
@@ -135,6 +153,7 @@ public final class TechnicalMapRenderer {
     }
 
     private static boolean visible(Feature feature, double resolution) {
+        if (feature.kind.equals("number")) return resolution <= 2.5;
         if (feature.kind.equals("building")) return resolution <= 22 && feature.geometry.getEnvelopeInternal().getArea() / (resolution * resolution) >= .8;
         if (feature.kind.equals("highway")) {
             if (PEDESTRIAN.contains(feature.subtype)) return resolution <= 10;
@@ -156,6 +175,7 @@ public final class TechnicalMapRenderer {
     }
 
     private static void draw(Graphics2D g, Feature f, RasterDrawing.View view) {
+        if (f.kind.equals("number")) return;
         Shape shape = RasterDrawing.shape(f.geometry, view);
         double resolution = view.metresPerPixel;
         switch (f.kind) {
@@ -222,36 +242,54 @@ public final class TechnicalMapRenderer {
         List<Label> labels = new ArrayList<>();
         for (Feature f : features) {
             boolean road = f.kind.equals("highway");
+            if (f.kind.equals("number")) {
+                var p = f.geometry.getCoordinate();
+                labels.add(new Label(f.name, view.x(p.x), view.y(p.y), 3, 0));
+                continue;
+            }
             if (!road && !(f.kind.equals("water") && f.geometry.getDimension() == 2)) continue;
             String name = f.name.isBlank() ? f.ref : f.name;
             if (name.isBlank() || (road && PEDESTRIAN.contains(f.subtype) && view.metresPerPixel > 3)) continue;
-            Coordinate anchor = labelAnchor(f.geometry, view.bounds);
+            double[] best = {0, 0, -1, 0};
+            Coordinate anchor = labelAnchor(f.geometry, view.bounds, best);
             if (anchor == null) continue;
             int priority = f.kind.equals("water") ? 1 : MAIN_ROADS.contains(f.subtype) ? 0 : 2;
-            labels.add(new Label(name, view.x(anchor.x), view.y(anchor.y), priority));
+            labels.add(new Label(name, view.x(anchor.x), view.y(anchor.y), priority, best[3]));
         }
         labels.sort(Comparator.comparingInt(Label::priority).thenComparing(Label::text).thenComparingDouble(Label::x));
         List<Rectangle2D> occupied = new ArrayList<>();
         Set<String> named = new java.util.HashSet<>();
         g.setFont(RasterDrawing.font(12, false));
         for (Label label : labels) {
-            if (named.contains(label.text)) continue;
-            double textWidth = g.getFontMetrics().stringWidth(label.text);
-            Rectangle2D rectangle = new Rectangle2D.Double(label.x - textWidth / 2 - 4, label.y - 13, textWidth + 8, 20);
-            if (rectangle.getMinX() < 3 || rectangle.getMaxX() > width - 3 || rectangle.getMinY() < 29 || rectangle.getMaxY() > height - 23) continue;
-            if (occupied.stream().anyMatch(r -> r.intersects(rectangle))) continue;
-            RasterDrawing.haloText(g, label.text, label.x - textWidth / 2, label.y, 12, new Color(91, 99, 99));
-            occupied.add(new Rectangle2D.Double(rectangle.getX() - 15, rectangle.getY() - 14, rectangle.getWidth() + 30, rectangle.getHeight() + 28));
-            named.add(label.text);
+            boolean number = label.priority == 3;
+            if (!number && named.contains(label.text)) continue;
+            int size = number ? 10 : 12;
+            g.setFont(RasterDrawing.font(size, false));
+            String[] lines = label.text.split("\n");
+            double w = java.util.Arrays.stream(lines).mapToInt(g.getFontMetrics()::stringWidth).max().orElse(0) + 6;
+            double h = lines.length * (size + 2) + 4;
+            var transform = g.getTransform();
+            g.translate(label.x, label.y);
+            g.rotate(label.angle);
+            var rect = g.getTransform().createTransformedShape(new Rectangle2D.Double(-w/2, -h/2, w, h)).getBounds2D();
+            if (rect.getMinX() >= 2 && rect.getMaxX() <= width - 2 && rect.getMinY() >= 29 && rect.getMaxY() <= height - 23
+                    && occupied.stream().noneMatch(r -> r.intersects(rect))) {
+                for (int i = 0; i < lines.length; i++) {
+                    double x = -g.getFontMetrics().stringWidth(lines[i]) / 2.0;
+                    RasterDrawing.haloText(g, lines[i], x, (i + 1) * (size + 2) - h/2, size, new Color(41, 66, 69));
+                }
+                occupied.add(rect);
+                if (!number) named.add(label.text);
+            }
+            g.setTransform(transform);
         }
     }
 
-    private static Coordinate labelAnchor(Geometry geometry, Envelope view) {
+    private static Coordinate labelAnchor(Geometry geometry, Envelope view, double[] best) {
         if (geometry instanceof Polygon p) {
             Coordinate center = p.getInteriorPoint().getCoordinate();
             return view.covers(center) ? center : null;
         }
-        double[] best = {0, 0, -1};
         labelSegments(geometry, view, best);
         return best[2] < 0 ? null : new Coordinate(best[0], best[1]);
     }
@@ -263,7 +301,9 @@ public final class TechnicalMapRenderer {
                 // A label belongs to an actual visible segment; no viewport-centre proxy is used.
                 double x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
                 double length = a.distance(b);
-                if (view.covers(x, y) && length > best[2]) { best[0] = x; best[1] = y; best[2] = length; }
+                if (view.covers(x, y) && length > best[2]) { best[0] = x; best[1] = y; best[2] = length;
+                    best[3] = Math.IEEEremainder(Math.atan2(a.y - b.y, b.x - a.x), Math.PI);
+                }
             }
         } else if (geometry instanceof Polygon polygon) {
             Coordinate p = polygon.getInteriorPoint().getCoordinate();

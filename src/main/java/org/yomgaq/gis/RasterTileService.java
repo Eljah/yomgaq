@@ -86,7 +86,7 @@ public final class RasterTileService implements AutoCloseable {
                 "mergedWalkingIslands", transit.summary().get("mergedWalkingIslands"), "remainingEntranceIslands", remaining,
                 "individualTransportNotModelled", true));
         result.put("palette", Map.of("connectivity", Map.of("measure", "internal physical pedestrian length in metres", "scale", "logarithmic", "redAtM", 20, "greenAtM", 5_000_000),
-                "elbow", Map.of("greenAt", 1, "yellowAt", 2, "redAt", 3, "missingRoute", "red diagonal hatch", "noPairs", "gray/transparent")));
+                "elbow", Map.of("lowAt", 1, "middleAt", 2, "highAt", 3, "missingRoute", "violet if no finite ratio", "noPairs", "gray/transparent")));
         result.put("cellPixels", DEFAULT_CELL_PIXELS); result.put("cellPixelsOptions", List.of(32, 64, 128));
         result.put("minIndexZoom", MIN_INDEX_ZOOM); result.put("maxZoom", MAX_ZOOM);
         result.put("pairDefinition", "All ordered pairs of different entrance IDs in each square cell; full-city paths; no public transport in either elbow index");
@@ -98,7 +98,7 @@ public final class RasterTileService implements AutoCloseable {
 
     public ImageResponse tile(String layer, Profile profile, int z, int x, int y, int cellPixels) throws IOException {
         validate(layer, profile, z, x, y, cellPixels);
-        if (packed != null) {
+        if (packed != null && layer.startsWith("connectivity")) {
             byte[] bytes = packed.png(layer, profile, z, x, y, cellPixels);
             if (bytes != null) return new ImageResponse(200, bytes, datasetId, true);
         }
@@ -130,10 +130,6 @@ public final class RasterTileService implements AutoCloseable {
             if (parts.length != 3) throw new IllegalArgumentException("Each tile must be z/x/y");
             int z = integer(parts[0]), x = integer(parts[1]), y = integer(parts[2]);
             validate("elbow_walk", profile, z, x, y, cellPixels);
-            if (packed != null && packed.hasIndex(profile, cellPixels)) {
-                result.add(Map.of("z", z, "x", x, "y", y, "status", "ready", "doneSources", 0, "totalSources", 0));
-                continue;
-            }
             result.add(state(ensure(new Key(profile, z, x, y, cellPixels))));
         }
         return Map.of("tiles", result, "datasetId", datasetId, "queued", workers.getQueue().size(), "running", workers.getActiveCount());
@@ -224,7 +220,7 @@ public final class RasterTileService implements AutoCloseable {
     }
 
     private Path json(Key key) { return directory(key).resolve(key.y + ".json"); }
-    private Path png(Key key, String layer) { return directory(key).resolve(key.y + "-" + layer + ".png"); }
+    private Path png(Key key, String layer) { return directory(key).resolve(key.y + "-" + layer + (layer.startsWith("elbow") ? "-tone.png" : ".png")); }
     private Path directory(Key key) { return cacheDirectory.resolve(key.profile.name()).resolve(Integer.toString(key.cellPixels)).resolve(Integer.toString(key.z)).resolve(Integer.toString(key.x)); }
 
     public static void validate(String layer, Profile profile, int z, int x, int y, int cellPixels) {

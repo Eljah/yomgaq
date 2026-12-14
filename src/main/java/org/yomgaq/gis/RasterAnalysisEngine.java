@@ -86,6 +86,39 @@ public final class RasterAnalysisEngine {
         checkInterrupted();
     }
 
+    /** Endpoints are grouped once. Dijkstra still explores every eligible arc in the city. */
+    public List<Map<String,Object>> metricCells() {
+        var groups = new TreeMap<Long,IntBag>();
+        for (int i=0; i<entrances.length; i++) {
+            var e=entrances[i];
+            groups.computeIfAbsent(MetricGrid.key(Math.toDegrees(e.lonRadians),Math.toDegrees(e.latRadians)),k->new IntBag()).add(i);
+        }
+        var work=ThreadLocal.withInitial(()->new Workspace(vertexCount));
+        try {
+            return groups.entrySet().parallelStream().filter(entry->entry.getValue().size>=2).map(entry->{
+                var bucket=entry.getValue();
+                var stats=new EnumMap<Profile,Accumulator>(Profile.class);
+                for(Profile p:Profile.values())if(p!=Profile.WALK)stats.put(p,new Accumulator());
+                var walking=new double[bucket.size];
+                var accessible=new double[bucket.size];
+                for(int i=0;i<bucket.size;i++){
+                    var source=entrances[bucket.values[i]];
+                    search(csr(new Key(Profile.WALK,false)),source.vertex,bucket,work.get(),walking);
+                    for(var row:stats.entrySet()){
+                        search(csr(new Key(row.getKey(),false)),source.vertex,bucket,work.get(),accessible);
+                        for(int j=0;j<bucket.size;j++)if(i!=j)
+                            row.getValue().add(walking[j],accessible[j],air(source,entrances[bucket.values[j]]));
+                    }
+                }
+                Map<String,Object> cell=new LinkedHashMap<>();
+                cell.put("corners",MetricGrid.corners(entry.getKey()));
+                cell.put("entrances",bucket.size);
+                stats.forEach((p,a)->cell.put(p.name(),a.toMap()));
+                return cell;
+            }).toList();
+        } finally { work.remove(); }
+    }
+
     public Network network(Profile profile, boolean transit) {
         checkInterrupted();
         Key key = new Key(Objects.requireNonNull(profile, "profile"), transit);

@@ -48,8 +48,7 @@ public final class RepairAnalysis {
   public record Result(
       String dataset,
       String profile,
-      int zoom,
-      int cellPixels,
+      int cellMeters,
       int candidates,
       long orderedPairs,
       long comparablePairs,
@@ -172,9 +171,9 @@ public final class RepairAnalysis {
     var cells = new TreeMap<Long, List<String>>();
     for (String id : new TreeSet<>(doors.keySet())) {
       var v = graph.vertices.get(doors.get(id));
-      var p = WebMercator.pixel(v.lon(), v.lat(), 13);
+      long key = MetricGrid.key(v.lon(),v.lat());
       cells
-          .computeIfAbsent(((long) (p.x / 64) << 32) + (long) (p.y / 64), k -> new ArrayList<>())
+          .computeIfAbsent(key, k -> new ArrayList<>())
           .add(id);
     }
     var endpoints =
@@ -291,8 +290,7 @@ public final class RepairAnalysis {
     return new Result(
         dataset,
         "POTENTIAL",
-        13,
-        64,
+        MetricGrid.STEP,
         segments.size(),
         pairs,
         compared,

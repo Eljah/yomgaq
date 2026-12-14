@@ -116,14 +116,40 @@ public final class StaticMap {
     String dataset = RasterTileService.fingerprint(report);
     var data = RepairLayer.read(report);
     if (data == null) throw new IOException("Run priorities first");
+    var dir = Path.of("examples/kazan");
+    var extra = KazanContext.read(report);
+    if (extra == null) throw new IOException("Run KazanContext for this dataset");
+    var heat = JSON.readTree(dir.resolve("heat-500.json").toFile());
+    if (!dataset.equals(heat.path("dataset").asText())
+        || heat.path("stepMeters").asInt() != MetricGrid.STEP
+        || data.path("cellMeters").asInt() != MetricGrid.STEP)
+      throw new IOException("Metric dataset mismatch");
+    var labels = new ByteArrayOutputStream();
+    try (var z = new GZIPOutputStream(labels)) {
+      JSON.writeValue(
+          z,
+          Map.of(
+              "streets",
+              extra.get("streets"),
+              "addresses",
+              extra.get("addresses"),
+              "cells",
+              heat.get("cells")));
+    }
     var geo = new ByteArrayOutputStream();
     try (var out = new DataOutputStream(new GZIPOutputStream(geo))) {
+      var waterIds = new HashSet<String>();
+      for (var feature : extra.get("water")) {
+        geometry(out, feature.get("geometry"), 2, "");
+        waterIds.add(feature.path("properties").path("id").asText());
+      }
       RasterDrawing.features(
           report.resolve("osm-context.geojson"),
           f -> {
             var p = f.path("properties");
             int s = style(p);
-            geometry(out, f.path("geometry"), s, s >= 7 ? p.path("name").asText("") : "");
+            if (s == 2 && waterIds.contains(p.path("id").asText())) return;
+            geometry(out, f.path("geometry"), s, "");
           });
       RasterDrawing.features(
           report.resolve("buildings.geojson"), f -> geometry(out, f.path("geometry"), 3, ""));
@@ -136,6 +162,7 @@ public final class StaticMap {
             .replace("@@BLOCKS@@", directory(Path.of("tiles", dataset)))
             .replace("@@REPAIRS@@", JSON.writeValueAsString(data).replace("<", "\\u003c"))
             .replace("@@DATASET@@", dataset)
+            .replace("@@METRIC@@", Base64.getEncoder().encodeToString(labels.toByteArray()))
             .replace("@@GEOMETRY@@", Base64.getEncoder().encodeToString(geo.toByteArray()));
     Files.createDirectories(dest.toAbsolutePath().getParent());
     Files.writeString(dest, html.replace("\r\n", "\n"));

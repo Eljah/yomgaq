@@ -14,6 +14,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RasterAnalysisEngineTest {
     @Test
+    void metricGridCountsBothDirectionsOfDetourOutsideSourceCell() {
+        Fixture f = new Fixture();
+        var start = MetricGrid.inverse(50, 50);
+        var end = MetricGrid.inverse(150, 50);
+        var via = MetricGrid.inverse(100, 600);
+        assertEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(end.x, end.y));
+        assertNotEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(via.x, via.y));
+        int a = f.entrance("a", start.x, start.y), b = f.entrance("b", end.x, end.y);
+        int v = f.vertex(via.x, via.y);
+        f.walk(a, v, 552, Status.CONFIRMED, true);
+        f.walk(v, b, 552, Status.CONFIRMED, true);
+        f.walk(a, b, 100, Status.BLOCKED, true);
+        var cells = f.engine().metricCells();
+        assertEquals(1, cells.size());
+        @SuppressWarnings("unchecked")
+        var stats = (Map<String, Object>) cells.get(0).get("STRICT");
+        counts(stats, "orderedPairs", 2, "accessibleReachablePairs", 2);
+        assertEquals(1104, number(stats, "meanAccessibleM"));
+        assertEquals(11.04, number(stats, "meanDisabilityToWalk"), 1e-9);
+    }
+
+    @Test
     void averagesIndividualOrderedPairRatiosRatherThanRatioOfDistanceSums() {
         Fixture f = new Fixture();
         int a = f.entrance("a", 10, 10), b = f.entrance("b", 10.0001, 10), c = f.entrance("c", 10.0002, 10);

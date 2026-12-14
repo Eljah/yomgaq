@@ -30,7 +30,7 @@ import org.yomgaq.osm.OsmData;
 /** Source OSM context, independent of pedestrian routing permissions and graph filtering. */
 public final class ContextExporter {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final List<String> TAGS = List.of("name", "ref", "highway", "railway", "waterway", "water",
+    private static final List<String> TAGS = List.of("name", "name:ru", "name:tt", "name:tt-Cyrl", "addr:housenumber", "ref", "highway", "railway", "waterway", "water",
             "landuse", "natural", "earth_bank", "access", "foot", "area", "layer", "bridge", "tunnel");
     private static final List<String> LINE_KINDS = List.of("highway", "railway", "waterway");
     private static final Set<String> WATER_LANDUSE = Set.of("reservoir", "basin");

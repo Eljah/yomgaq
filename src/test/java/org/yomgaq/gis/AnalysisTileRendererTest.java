@@ -79,9 +79,14 @@ class AnalysisTileRendererTest {
         var metrics = new RasterAnalysisEngine.TileMetrics(z, x, y, 64, cells, Map.of("exact", true, "sampling", false));
         BufferedImage walk = image(renderer.elbow(metrics, "elbow_walk")), air = image(renderer.elbow(metrics, "elbow_air"));
         Color good = new Color(walk.getRGB(25, 25), true);
-        assertTrue(good.getGreen() > good.getRed() && good.getAlpha() > 0);
+        assertTrue(good.getAlpha() > 0 && good.getAlpha() < 255);
+        assertTrue(AnalysisTileRenderer.ratioColor(3).getAlpha() > good.getAlpha());
+        for (int i = 0; i < 64; i++) for (int j = 0; j < 64; j++) {
+            assertEquals(good.getRGB(), walk.getRGB(i, j));
+            assertEquals(walk.getRGB(85, 25), walk.getRGB(64 + i, j));
+        }
         Color gap = new Color(walk.getRGB(85, 25), true);
-        assertTrue(gap.getRed() > gap.getGreen(), "A missing accessible route is red, even without a finite ratio");
+        assertTrue(gap.getBlue() > gap.getRed(), "A missing accessible route is violet");
         Color bothWalk = new Color(walk.getRGB(150, 25), true), bothAir = new Color(air.getRGB(150, 25), true);
         assertTrue(Math.abs(bothWalk.getRed() - bothWalk.getGreen()) < 25, "WALK unreachable means undefined baseline");
         assertTrue(bothAir.getRed() > bothAir.getGreen(), "AIR still reports a missing accessible route");
@@ -102,7 +107,8 @@ class AnalysisTileRendererTest {
         Color noWalk = new Color(image(renderer.elbow(metrics, "elbow_walk")).getRGB(90, 25), true);
         assertTrue(Math.abs(noWalk.getRed() - noWalk.getGreen()) < 25);
         Color hasAir = new Color(image(renderer.elbow(metrics, "elbow_air")).getRGB(90, 25), true);
-        assertTrue(hasAir.getGreen() > hasAir.getRed());
+        assertEquals(AnalysisTileRenderer.ratioColor(1.1).getAlpha(), hasAir.getAlpha());
+        assertTrue(hasAir.getRed() > hasAir.getGreen());
     }
 
     private Map<String, Object> cell(int column, long walk, long accessible, long comparable, long gap,

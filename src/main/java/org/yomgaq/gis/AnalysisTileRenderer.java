@@ -65,8 +65,8 @@ public final class AnalysisTileRenderer {
                         "lowColor", "#c73734", "middleColor", "#ebc230", "highColor", "#25975c",
                         "zeroOrIsolated", "red", "directionBoundary", "split line and direction arrow; no polygon interpolation"),
                 "elbow", Map.of("statistic", "mean of defined ordered-pair ratios", "goodRatio", 1, "middleRatio", 2, "badRatio", 3,
-                        "missingAccessibleRoute", "red diagonal hatch", "undefinedBaseline", "gray bottom band; entirely gray if no ratio is defined",
-                        "incomplete", "gray cross-hatch", "noPairs", "transparent"),
+                        "missingAccessibleRoute", "violet if no finite ratio", "undefinedBaseline", "gray if no finite ratio or gap",
+                        "incomplete", "gray", "noPairs", "transparent"),
                 "transit", "thin dashed links only within an SCC containing physical network and at least one mapped entrance",
                 "attribution", "© OpenStreetMap contributors · ODbL 1.0");
     }
@@ -159,9 +159,7 @@ public final class AnalysisTileRenderer {
     }
 
     /**
-     * Green=1, yellow=2, red>=3. Ratios below one remain green (possible with transit).
-     * Red hatch marks a missing accessible route, separately from a finite ratio.
-     * Gray bands account for undefined denominators/baselines; partial computations are gray cross-hatched.
+     * Saturation and opacity encode the finite mean. Mixed cells keep gap counts in the API.
      */
     public byte[] elbow(RasterAnalysisEngine.TileMetrics metrics, String layer) throws IOException {
         if (!Set.of("elbow_walk", "elbow_air").contains(layer)) throw new IllegalArgumentException("Unknown elbow layer");
@@ -180,7 +178,7 @@ public final class AnalysisTileRenderer {
                 Rectangle2D box = new Rectangle2D.Double(column * cellPixels, row * cellPixels, cellPixels, cellPixels);
                 Counts counts = Counts.read(cell);
                 if (partial || incomplete(cell) || !counts.consistent()) {
-                    fill(g, box, UNKNOWN); hatch(g, box, new Color(90, 101, 106, 125), 9, true); continue;
+                    fill(g, box, UNKNOWN); continue;
                 }
                 if (counts.ordered == 0 || counts.entrances < 2 || "no_data".equals(cell.get("status"))) continue;
                 long defined = walk ? count(cell, "disabilityToWalkPairs", counts.comparable)
@@ -190,23 +188,10 @@ public final class AnalysisTileRenderer {
                 Double mean = finite(cell.get(walk ? "meanDisabilityToWalk" : "meanDisabilityToAir"));
                 if (defined < 0 || gaps < 0 || undefined < 0 || defined > (walk ? counts.comparable : counts.accessible)
                         || (defined > 0 && (mean == null || mean < 0))) {
-                    fill(g, box, UNKNOWN); hatch(g, box, new Color(90, 101, 106, 125), 9, true); continue;
+                    fill(g, box, UNKNOWN); continue;
                 }
-                if (defined > 0) fill(g, box, alpha(ratioColor(mean), 145));
-                else if (gaps > 0) fill(g, box, new Color(210, 78, 77, 85));
-                else fill(g, box, UNKNOWN);
-                if (gaps > 0) {
-                    double fraction = gaps / (double) counts.ordered;
-                    int gap = (int) Math.round(14 - 9 * fraction);
-                    hatch(g, box, new Color(177, 30, 49, (int) Math.round(130 + 95 * fraction)), Math.max(5, gap), false);
-                }
-                if (undefined > 0 && (defined > 0 || gaps > 0)) {
-                    double fraction = undefined / (double) counts.ordered;
-                    double bandHeight = Math.max(3, Math.min(cellPixels, cellPixels * fraction));
-                    Rectangle2D band = new Rectangle2D.Double(box.getX(), box.getMaxY() - bandHeight, box.getWidth(), bandHeight);
-                    fill(g, band, new Color(127, 137, 141, 145));
-                }
-                g.setColor(new Color(255, 255, 255, 60)); g.setStroke(new BasicStroke(.65f)); g.draw(box);
+                if (defined > 0) fill(g, box, ratioColor(mean));
+                else fill(g, box, gaps > 0 ? new Color(96, 63, 145, 82) : UNKNOWN);
             }
         } finally { g.dispose(); }
         return RasterDrawing.png(image);
@@ -249,7 +234,13 @@ public final class AnalysisTileRenderer {
         double t = Math.log(lengthM / MIN_PHYSICAL_LENGTH_M) / Math.log(MAX_PHYSICAL_LENGTH_M / MIN_PHYSICAL_LENGTH_M);
         return ramp(Math.max(0, Math.min(1, t)));
     }
-    static Color ratioColor(double mean) { return ramp(1 - Math.max(0, Math.min(1, (mean - 1) / 2))); }
+    static Color ratioColor(double mean) {
+        double t = Math.max(0, Math.min(1, (mean - 1) / 2));
+        double lightness = .64 - .20 * t;
+        double chroma = (1 - Math.abs(2 * lightness - 1)) * (.30 + .70 * t);
+        double m = lightness - chroma / 2;
+        return new Color((float) (m + chroma), (float) (m + chroma * 16 / 60), (float) m, (float) (.13 + .43 * t));
+    }
     private static Color ramp(double t) { return t <= .5 ? mix(RED, YELLOW, t * 2) : mix(YELLOW, GREEN, (t - .5) * 2); }
     private static Color mix(Color a, Color b, double t) {
         return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
@@ -258,14 +249,6 @@ public final class AnalysisTileRenderer {
     }
     private static Color alpha(Color color, int alpha) { return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha); }
     private static void fill(Graphics2D g, Rectangle2D box, Color color) { g.setColor(color); g.fill(box); }
-    private static void hatch(Graphics2D g, Rectangle2D box, Color color, int spacing, boolean cross) {
-        Shape old = g.getClip(); g.clip(box); g.setColor(color); g.setStroke(new BasicStroke(1.2f));
-        for (double i = -box.getHeight(); i <= box.getWidth(); i += spacing) {
-            g.draw(new Line2D.Double(box.getX() + i, box.getMaxY(), box.getX() + i + box.getHeight(), box.getY()));
-            if (cross) g.draw(new Line2D.Double(box.getX() + i, box.getY(), box.getX() + i + box.getHeight(), box.getMaxY()));
-        }
-        g.setClip(old);
-    }
     private static void arrow(Graphics2D g, double ax, double ay, double bx, double by, boolean forward, double at, double size) {
         double length = Math.hypot(bx - ax, by - ay);
         if (length == 0) return;
