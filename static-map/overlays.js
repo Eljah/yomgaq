@@ -27,7 +27,7 @@ Object.assign(words,{
  both:['Икесен дә күрсәтү','Оба на карте','Show both'],back:['Участокка','К участку','Site'],
  disconnected:['Юл юк','Нет пути','No route'],example:['Бер пар өчен юллар','Маршруты одной пары входов','One example pair'],
  fix:['Сары — ремонт урыны','Жёлтым выделен участок ремонта','Yellow marks the repair'],
- confirmed:['Расталган','Подтверждено','Confirmed'],unknownAccess:['Билгесез','Неизвестна','Unknown'],
+ confirmed:['Расланган','Подтверждено','Confirmed'],unknownAccess:['Билгесез','Неизвестна','Unknown'],
  limited:['Чикләнгән','Ограничена','Limited'],blocked:['Ябык','Недоступен','Blocked'],access:['Коляска өчен','Доступность входа','Entrance access'],
  model:['Модель нәтиҗәсе. Урынга барып тикшерергә кирәк.','Данные модели. Нужна проверка на месте.','Modelled links require field checks.']
 });

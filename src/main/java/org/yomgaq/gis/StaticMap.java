@@ -140,6 +140,7 @@ public final class StaticMap {
         for (String key :
             List.of(
                 "orderedPairs",
+                "walkingReachablePairs",
                 "meanDisabilityToAir",
                 "meanDisabilityToWalk",
                 "accessibleReachablePairs",
@@ -202,6 +203,7 @@ public final class StaticMap {
             .replace("@@WORDMARK@@", Files.readString(vendor.resolve("../../yomgaq.svg")).replace("#103f3c", "#f5faef").replace("#cc551a", "#ffae66"))
             .replace("@@ICON@@", Base64.getEncoder().encodeToString(Files.readAllBytes(vendor.resolve("../../favicon.svg"))))
             .replace("@@OVERLAYS@@", Files.readString(Path.of("static-map/overlays.js")))
+            .replace("@@GUIDE@@", Files.readString(Path.of("static-map/guide.js")))
             .replace("@@CSS@@", Files.readString(vendor.resolve("leaflet.css")))
             .replace("@@LIB@@", Files.readString(vendor.resolve("leaflet.js")))
             .replace("@@LICENSE@@", Files.readString(vendor.resolve("LICENSE")))
