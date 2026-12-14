@@ -32,6 +32,7 @@ public final class RasterTileService implements AutoCloseable {
     private final AnalysisTileRenderer renderer;
     private final Path cacheDirectory;
     private final String datasetId;
+    private final PackedTiles packed;
     private final int unlocatedEntrances;
     private final Object contextMetadata;
     private final ThreadPoolExecutor workers;
@@ -63,6 +64,8 @@ public final class RasterTileService implements AutoCloseable {
         engine = new RasterAnalysisEngine(graph, located);
         renderer = new AnalysisTileRenderer(graph, located);
         datasetId = fingerprint(reportDirectory);
+        Path packRoot = Path.of(System.getProperty("yomgaq.tiles","tiles")).resolve(datasetId);
+        packed = Files.isRegularFile(packRoot.resolve("COMPLETE")) ? new PackedTiles(packRoot) : null;
         cacheDirectory = reportDirectory.resolve("tiles").resolve(datasetId);
         Files.createDirectories(cacheDirectory);
         AtomicInteger sequence = new AtomicInteger();
@@ -95,6 +98,10 @@ public final class RasterTileService implements AutoCloseable {
 
     public ImageResponse tile(String layer, Profile profile, int z, int x, int y, int cellPixels) throws IOException {
         validate(layer, profile, z, x, y, cellPixels);
+        if (packed != null) {
+            byte[] bytes = packed.png(layer, profile, z, x, y, cellPixels);
+            if (bytes != null) return new ImageResponse(200, bytes, datasetId, true);
+        }
         Key key = new Key(profile, z, x, y, cellPixels);
         if (layer.startsWith("connectivity")) {
             Path file = png(key, layer);
@@ -123,6 +130,10 @@ public final class RasterTileService implements AutoCloseable {
             if (parts.length != 3) throw new IllegalArgumentException("Each tile must be z/x/y");
             int z = integer(parts[0]), x = integer(parts[1]), y = integer(parts[2]);
             validate("elbow_walk", profile, z, x, y, cellPixels);
+            if (packed != null && packed.hasIndex(profile, cellPixels)) {
+                result.add(Map.of("z", z, "x", x, "y", y, "status", "ready", "doneSources", 0, "totalSources", 0));
+                continue;
+            }
             result.add(state(ensure(new Key(profile, z, x, y, cellPixels))));
         }
         return Map.of("tiles", result, "datasetId", datasetId, "queued", workers.getQueue().size(), "running", workers.getActiveCount());
@@ -227,7 +238,7 @@ public final class RasterTileService implements AutoCloseable {
         }
     }
 
-    private static String fingerprint(Path directory) throws IOException {
+    public static String fingerprint(Path directory) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update(ANALYSIS_VERSION.getBytes(StandardCharsets.UTF_8));
@@ -264,5 +275,9 @@ public final class RasterTileService implements AutoCloseable {
 
     public static int integer(String value) { try { return Integer.parseInt(value); } catch (NumberFormatException error) { throw new IllegalArgumentException("Tile coordinates must be integers"); } }
     public String datasetId() { return datasetId; }
-    @Override public void close() { workers.shutdownNow(); }
+    @Override public void close() {
+        workers.shutdownNow();
+        if (packed != null) try { packed.close(); }
+        catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
 }

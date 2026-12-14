@@ -57,14 +57,14 @@ public final class ReportServer {
     private final double detourGoodRatio = Double.parseDouble(System.getProperty("yomgaq.map.detourGoodRatio", "1"));
     private final double detourBadRatio = Double.parseDouble(System.getProperty("yomgaq.map.detourBadRatio", "3"));
     private final int minimumDetourPairs = Integer.parseInt(System.getProperty("yomgaq.map.minimumDetourPairs", "5"));
-    private final Map<String, Integer> entrances = new LinkedHashMap<>();
-    private final Graph graph = new Graph();
+    final Map<String, Integer> entrances = new LinkedHashMap<>();
+    final Graph graph = new Graph();
     private volatile WmsService wms;
     private volatile RasterTileService raster;
     /** A few layers, not a second full copy of every city layer, remain in memory. */
     private final LinkedHashMap<String, LayerData> cache = new LinkedHashMap<>(8, .75f, true);
 
-    private ReportServer(Path reportDirectory) throws IOException {
+    ReportServer(Path reportDirectory) throws IOException {
         if (!Double.isFinite(detourGoodRatio) || !Double.isFinite(detourBadRatio) || detourGoodRatio <= 0 || detourBadRatio <= detourGoodRatio || minimumDetourPairs < 1) throw new IllegalArgumentException("Invalid detour map scale");
         this.reportDirectory = reportDirectory.toAbsolutePath().normalize();
         summary = JSON.readTree(this.reportDirectory.resolve("summary.json").toFile());

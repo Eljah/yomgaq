@@ -73,6 +73,11 @@ public final class AnalysisTileRenderer {
 
     public byte[] connectivity(RasterAnalysisEngine.Network network, Status.Profile profile, boolean transit,
                                int z, int x, int y) throws IOException {
+        return RasterDrawing.png(connectivityImage(network, profile, transit, z, x, y));
+    }
+
+    public BufferedImage connectivityImage(RasterAnalysisEngine.Network network, Status.Profile profile,
+                                            boolean transit, int z, int x, int y) {
         Envelope bounds = WebMercator.tileBounds(z, x, y);
         if (network == null || network.componentByVertex().length != graph.vertices.size())
             throw new IllegalArgumentException("Network components do not match the rendered graph");
@@ -104,7 +109,7 @@ public final class AnalysisTileRenderer {
                 g.setColor(alpha(color, 235)); g.fill(new Ellipse2D.Double(px - r, py - r, 2 * r, 2 * r));
             }
         } finally { g.dispose(); }
-        return RasterDrawing.png(image);
+        return image;
     }
 
     private void drawEdge(Graphics2D g, Graph.Edge edge, RasterAnalysisEngine.Network network,
