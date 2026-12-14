@@ -24,13 +24,13 @@ main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{
 <div><h1>Yomgaq · Казань</h1><small>Доступность городской среды</small></div><button id="toggle" aria-label="Свернуть или раскрыть меню" aria-expanded="true">−</button></header>
 <main id="controls">
 <strong>Аналитический слой</strong>
-<div class="grid"><button data-layer="connectivity">Связность<br>пешком</button><button data-layer="connectivity_transit">Пешком<br>и транспорт</button><button data-layer="elbow_walk">Коляска /<br>обычный путь</button><button data-layer="elbow_air">Коляска /<br>прямая</button></div>
+<div class="grid"><button data-layer="connectivity">Связность<br>пешком</button><button data-layer="connectivity_transit">Пешком<br>и транспорт</button><button data-layer="elbow_walk">Теплокарта<br>к ходьбе</button><button data-layer="elbow_air">Теплокарта<br>к прямой</button></div>
 <select id="profile" aria-label="Условия прохода"><option value="STRICT">Только подтверждённые пути</option><option value="POTENTIAL" selected>С учётом неизвестных условий</option><option value="ASSISTED">С посторонней помощью</option><option value="WALK">Обычная ходьба</option></select>
 <div id="cells" hidden><label class="row">Ячейка <select id="cell" style="width:55%"><option>32</option><option selected>64</option><option>128</option></select> пикс.</label></div>
-<label class="row">Насыщенность<input id="alpha" type="range" min="0" max="100" value="80"></label>
-<div id="ramp"></div><div id="scale"></div><div id="hint" class="hint"></div>
-<section><label><input id="priority" type="checkbox" checked><strong>Приоритет ремонта</strong></label>
-<div id="repairs"><div class="keys"><span style="--c:#ab1252">Первые 10</span><span style="--c:#e96219">Места 11–50</span><span style="--c:#e4ad20">Остальные</span><span style="--c:#2362ce">Новые связи</span></div>
+<label class="row">Непрозрачность<input id="alpha" type="range" min="0" max="100" value="100"></label>
+<div id="ramp"></div><div id="scale"></div><div id="hint" class="hint"></div><div id="coverage" role="status" style="font-size:12px;font-weight:600"></div>
+<section><label><input id="priority" type="checkbox"><strong>Приоритет ремонта</strong></label>
+<div id="repairs" hidden><div class="keys"><span style="--c:#ab1252">Первые 10</span><span style="--c:#e96219">Места 11–50</span><span style="--c:#e4ad20">Остальные</span><span style="--c:#2362ce">Новые связи</span></div>
 <select id="choose" aria-label="Перейти к участку"><option value="">Выбрать участок на карте</option></select>
 <p class="hint">Снижение индекса к ходьбе на единицу условных затрат. Профиль POTENTIAL, z13, 64 пикс. Нажмите точку для сравнения.</p></div></section>
 <section><small>Снимок OSM от 13.12.2026. Есть пробелы в данных. Условия прохода требуют проверки.</small>
@@ -51,7 +51,7 @@ function fold(v){el('controls').hidden=v;el('toggle').textContent=v?'+':'−';el
 el('toggle').onclick=()=>fold(!el('controls').hidden);fold(mobile());
 const kinds={surface:'Покрытие',width:'Ширина прохода',steps:'Лестница',kerb:'Бордюр',incline:'Уклон',unknown:'Уточнить на месте'};
 const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:3});
-const markers=L.layerGroup().addTo(map), pins=[];
+const markers=L.layerGroup(), pins=[];
 for(const p of data.points){
  const r=p.rank, size=p.restored?11:r<=10?25:r<=50?16:10,color=p.restored?'#2362ce':r<=10?'#ab1252':r<=50?'#e96219':'#f8be35';
  const text='№ '+r+' · '+kinds[p.kind];
@@ -146,7 +146,25 @@ async function pixels(bytes,target){
  }
  return new ImageData(frames[target],256,256);
 }
-let active=0,failed=false,layer='connectivity',overlay,baseReady=false;
+const requested=new URLSearchParams(location.search).get('layer');
+let active=0,failed=false,layer=['connectivity','connectivity_transit','elbow_air','elbow_walk'].includes(requested)?requested:'elbow_air',overlay,baseReady=false;
+function coverage(){
+ const label=el('coverage');
+ if(!overlay||!layer.startsWith('elbow')){label.textContent='';return}
+ if(failed){label.textContent='Ошибка загрузки слоя';return}
+ if(overlay.isLoading()){label.textContent='Загрузка ячеек…';return}
+ const size=Number(el('cell').value),area=map.getPixelBounds();
+ let count=0;
+ for(const {el:canvas,coords:c} of Object.values(overlay._tiles)){
+  if(c.z!==map.getZoom())continue;
+  for(const [i,j] of canvas.cells||[]){
+   const x=c.x*256+i,y=c.y*256+j;
+   if(x<area.max.x&&x+size>area.min.x&&y<area.max.y&&y+size>area.min.y)count++;
+  }
+ }
+ label.textContent=el('alpha').value==='0'?'Непрозрачность 0%. Сдвиньте ползунок вправо.':count?'Ячеек с данными в окне: '+count+' · z'+map.getZoom():'В этом окне нет пар входов. Уменьшите масштаб или выберите ячейку 128 пикс.';
+}
+map.on('moveend',()=>requestAnimationFrame(coverage));
 const cache=new Map();
 function message(){
  el('status').textContent=failed?'Не удалось загрузить данные. Нажмите для повтора.':!baseReady?'Подготовка подложки…':active?'Загрузка данных · '+active:'';
@@ -154,11 +172,19 @@ function message(){
 function pack(file){
  if(cache.has(file)){let task=cache.get(file);cache.delete(file);cache.set(file,task);return task}
  active++;message();
- const task=fetch(root+file,{credentials:'omit'}).then(async r=>{
+ const local=location.protocol==='https:'&&(file.endsWith('.zip')||Number(file.slice(1,3))<=14);
+ const sources=local?['./packs/@@DATASET@@/'+file,root+file]:[root+file];
+ async function read(url){
+  const r=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout?.(45000)});
   if(!r.ok)throw Error(file+' '+r.status);
   const bytes=new Uint8Array(await r.arrayBuffer());
   return {bytes,lookup:file.endsWith('.zip')?zipIndex(bytes):binIndex(bytes)};
- }).catch(e=>{cache.delete(file);throw e}).finally(()=>{active--;message()});
+ }
+ const task=(async()=>{
+  let error;
+  for(const url of sources)try{return await read(url)}catch(e){error=e}
+  throw error;
+ })().catch(e=>{cache.delete(file);throw e}).finally(()=>{active--;message()});
  cache.set(file,task);
  if(cache.size>16)cache.delete(cache.keys().next().value);
  return task;
@@ -172,6 +198,10 @@ async function draw(canvas,c,l,p,size){
   if(method===8)png=await unzip(png,'deflate-raw');
   const im=await createImageBitmap(new Blob([png],{type:'image/png'}));
   ctx.drawImage(im,0,0);im.close();
+  const step=Number(size),rgba=ctx.getImageData(0,0,256,256).data;
+  canvas.cells=[];
+  for(let y=0;y<256;y+=step)for(let x=0;x<256;x+=step)
+   if(rgba[((y+step/2)*256+x+step/2)*4+3])canvas.cells.push([x,y]);
  }else{
   const entry=blocks[z].find(([lo,hi])=>key>=lo&&key<=hi);if(!entry)return;
   const {bytes,lookup}=await pack(entry[2]),ref=lookup.get(key);if(!ref)return;
@@ -189,7 +219,7 @@ function refresh(){
  document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layer===l)));
  el('cells').hidden=!index;el('ramp').style.transform=index?'scaleX(-1)':'';
  el('scale').innerHTML=(index?['1 ×','2 ×','≥ 3 ×']:['≤ 20 м','10 км','≥ 5 000 км']).map(t=>'<span>'+t+'</span>').join('');
- el('hint').textContent=index?'Среднее отношение длин путей. Штриховка — недоступные пары. Серый — нет сравнения. Минимум два входа в ячейке.':'Зелёный — крупный остров, красный — небольшой. Размер определяется длиной пешеходной сети.';
+ el('hint').textContent=index?(l==='elbow_air'?'Путь коляски / расстояние по прямой. ':'Путь коляски / путь пешком. ')+'Штриховка — нет пути для коляски. Серый — нет сравнения. Прозрачно — меньше двух входов.':'Зелёный — крупный остров, красный — небольшой. Размер определяется длиной пешеходной сети.';
  if(overlay)overlay.remove();
  if(index&&map.getZoom()<12)map.setZoom(12);
  map.setMinZoom(index?12:9);
@@ -198,11 +228,15 @@ function refresh(){
   const canvas=tile();
   draw(canvas,c,l,p,size).then(()=>done(null,canvas)).catch(e=>{if(this===overlay){failed=true;message()}console.error(e);done(e,canvas)});
   return canvas;
- }}))({...options,minZoom:index?12:9,opacity:el('alpha').value/100,zIndex:3}).addTo(map);
+ }}))({...options,minZoom:index?12:9,opacity:el('alpha').value/100,zIndex:3}).on('load',()=>requestAnimationFrame(coverage)).addTo(map);
+ coverage();
+ if(location.protocol==='https:'){
+  const url=new URL(location.href);url.searchParams.set('layer',layer);history.replaceState(null,'',url);
+ }
 }
 document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{layer=b.dataset.layer;refresh()});
 el('profile').onchange=el('cell').onchange=refresh;
-el('alpha').oninput=()=>overlay.setOpacity(el('alpha').value/100);
+el('alpha').oninput=()=>{overlay.setOpacity(el('alpha').value/100);coverage()};
 el('status').onclick=()=>{if(failed)refresh()};
 refresh();
 (async()=>{
