@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#143d35">
+  <meta name="description" content="Yomgaq — прототип анализа инклюзивной пешеходной связности Казани по данным OpenStreetMap.">
+  <title>yomgaq · связность Казани</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-7h4v7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5M4 14a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3v16m-4-4 4 4 4-4M16 21V5m-4 4 4-4 4 4"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M6 8v6a5 5 0 0 0 5 5h4M15 5h3a3 3 0 0 1 0 6h-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+</defs></svg>
+
+<a href="#map" class="skip-link">Перейти к карте</a>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Анализ связности">
+    <header class="brand-header">
+      <a class="brand" href="/" aria-label="yomgaq, главная">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="currentColor"/><path d="M11 12h12a6 6 0 1 1 0 12h-6a5 5 0 0 0 0 10M29 9v10a6 6 0 0 1-6 6H11" fill="none" stroke="#d7efb6" stroke-width="2.3"/><circle cx="11" cy="12" r="3.4" fill="#d7efb6"/><circle cx="11" cy="25" r="3.4" fill="#d7efb6"/><circle cx="29" cy="9" r="3.4" fill="#d7efb6"/></svg>
+        <span>yomgaq<small>Связность городской среды</small></span>
+      </a>
+      <button class="icon-button mobile-only" id="closeSidebar" aria-label="Закрыть панель"><svg><use href="#i-close"/></svg></button>
+      <span class="prototype">Прототип</span>
+    </header>
+
+    <div class="city-heading"><div><span class="eyebrow">КАЗАНЬ · OPENSTREETMAP</span><h1>Город начинается<br>с доступного пути.</h1></div><span class="city-coordinate">55.79° N<br>49.11° E</span></div>
+
+    <nav class="tabs" role="tablist" aria-label="Панели анализа">
+      <button role="tab" aria-selected="true" aria-controls="panel-overview" id="tab-overview" data-tab="overview">Связность</button>
+      <button role="tab" aria-selected="false" aria-controls="panel-route" id="tab-route" data-tab="route" tabindex="-1">Маршрут</button>
+      <button role="tab" aria-selected="false" aria-controls="panel-method" id="tab-method" data-tab="method" tabindex="-1">О данных</button>
+    </nav>
+
+    <div class="sidebar-scroll">
+      <section id="panel-overview" class="tab-panel" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="profile-switch" role="group" aria-label="Сценарий связности"><button class="active" data-profile="STRICT" aria-pressed="true">Строгий</button><button data-profile="POTENTIAL" aria-pressed="false">Потенциальный</button></div>
+        <p class="profile-explanation" id="profileExplanation">Только проходы с достаточными сведениями о доступности для модели.</p>
+
+        <div class="connectivity-card">
+          <div class="section-title">Пешеходная связность <span class="tag">модель</span></div>
+          <div class="connectivity-value"><strong id="connectivityValue">—</strong><span>пар входов<br>со связью по графу</span></div>
+          <div class="progress-track" role="presentation"><span id="connectivityBar"></span></div>
+          <p id="connectivityContext">Загружаем городской граф…</p>
+        </div>
+        <div class="stats-grid" aria-label="Сводка по городу">
+          <div><strong id="entranceCount">—</strong><span>входов в OSM</span></div>
+          <div><strong id="islandCount">—</strong><span>островов графа</span></div>
+          <div><strong id="connectedCount">—</strong><span>входов подключено</span></div>
+        </div>
+        <div class="mapping-note"><svg><use href="#i-info"/></svg><span id="mappingNote">Отсутствие входов или тегов в OSM не доказывает отсутствие доступной среды.</span></div>
+
+        <section class="map-metric-section" aria-labelledby="metricTitle"><label class="field-label" id="metricTitle" for="mapMetric">Что показывает цвет районов</label><select id="mapMetric"><option value="connectivity">Связность пар входов</option><option value="detour">Обход / прямая · P90</option><option value="coverage">Полнота входов в зданиях</option></select><p class="metric-note" id="metricNote">Доля пар известных входов, связанных в обоих направлениях.</p></section>
+
+        <section class="layers-section" aria-labelledby="layersTitle">
+          <div class="section-heading"><h2 id="layersTitle">Слои карты</h2><span class="small-label">Видимая область</span></div>
+          <div class="layer-list">
+            <label class="layer-row"><span class="layer-swatch district-swatch"></span><span class="layer-name">Районы<small>Доля связанных входов</small></span><input type="checkbox" data-layer="districts" checked><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch cell-swatch"></span><span class="layer-name">Квартальная сетка<small>Локальная связность</small></span><input type="checkbox" data-layer="cells"><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch road-swatch"></span><span class="layer-name">Уличный контекст<small>Ориентир на карте</small></span><input type="checkbox" data-layer="roads" checked><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch network-swatch"></span><span class="layer-name">Пешеходная сеть<small id="hint-network">Тротуары и дворовые проезды</small></span><input type="checkbox" data-layer="network" checked><span class="switch" aria-hidden="true"></span></label>
+            <div class="network-mode"><label class="subtle-checkbox"><input type="checkbox" id="islandColorsToggle" aria-describedby="islandModeNote"> Цвет островов</label><p id="islandModeNote">Цвет сети по островам выбранного сценария. Исключённые пути сохраняют цвет статуса и пунктир. Номер острова — в карточке пути.</p></div>
+            <label class="layer-row"><span class="layer-swatch building-swatch"></span><span class="layer-name">Здания<small id="hint-buildings">При увеличении карты</small></span><input type="checkbox" data-layer="buildings" checked><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch entrance-swatch"></span><span class="layer-name">Входные группы<small id="hint-entrances">При увеличении карты</small></span><input type="checkbox" data-layer="entrances" checked><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch transit-swatch"></span><span class="layer-name">Общественный транспорт<small>Остановки и связи модели</small></span><input type="checkbox" data-layer="transit"><span class="switch" aria-hidden="true"></span></label>
+            <label class="layer-row"><span class="layer-swatch gap-swatch"></span><span class="layer-name">Возможные разрывы<small>Места для проверки</small></span><input type="checkbox" data-layer="gaps"><span class="switch" aria-hidden="true"></span></label>
+          </div>
+          <label class="subtle-checkbox"><input type="checkbox" id="basemapToggle"> Подложка OpenStreetMap <span>онлайн</span></label>
+        </section>
+
+        <section class="district-section" aria-labelledby="districtsTitle"><div class="section-heading"><h2 id="districtsTitle">Районы Казани</h2><span class="small-label" id="districtMetricLabel">Связность</span></div><div id="districtList" class="district-list"><p class="muted">Загружаем районы…</p></div></section>
+        <section class="warnings-section" aria-labelledby="warningsTitle"><div class="section-heading"><h2 id="warningsTitle">Что требует внимания</h2><span class="warning-dot"></span></div><div id="warningsList"><p class="muted">Проверяем сведения о сети…</p></div></section>
+      </section>
+
+      <section id="panel-route" class="tab-panel" role="tabpanel" aria-labelledby="tab-route" hidden>
+        <div class="section-heading"><h2>От входа до входа</h2><svg class="section-icon"><use href="#i-route"/></svg></div>
+        <p class="muted section-intro">Увеличьте карту и выберите две входные группы. Маршрут следует связям пешеходного графа.</p>
+        <div class="route-inputs">
+          <button class="route-point" id="pickFrom"><span class="route-letter">А</span><span><small>Откуда</small><strong id="fromLabel">Выбрать вход на карте</strong></span><svg><use href="#i-pin"/></svg></button>
+          <button class="swap-button" id="swapRoute" aria-label="Поменять начало и конец местами"><svg><use href="#i-swap"/></svg></button>
+          <button class="route-point" id="pickTo"><span class="route-letter destination">Б</span><span><small>Куда</small><strong id="toLabel">Выбрать вход на карте</strong></span><svg><use href="#i-pin"/></svg></button>
+        </div>
+        <details class="entrance-picker"><summary>Выбрать вход из списка</summary><label class="field-label" for="entranceSearch">Адрес или ID в видимой области</label><input type="search" id="entranceSearch" placeholder="Фильтр входов…" autocomplete="off"><select id="entranceSelect" size="5" aria-label="Входы в видимой области"></select><div class="feature-actions"><button id="listFrom" disabled>А · Отсюда</button><button id="listTo" disabled>Б · Сюда</button></div><p id="entranceListHint">Увеличьте карту до масштаба 16, чтобы загрузить входы.</p></details>
+        <label class="field-label" for="routeProfile">Условия прохода</label>
+        <select id="routeProfile"><option value="STRICT">Строгий — сведения подтверждают доступность</option><option value="POTENTIAL">Потенциальный — включить неизвестные</option><option value="ASSISTED">С помощью — включить ограниченные</option><option value="WALK">Обычная ходьба — для сравнения</option></select>
+        <p class="profile-explanation" id="routeProfileNote">Проходы с неизвестными условиями исключены. Работоспособность лифта требует актуальных сведений.</p>
+        <label class="route-transit"><input type="checkbox" id="routeTransit"><span>Разрешить общественный транспорт<small>С учётом доступности подхода и посадки</small></span></label>
+        <button class="primary-button" id="buildRoute" disabled>Найти путь <svg><use href="#i-arrow"/></svg></button>
+        <button class="text-button" id="clearRoute" hidden>Сбросить выбор</button>
+        <div id="routeResult" class="route-result" aria-live="polite"><div class="route-placeholder"><svg><use href="#i-route"/></svg><h3>У каждого пути есть начало</h3><p>Выберите вход на карте — в его карточке появятся кнопки «Отсюда» и «Сюда».</p></div></div>
+      </section>
+
+      <section id="panel-method" class="tab-panel" role="tabpanel" aria-labelledby="tab-method" hidden>
+        <div class="section-heading"><h2>Как читать эту карту</h2><svg class="section-icon"><use href="#i-info"/></svg></div>
+        <p class="section-intro">Yomgaq исследует, как входы в здания связаны тротуарами и внутриквартальными проходами. Это модель по сведениям карты, а не полевое обследование.</p>
+        <div class="method-block"><span class="method-number">01</span><div><h3>Связность — возможность пройти по графу</h3><p>Остров — часть сети, внутри которой есть пути. Близкие линии могут не соединяться: между ними бывают ограда, бордюр, лестница или разные уровни.</p></div></div>
+        <div class="method-block"><span class="method-number">02</span><div><h3>Неизвестно — отдельный результат</h3><p>В строгом сценарии учитываются достаточно описанные доступные проходы. Потенциальный сценарий добавляет участки без достаточных данных. Неизвестные теги не равны подтверждённой доступности.</p></div></div>
+        <div class="method-block"><span class="method-number">03</span><div><h3>Вход должен иметь подход</h3><p>Точка входа рядом с тротуаром ещё не подтверждает связь. Предполагаемые подключения показаны отдельно от прямых соединений в OSM.</p></div></div>
+        <div class="method-block"><span class="method-number">04</span><div><h3>Транспорт не устраняет все разрывы</h3><p>Нужны доступные подходы, посадка и транспортное средство. Для надземного или подземного перехода с лифтом важна его работоспособность. Остров без такой связи требует отдельного решения; доступное такси не предполагается автоматически.</p></div></div>
+        <div class="method-block"><span class="method-number">05</span><div><h3>Обходы измеряются на выборке</h3><p>«Обход / прямая» — длина пути по выбранному графу, делённая на расстояние по прямой. Цвет использует 90-й процентиль успешных пар из выборки. Пары без пути не входят в этот процентиль; их отражает показатель связности. Серый цвет означает, что успешных пар недостаточно. Отдельно показано удлинение относительно обычной ходьбы.</p></div></div>
+        <details class="method-details" open><summary>Источник и полнота</summary><dl id="sourceDetails"><dt>Источник</dt><dd>OpenStreetMap</dd></dl></details>
+        <details class="method-details"><summary>Параметры модели</summary><dl id="policyDetails"></dl></details>
+        <details class="method-details"><summary>Ограничения анализа</summary><ul id="limitsList"><li>Теги карты могут быть неполными или устаревшими.</li><li>Отсутствие подтверждённого пути не означает, что физически пройти невозможно.</li></ul></details>
+        <p class="source-attribution">Данные © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Карта — Leaflet.</p>
+      </section>
+    </div>
+    <footer class="sidebar-footer"><span class="status-dot" id="statusDot"></span><span id="snapshotLabel">Подключение к данным…</span><button class="icon-button" id="refreshData" aria-label="Обновить сведения"><svg><use href="#i-refresh"/></svg></button></footer>
+  </aside>
+
+  <main class="map-panel" aria-label="Карта пешеходной связности Казани">
+    <div id="map" tabindex="0" role="region" aria-label="Интерактивная карта. Выберите вход для анализа маршрута."></div>
+    <div class="map-topline"><button class="map-menu mobile-only" id="openSidebar" aria-label="Открыть панель анализа"><svg><use href="#i-menu"/></svg></button><div class="map-place"><span class="live-dot"></span><div><strong>Казань</strong><span id="mapScope">Муниципальная граница</span></div><span class="map-scenario" id="mapScenario">Строгий сценарий</span></div></div>
+    <div class="map-toolbar"><button id="fitCity" class="map-tool" aria-label="Показать весь город" title="Показать весь город"><svg><use href="#i-home"/></svg></button></div>
+    <div id="pickBanner" class="pick-banner" role="status" hidden><svg><use href="#i-pin"/></svg><span id="pickBannerText">Выберите вход на карте</span><button id="cancelPick" aria-label="Отменить выбор"><svg><use href="#i-close"/></svg></button></div>
+    <section class="map-legend" aria-label="Легенда карты"><button class="legend-toggle" id="legendToggle" aria-expanded="true" aria-controls="legendBody">Как читать карту <svg><use href="#i-chevron"/></svg></button><div id="legendBody"><span class="legend-caption" id="legendMetric">Связность входов в районе</span><div class="color-ramp"></div><div class="ramp-labels"><span id="legendLow">0%</span><span id="legendHigh">100%</span></div><div class="metric-unknown"><i></i>Недостаточно данных для цвета</div><div class="island-legend" id="islandLegend" hidden><i aria-hidden="true"></i><span>Цвет линии — остров графа.<br>Пунктир — исключённый путь.</span></div><div class="network-legend"><span><i class="legend-dot confirmed"></i>По сведениям доступно</span><span><i class="legend-dot unknown"></i>Неизвестно</span><span><i class="legend-dot limited"></i>С ограничениями</span><span><i class="legend-dot blocked"></i>Барьер</span></div><p>Данные карты ≠ фактическая доступность</p></div></section>
+    <div class="map-status" id="mapStatus" role="status" aria-live="polite">Загружаем слои карты…</div>
+    <article class="feature-card" id="featureCard" aria-label="Выбранный объект" hidden><button class="icon-button feature-close" id="closeFeature" aria-label="Закрыть карточку"><svg><use href="#i-close"/></svg></button><div id="featureContent"></div></article>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <div class="map-loading" id="mapLoading" aria-hidden="true"><span></span>Обновление слоёв</div>
+  </main>
+</div>
+<noscript><div class="noscript">Для интерактивной карты нужен JavaScript. Сводка доступна в <a href="/api/summary">JSON API</a>.</div></noscript>
+</body>
+</html>

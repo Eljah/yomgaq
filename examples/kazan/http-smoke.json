@@ -1,0 +1,220 @@
+{
+  "application": "yomgaq",
+  "javaMajor": 17,
+  "osmSnapshot": "2026-12-13T00:02:44Z",
+  "completedAt": "2026-12-14T07:18:39.496305961Z",
+  "serverBind": "127.0.0.1",
+  "checks": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "status": 200,
+      "bytes": 81,
+      "seconds": 0.002,
+      "passed": true
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "bytes": 21627,
+      "seconds": 0.006,
+      "passed": true
+    },
+    {
+      "path": "/app.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 50690,
+      "seconds": 0.004,
+      "passed": true
+    },
+    {
+      "path": "/style.css",
+      "method": "GET",
+      "status": 200,
+      "bytes": 26297,
+      "seconds": 0.002,
+      "passed": true
+    },
+    {
+      "path": "/vendor/leaflet/leaflet.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 147552,
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "path": "/api/summary",
+      "method": "GET",
+      "status": 200,
+      "bytes": 87212,
+      "seconds": 0.028,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=STRICT&metric=connectivity",
+      "method": "GET",
+      "status": 200,
+      "bytes": 91923,
+      "seconds": 0.024,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=STRICT&metric=detour",
+      "method": "GET",
+      "status": 200,
+      "bytes": 92204,
+      "seconds": 0.012,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=STRICT&metric=coverage",
+      "method": "GET",
+      "status": 200,
+      "bytes": 92105,
+      "seconds": 0.015,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=POTENTIAL&metric=connectivity",
+      "method": "GET",
+      "status": 200,
+      "bytes": 92154,
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=POTENTIAL&metric=detour",
+      "method": "GET",
+      "status": 200,
+      "bytes": 92376,
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=districts&profile=POTENTIAL&metric=coverage",
+      "method": "GET",
+      "status": 200,
+      "bytes": 92126,
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=buildings&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 1286972,
+      "seconds": 1.49,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=entrances&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 655530,
+      "seconds": 0.266,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=network&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 5578363,
+      "seconds": 1.508,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=roads&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 212374,
+      "seconds": 0.109,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=gaps&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 299177,
+      "seconds": 0.228,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=transit&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 214963,
+      "seconds": 0.081,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=cells&profile=POTENTIAL&bbox=49.09%2C55.78%2C49.14%2C55.81",
+      "method": "GET",
+      "status": 200,
+      "bytes": 14934,
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=roads&profile=POTENTIAL",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3507513,
+      "seconds": 0.543,
+      "passed": true
+    },
+    {
+      "path": "/api/route?from=node%3A11944284508&to=node%3A7502035410&profile=POTENTIAL&transit=false",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3647,
+      "seconds": 0.043,
+      "passed": true
+    },
+    {
+      "path": "/api/route?from=node%3A11944284508&to=node%3A7502035410&profile=WALK&transit=false",
+      "method": "GET",
+      "status": 200,
+      "bytes": 2633,
+      "seconds": 0.004,
+      "passed": true
+    },
+    {
+      "path": "/api/route?from=node%3A11944284508&to=node%3A7502035410&profile=STRICT&transit=false",
+      "method": "GET",
+      "status": 200,
+      "bytes": 638,
+      "seconds": 0.001,
+      "passed": true
+    },
+    {
+      "path": "/api/route?from=node%3A11944284508&to=node%3A7502035410&profile=STRICT&transit=true",
+      "method": "GET",
+      "status": 200,
+      "bytes": 788,
+      "seconds": 0.001,
+      "passed": true
+    },
+    {
+      "path": "/api/layer?name=roads&bbox=invalid",
+      "method": "GET",
+      "status": 400,
+      "bytes": 98,
+      "seconds": 0.001,
+      "passed": true
+    },
+    {
+      "path": "/api/health",
+      "method": "POST",
+      "status": 405,
+      "bytes": 102,
+      "seconds": 0.002,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "browserVisualTestPerformed": false,
+  "staticPngVisualInspectionPerformed": true
+}

@@ -1,0 +1,15 @@
+Copyright/license headers extracted from the published source JAR.
+Only legal notices are reproduced; implementation source is not included.
+For each distinct header one original source entry is named.
+Source: https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/3.25.0/protobuf-java-3.25.0-sources.jar
+Source archive SHA-256: 156efc0e7ee750381995efbf1230f15d0be1c68b12b6e8bd16ae2ed6d7f19b03
+
+=== com/google/protobuf/AbstractMessage.java ===
+// Protocol Buffers - Google's data interchange format
+// Copyright 2008 Google Inc.  All rights reserved.
+//
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file or at
+// https://developers.google.com/open-source/licenses/bsd
+
+

@@ -1,0 +1,67 @@
+{
+  "java": 17,
+  "maven": "3.9.11",
+  "command": "mvn -B -ntp verify",
+  "suites": [
+    {
+      "name": "org.yomgaq.GeometrySerializationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.098"
+    },
+    {
+      "name": "org.yomgaq.NetworkTopologyTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.035"
+    },
+    {
+      "name": "org.yomgaq.TransitTopologyTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.06"
+    },
+    {
+      "name": "org.yomgaq.graph.AccessibilityPolicyTest",
+      "tests": "35",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.173"
+    },
+    {
+      "name": "org.yomgaq.graph.EquipmentObservationTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.299"
+    },
+    {
+      "name": "org.yomgaq.osm.OsmIngestionTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.551"
+    },
+    {
+      "name": "org.yomgaq.web.ReportServerTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.289"
+    }
+  ],
+  "tests": 70,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0
+}

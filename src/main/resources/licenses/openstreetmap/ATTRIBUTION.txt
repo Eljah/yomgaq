@@ -1,0 +1,9 @@
+OpenStreetMap data attribution
+
+© OpenStreetMap contributors
+Database license: Open Data Commons Open Database License (ODbL) 1.0.
+Publisher copyright and attribution statement: https://www.openstreetmap.org/copyright
+Full license: https://opendatacommons.org/licenses/odbl/1-0/
+Attribution guidance: https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+This notice concerns OpenStreetMap-derived data and maps, not a license grant for the new Yomgaq application source.

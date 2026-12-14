@@ -1,0 +1,111 @@
+{
+  "sourceFile" : "tatarstan_republic.osm.pbf",
+  "sourceBytes" : 97577362,
+  "sourceNodes" : 12576400,
+  "sourceWays" : 1251292,
+  "sourceRelations" : 24294,
+  "sourceProvenance" : {
+    "bytes" : "97577362",
+    "downloadedAt" : "2026-12-14T06:23:16.566959340Z",
+    "md5" : "d7afaf9776fc1473e47b26042d34af4f",
+    "osmTimestamp" : "2026-12-13T00:02:44Z",
+    "sequenceNumber" : "7412627",
+    "sha256" : "d3a196338497f8d729f03b8ca69a724daf537901ca12a927035e915c981233dc",
+    "source" : "https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf"
+  },
+  "osmTimestamp" : "2026-12-13T00:02:44Z",
+  "boundaryRelation" : 367666,
+  "boundaryName" : "городской округ Казань",
+  "geographicNodes" : 1017357,
+  "geographicWays" : 188123,
+  "extractedNodes" : 1171354,
+  "extractedWays" : 191910,
+  "extractedRelations" : 7678,
+  "geographicWaysWithMissingNodes" : 1,
+  "incompleteGeometryCandidates" : 0,
+  "references" : {
+    "complete" : false,
+    "missingNodes" : 832,
+    "missingWays" : 28107,
+    "missingRelations" : 360,
+    "waysWithMissingNodes" : 3,
+    "incompleteWayExamples" : [ {
+      "highway" : "",
+      "railway" : "rail",
+      "name" : "Челнинский ход",
+      "waterway" : "",
+      "id" : 175908806
+    }, {
+      "highway" : "trunk",
+      "railway" : "",
+      "name" : "",
+      "waterway" : "",
+      "id" : 253462722
+    }, {
+      "highway" : "",
+      "railway" : "",
+      "name" : "Волга",
+      "waterway" : "river",
+      "id" : 371363775
+    } ],
+    "missingWayNodes" : 15,
+    "wayGeometryReferencesComplete" : false,
+    "incompleteRelationsByCategory" : {
+      "disused:route:" : 4,
+      "multipolygon:" : 2,
+      "network:" : 3,
+      "power:" : 1,
+      "route:bus" : 2,
+      "route:ferry" : 2,
+      "route:historic" : 1,
+      "route:pipeline" : 1,
+      "route:railway" : 3,
+      "route:road" : 7,
+      "route:train" : 74,
+      "route:waterway" : 2,
+      "site:" : 1,
+      "superroute:road" : 2,
+      "waterway:" : 1
+    },
+    "missingNodeIdExamples" : [ 85698866, 94110681, 206203083, 215731116, 241526404, 242799314, 242812616, 242821936, 246668499, 253016685, 253016691, 256104649, 265719887, 265725055, 269950713, 269952038, 271077944, 271091726, 271098300, 271147848 ],
+    "missingWayIdExamples" : [ 4419022, 4419726, 4419727, 4419728, 4419729, 4419730, 4419731, 4419732, 4419733, 4419734, 4420121, 4420122, 4420123, 4420591, 4420592, 4420594, 4458442, 4479441, 9465066, 9465067 ],
+    "missingRelationIdExamples" : [ 17502, 20773, 20869, 21359, 21572, 21900, 23063, 26621, 26791, 26802, 27057, 27539, 27994, 28929, 31354, 31491, 32572, 32953, 32973, 33232 ]
+  },
+  "validatedDistricts" : [ {
+    "id" : 2133461,
+    "valid" : true,
+    "name" : "Авиастроительный район"
+  }, {
+    "id" : 2133462,
+    "valid" : true,
+    "name" : "Вахитовский район"
+  }, {
+    "id" : 2133463,
+    "valid" : true,
+    "name" : "Кировский район"
+  }, {
+    "id" : 2133464,
+    "valid" : true,
+    "name" : "Московский район"
+  }, {
+    "id" : 2133465,
+    "valid" : true,
+    "name" : "Ново-Савиновский район"
+  }, {
+    "id" : 2133466,
+    "valid" : true,
+    "name" : "Приволжский район"
+  }, {
+    "id" : 2133467,
+    "valid" : true,
+    "name" : "Советский район"
+  } ],
+  "extractionPolicy" : "All nodes covered by the municipal polygon, intersecting/enclosing ways, local relations and recursive member dependencies; broad administrative parent relations are excluded. Complete geometry can extend outside the city. Missing upstream references remain explicitly reported.",
+  "validation" : {
+    "jdk" : "Temurin 17.0.21.1+2",
+    "errors" : 0,
+    "failures" : 0,
+    "maven" : "3.9.11",
+    "tests" : 4
+  }
+}

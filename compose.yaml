@@ -1,0 +1,9 @@
+services:
+  yomgaq:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    mem_limit: 8g
