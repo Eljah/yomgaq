@@ -1,6 +1,7 @@
 // Data in this file is derived from the same saved graph as the map.
 Object.assign(words,{
  wheelchairLink:['Коляска өчен челтәргә тоташу','Связь с сетью для коляски','Wheelchair network connection'],
+ allLinks:['Барлык төрләр','Все статусы','All statuses'],
  verified:['Тоташу расланган','Связь подтверждена','Confirmed link'],
  possible:['Тоташу расланмаган','Связь не подтверждена','Unconfirmed link'],
  helpOnly:['Ярдәм белән генә','Только с помощью','Assistance required'],
@@ -134,18 +135,44 @@ function viewRoutes(mode){
  endpoints.forEach((v,i)=>L.circleMarker(v,{radius:6,color:'#fff',fillColor:'#143e3c',fillOpacity:1,weight:2}).bindTooltip(i?'B':'A',{permanent:true,direction:'top'}).addTo(routeGroup));
  map.fitBounds(bounds,{paddingTopLeft:mobile()?[28,164]:[398,64],paddingBottomRight:[56,50],maxZoom:18,animate:false});
 }
+const linkTypes=['verified','possible','helpOnly','obstacle','absent'];
+const visibleLinks=new Set(linkTypes);
+let linkTotals;
+function matchesLink(o){
+ return !el('objects').checked||visibleLinks.has(linkStatus(details.info[o.id]));
+}
+function renderLinkFilters(joined){
+ if(!linkTotals){
+  linkTotals=Object.fromEntries(linkTypes.map(k=>[k,0]));
+  for(const o of points)linkTotals[linkStatus(details.info[o.id])]++;
+ }
+ const row=(key,label,n,checked)=>'<label><input type="checkbox" value="'+key+'"'+(checked?' checked':'')+'><span>'+label+'</span><b>'+fmt(n)+'</b></label>';
+ const root=el('objKey'),focus=root.contains(document.activeElement)?document.activeElement.value:null;
+ root.innerHTML='<strong>'+t('wheelchairLink')+'</strong><span class="objectLegend">'+
+  row('all',t('allLinks'),points.length,visibleLinks.size===linkTypes.length)+
+  linkTypes.map(k=>row(k,dot(k),linkTotals[k],visibleLinks.has(k))).join('')+'</span>'+(joined?t('rim'):'');
+ root.querySelector('input').indeterminate=visibleLinks.size>0&&visibleLinks.size<linkTypes.length;
+ if(focus)root.querySelector('input[value="'+focus+'"]')?.focus({preventScroll:true});
+}
+el('objKey').onchange=({target})=>{
+ for(const key of target.value==='all'?linkTypes:[target.value]){
+  if(target.checked)visibleLinks.add(key);else visibleLinks.delete(key);
+ }
+ map.closePopup();refreshObjects();
+};
 function refreshObjects(){
  if(!details||!baseReady)return;
  if(objectLayer)objectLayer.remove();
  const objects=el('objects').checked,joined=el('joined').checked,group=details.transit[el('profile').value];
  el('objKey').hidden=!objects;el('busKey').hidden=!joined;
- el('objKey').innerHTML='<strong>'+t('wheelchairLink')+'</strong><span class="objectLegend">'+['verified','possible','helpOnly','obstacle','absent'].map(k=>'<span>'+dot(k)+'</span>').join('')+'</span>'+(joined?'<br>'+t('rim'):'');
+ if(objects)renderLinkFilters(joined);
  el('busKey').innerHTML=!group.groups?t('noJoins'):t('joinedCount')+' '+group.clusters+' → '+group.groups+'<br>'+dot('satellite')+' · '+fmt(group.gained)+'<br>'+dot('hub')+' · '+dot('stop')+' <button id="exampleBus">'+t('firstBus')+'</button>';
  if(!objects&&!joined)return;
- if(el('exampleBus'))el('exampleBus').onclick=()=>{
-   const p=points.filter(o=>group.members[o.id]?.[4]===0).sort((a,b)=>Number(!!details.info[b.id][0])-Number(!!details.info[a.id][0])||group.members[b.id][2]-group.members[a.id][2])[0];
-   map.setView([p.lat,p.lon],16,{animate:false});openObject(p);
- };
+ if(joined&&el('exampleBus')){
+   const p=points.filter(o=>matchesLink(o)&&group.members[o.id]?.[4]===0).sort((a,b)=>Number(!!details.info[b.id][0])-Number(!!details.info[a.id][0])||group.members[b.id][2]-group.members[a.id][2])[0];
+   el('exampleBus').disabled=!p;
+   el('exampleBus').onclick=()=>{map.setView([p.lat,p.lon],16,{animate:false});openObject(p)};
+ }
  const stops=joined?group.stops.map(a=>map.project(asLL(a),19)):[];
  objectLayer=new (L.GridLayer.extend({createTile(c){
   const canvas=tile(),g=canvas.getContext('2d'),scale=2**(c.z-19);
@@ -162,7 +189,7 @@ function refreshObjects(){
     const x=o.x*scale-c.x*256,y=o.y*scale-c.y*256;
     if(x< -10||y< -10||x>266||y>266)continue;
     const m=joined&&group.members[o.id],status=linkStatus(details.info[o.id]);
-    if(!objects&&!m)continue;
+    if(objects?!visibleLinks.has(status):!m)continue;
     if(m&&!m[4])prominent.push([x,y,m,status]);
     else mark(x,y,c.z>=16?5:c.z>=14?3:1.8,m,status);
   }
@@ -179,7 +206,7 @@ function inspectObject(pos){
  const group=details.transit[el('profile').value];
  let best=null,distance=(mobile()?17:10)*2**(19-map.getZoom());
  for(const o of points){
-  if(!el('objects').checked&&!group.members[o.id])continue;
+  if(el('objects').checked?!matchesLink(o):!group.members[o.id])continue;
   const d=Math.hypot(o.x-pos.x,o.y-pos.y);
   if(d<distance){distance=d;best=o}
  }

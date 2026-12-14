@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="YOMGAQ">
   <rect width="64" height="64" rx="14" fill="#103f3c"/>
-  <g stroke-linecap="round" fill="none">
-    <circle cx="28" cy="28" r="20" stroke="#effbdc" stroke-width="5"/>
-    <path stroke="#effbdc" stroke-width="4" d="M9 25q16 0 26-15M9 33q21-1 33-19M13 40q21-1 33-19M18 21l2-11M25 18l3-10M22 39l10 8M31 35l11 6M39 30l8 4"/>
-    <path d="M33 34l13 15q8 9 11-3" stroke="#ffae66" stroke-width="5.5"/>
-  </g>
+  <g transform="translate(-217 3)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="244" cy="29" r="19" stroke="#effbdc" stroke-width="5"/>
+    <path stroke="#effbdc" stroke-width="3.8" d="M225 29Q245 28 253 12M227 37Q249 36 259 18M237 26Q235 19 239 11M234 36Q240 44 252 46"/>
+    <path stroke="#ffae66" stroke-width="4.5" d="M250 35L263 48H275"/>
+  </g></g>
 </svg>

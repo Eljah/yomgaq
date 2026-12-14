@@ -23,7 +23,14 @@ main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{
 nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav button{flex:1;background:#fff;color:#506961;font-size:13px;padding:5px}nav button[aria-pressed=true]{background:#dff5e8;color:#135247;font-weight:bold}main{max-height:calc(100dvh - 165px)}.mobileGraph{background:#11574b;color:#fff;padding:8px 16px}#coverage{font-size:12px;font-weight:bold}#ramp{height:9px}.leaflet-pane canvas{pointer-events:none}@media(max-width:700px){main{max-height:60dvh}nav{padding:5px 6px}}
 .twins{display:flex;gap:6px;margin:8px 0}.twins button{flex:1;min-width:0;padding:6px;background:white;border:1px solid #c5d8d2;font-size:12px}.twins svg{display:block;width:100%;background:#f4f6f3;margin:4px 0;border-radius:5px}.twins button[aria-pressed=true]{border-color:#006052;background:#dff5e8}
 #compare{font-size:12px;padding-top:8px}#compare[hidden]{display:none}.routeButtons{display:flex;gap:5px}.routeButtons button[aria-pressed=true]{background:#11574b;color:white}.routeButtons button{background:#e5efec;flex:1;padding:6px}.profileCard{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;max-width:310px}.profileCard dt{color:#627774}.profileCard dd{margin:0;font-weight:bold;overflow-wrap:anywhere}.profileCard+small{display:block}.layers label{margin:6px 0}.dot{display:inline-block;border-radius:50%;width:9px;height:9px;margin:0 4px 0 0}.layers small{display:block;padding-left:24px}.layers small[hidden]{display:none}#spreadBox{font-size:12px;justify-content:space-between;margin-top:5px}#spreadBox[hidden]{display:none}#spread{width:auto;padding:4px}
-.networkBadge{display:block;font-weight:bold;padding:6px 9px;margin:6px 0;border-left:4px solid var(--tone);background:#f3f5f6;color:#243746}.profileCard dt{color:#465a63}.transitNote{display:block;color:#425267;margin:4px 0}.objectLegend{display:grid;gap:2px}#objKey strong{display:block;margin-bottom:3px}#objKey{line-height:1.45}header{padding-top:10px;padding-bottom:12px}
+.networkBadge{display:block;font-weight:bold;padding:6px 9px;margin:6px 0;border-left:4px solid var(--tone);background:#f3f5f6;color:#243746}.profileCard dt{color:#465a63}.transitNote{display:block;color:#425267;margin:4px 0}.objectLegend{display:grid;margin:4px 0}
+.objectLegend label{margin:0;min-height:25px;cursor:pointer;line-height:1.25}
+.objectLegend label:first-child{border-bottom:1px solid #dce7e4;font-weight:650;padding-bottom:2px;margin-bottom:2px}
+.objectLegend label:hover{background:#edf6f2}
+.objectLegend input{flex:none}
+.objectLegend b{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}
+@media(pointer:coarse){.objectLegend label{min-height:34px}}
+#objKey strong{display:block;margin-bottom:3px}#objKey{line-height:1.45}header{padding-top:10px;padding-bottom:12px}
 </style></head><body>
 <div id="map" aria-label="Казан картасы"></div>
 <aside><header><div><h1 aria-label="YOMGAQ">@@WORDMARK@@</h1><small><strong data-t="city"></strong> · <span data-t="subtitle"></span></small></div><button id="toggle" aria-expanded="true">−</button></header>
@@ -316,6 +323,7 @@ map.on('click',event=>{
  if(isHeat()){
   let nearest=null,distance=Math.min(36,reach(map.getZoom()))*2**(19-map.getZoom());
   for(const point of points){
+   if(!matchesLink(point))continue;
    const d=Math.hypot(point.x-pos.x,point.y-pos.y);
    if(d<distance){distance=d;nearest=point}
   }
@@ -375,10 +383,11 @@ async function draw(canvas,c,l,p){
 const options={minZoom:9,maxZoom:19,noWrap:true,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false};
 function tile(){const c=document.createElement('canvas');c.width=c.height=256;return c}
 function refresh(){
- el('spreadBox').hidden=!isHeat();refreshObjects();
+ el('spreadBox').hidden=!isHeat();
  const index=isHeat(),profile=el('profile');
  if(index&&profile.value==='WALK')profile.value='POTENTIAL';
  profile.querySelector('[value=WALK]').disabled=index;
+ refreshObjects();
  const l=layer,p=profile.value;
  document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layer===l)));
  el('ramp').style.background=index?'linear-gradient(90deg,'+[1,1.5,2,2.5,3].map(v=>heatColor(v,0)).join(',')+')':'';
