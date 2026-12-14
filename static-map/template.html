@@ -577,15 +577,23 @@ for(const k of channels){
 }
 el('alpha').oninput=()=>{hideProbe();resetReadout();overlay?.setOpacity(el('alpha').value/100)};
 el('status').onclick=()=>{if(!baseReady&&failed){location.reload();return}if(failed){
- refresh();loadZoomData();
+ refresh();loadZoomData();drawOpenExamples();
  if(el('objects').checked||el('joined').checked||el('priority').checked)loadDetails();
 }};
 // Separate assets on Pages, embedded gzip streams for the downloadable HTML.
 async function readAsset(source){
  if(!source.startsWith('./'))return unzip(Uint8Array.from(atob(source),s=>s.charCodeAt(0)),'gzip');
- const response=await fetch(source);
- if(!response.ok)throw Error(source+' '+response.status);
- return unzip(new Uint8Array(await response.arrayBuffer()),'gzip');
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const url=attempt===2?'https://raw.githubusercontent.com/Eljah/yomgaq/gh-pages/'+source.slice(2):attempt?source+'?retry=1':source;
+   const response=await fetch(url);
+   if(!response.ok)throw Error(source+' '+response.status);
+   return await unzip(new Uint8Array(await response.arrayBuffer()),'gzip');
+  }catch(error){
+   if(attempt===2)throw error;
+   await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+  }
+ }
 }
 const readJSON=async src=>JSON.parse(decoder.decode(await readAsset(src)));
 let detailTask,pathTask,addressTask,baseTiles;
