@@ -1,9 +1,0 @@
-{
-  "kerb": [1, 0],
-  "surface": [2, 0.12],
-  "width": [4, 0.2],
-  "steps": [20, 0.8],
-  "incline": [15, 0.6],
-  "unknown": [10, 0.2],
-  "overrides": {}
-}

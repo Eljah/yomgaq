@@ -1,5 +1,0 @@
-* text=auto eol=lf
-*.png -text
-# Preserve upstream bytes used by the source and license provenance hashes.
-src/main/resources/licenses/** -text
-src/main/resources/web/vendor/** -text

@@ -1,9 +1,0 @@
-/target/
-/data/*
-!/data/.gitkeep
-/reports/*
-!/reports/.gitkeep
-*.log
-.idea/
-*.iml
-*.part
