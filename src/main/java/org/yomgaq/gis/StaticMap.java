@@ -109,6 +109,22 @@ public final class StaticMap {
     return JSON.writeValueAsString(blocks);
   }
 
+  // Pages keeps content-addressed gzip streams separate. The portable HTML embeds the same bytes.
+  private static String asset(Path pages, String key, byte[] bytes) throws IOException {
+    if (pages == null) return Base64.getEncoder().encodeToString(bytes);
+    String name = key + "-" + UUID.nameUUIDFromBytes(bytes) + ".bin";
+    Files.write(pages.resolve(name), bytes);
+    return "./" + name;
+  }
+
+  private static byte[] compressed(Object value) throws IOException {
+    var bytes = new ByteArrayOutputStream();
+    try (var out = new GZIPOutputStream(bytes)) {
+      JSON.writeValue(out, value);
+    }
+    return bytes.toByteArray();
+  }
+
   public static void main(String[] args) throws Exception {
     Path report = Path.of(args[0]),
         dest = Path.of(args[1]),
@@ -166,22 +182,17 @@ public final class StaticMap {
     for (var point : points) details.required("info").required(point.get("id").asText()).required(12);
     for (var repair : data.required("points"))
       details.required("routes").required(repair.required("id").asText());
-    var labels = new ByteArrayOutputStream();
-    try (var z = new GZIPOutputStream(labels)) {
-      JSON.writeValue(
-          z,
-          Map.of(
-              "details",
-              details,
-              "streets",
-              extra.get("streets"),
-              "addresses",
-              extra.get("addresses"),
-              "points",
-              points));
-    }
+    Path pages = args.length > 2 ? Files.createDirectories(Path.of(args[2])) : null;
+    var metricData = new LinkedHashMap<String, JsonNode>();
+    metricData.put("streets", extra.required("streets"));
+    metricData.put("points", points);
+    var labels = compressed(metricData);
+    var properties = compressed(details);
+    var addresses = compressed(extra.get("addresses"));
     var geo = new ByteArrayOutputStream();
-    try (var out = new DataOutputStream(new GZIPOutputStream(geo))) {
+    var paths = new ByteArrayOutputStream();
+    try (var out = new DataOutputStream(new GZIPOutputStream(geo));
+        var fine = new DataOutputStream(new GZIPOutputStream(paths))) {
       var waterIds = new HashSet<String>();
       for (var feature : extra.get("water")) {
         geometry(out, feature.get("geometry"), 2, "");
@@ -193,7 +204,7 @@ public final class StaticMap {
             var p = f.path("properties");
             int s = style(p);
             if (s == 2 && waterIds.contains(p.path("id").asText())) return;
-            geometry(out, f.path("geometry"), s, "");
+            geometry(s == 5 ? fine : out, f.path("geometry"), s, "");
           });
       RasterDrawing.features(
           report.resolve("buildings.geojson"), f -> geometry(out, f.path("geometry"), 3, ""));
@@ -210,10 +221,18 @@ public final class StaticMap {
             .replace("@@BLOCKS@@", directory(Path.of("tiles", dataset)))
             .replace("@@REPAIRS@@", JSON.writeValueAsString(data).replace("<", "\\u003c"))
             .replace("@@DATASET@@", dataset)
-            .replace("@@METRIC@@", Base64.getEncoder().encodeToString(labels.toByteArray()))
-            .replace("@@GEOMETRY@@", Base64.getEncoder().encodeToString(geo.toByteArray()));
+            .replace("\r\n", "\n");
     Files.createDirectories(dest.toAbsolutePath().getParent());
-    Files.writeString(dest, html.replace("\r\n", "\n"));
-    System.out.println("Map bytes " + Files.size(dest));
+    for (Path output : pages == null ? List.of(dest) : List.of(dest, pages.resolve("index.html"))) {
+      Path folder = output.equals(dest) ? null : pages;
+      String page = html
+          .replace("@@METRIC@@", asset(folder, "metrics", labels))
+          .replace("@@GEOMETRY@@", asset(folder, "base", geo.toByteArray()))
+          .replace("@@PATHS@@", asset(folder, "paths", paths.toByteArray()))
+          .replace("@@ADDRESSES@@", asset(folder, "addresses", addresses))
+          .replace("@@DETAILS@@", asset(folder, "details", properties));
+      Files.writeString(output, page);
+      System.out.println(output + " bytes " + Files.size(output));
+    }
   }
 }

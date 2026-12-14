@@ -58,8 +58,15 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 #chapters .modes button[aria-pressed=true]{background:#10534c;color:white}
 #chapters .bars{padding:12px 14px 0}
 .bars div{height:11px;border-radius:3px;margin:4px 0 8px}
+#readout{position:fixed;right:56px;top:16px;z-index:985;pointer-events:none;width:266px;background:#fffffff7;border:1px solid #16393924;border-radius:14px;box-shadow:0 3px 18px #14332d30;overflow:hidden;font-size:12px}
+#readout h2{margin:0;background:#103f3c;color:#fff;font-size:13px;padding:10px 14px}
+#readout small{display:block;padding:7px 14px;color:#405b59}
+#readout div{display:flex;align-items:center;gap:6px;padding:6px 14px}
+#readout b{margin-left:auto;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#readout footer{padding:7px 14px;background:#edf5f2;font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#readout{top:auto;bottom:33px;right:8px;width:230px;font-size:11px}#readout div,#readout small,#readout h2,#readout footer{padding:4px 9px}#readout b{font-size:14px}#readout small{font-size:10px}}
 </style></head><body>
-<div id="probe" hidden></div><div id="map" aria-label="Казан картасы"></div>
+<section id="readout" style="margin:0;padding:0" hidden></section><div id="probe" hidden></div><div id="map" aria-label="Казан картасы"></div>
 <aside><header><div><h1 aria-label="YOMGAQ">@@WORDMARK@@</h1><small><strong data-t="city"></strong> · <span data-t="subtitle"></span></small></div><button id="toggle" aria-expanded="true">−</button></header>
 <nav id="languages"><button lang="tt">Татарча</button><button lang="ru">Русский</button><button lang="en">English</button></nav>
 <main id="controls">
@@ -93,7 +100,16 @@ walk:['Коляска / җәяү','Коляска / пешком','Wheelchair / 
 strict:['Расланган юллар гына','Только подтверждённые пути','Confirmed paths only'],potential:['Шартлары билгесез юлларны да кертеп','С учётом неизвестных условий','Include unknown conditions'],assisted:['Башкалар ярдәмендә','С посторонней помощью','With assistance'],plain:['Гадәти җәяүле','Обычная ходьба','Ordinary walking'],
 opacity:['Төс куелыгы','Интенсивность','Intensity'],
 guide:['Исәпләү ысуллары','Методики','Methods'],
-detours:['Әйләнеч юл','Длина обхода','Detour ratio'],
+detours:['Коляска белән әйләнеч юл','Обход на коляске','Wheelchair detour'],
+walkBasis:['Коляска белән һәм җәяү','На коляске и пешком','Wheelchair vs walking'],
+airBasis:['Коляска белән һәм турыдан','На коляске и по прямой','Wheelchair vs direct distance'],
+walkNote:['Бер үк ике керү урыны арасында коляска белән юл җәяү барганга караганда күпмегә озынрак? 1,5 × — 50 % озынрак. Ике юл да табылган парлар гына исәпкә алына.','Насколько путь на коляске длиннее пешего между теми же входами? 1,5 × означает на 50 % длиннее. В среднем учтены только пары, для которых найдены оба пути.','How much longer is a wheelchair route than walking between the same entrances? 1.5 × means 50% farther. Only pairs with both routes count.'],
+airNote:['Коляска юлын ике керү урыны арасындагы туры ара белән чагыштырабыз. Җәяүле юлы исәпкә алынмый.','Здесь путь на коляске сравнивается с расстоянием по прямой между входами. Пеший маршрут в этом режиме не учитывается.','Wheelchair distance is compared with the straight line between the entrances. Walking distance is not used here.'],
+walkExtra:['Җәяүле юлы белән чагыштырганда','К длине пешего пути','Compared with walking'],
+airExtra:['Туры ара белән чагыштырганда','К расстоянию по прямой','Compared with direct distance'],
+gapWalk:['Җәяү барып җитеп тә, коляска юлы табылмаган урыннар өлеше.','Доля направлений, куда пешком пройти можно, а путь на коляске не найден.','Share of walkable destinations with no wheelchair route.'],
+gapAir:['Коляска юлы табылмаган күршеләр өлеше.','Доля всех соседних входов, к которым не найден путь на коляске.','Share of nearby entrances with no wheelchair route.'],
+
 gapRate:['Юл табылмаган парлар өлеше','Доля разрывов','Missing route share'],
 noBase:['Чагыштырып булмый','Нет базы для сравнения','No comparison possible'],
 heat:['Төс куерган саен күрсәткеч арта. Төгәл саннарны күрү өчен керү урынына басыгыз.','Чем насыщеннее цвет, тем выше показатель. Нажмите на вход для расчёта.','Deeper colour means a higher value. Select an entrance for its numbers.'],
@@ -124,7 +140,7 @@ function fold(v){el('controls').hidden=v;el('toggle').textContent=v?'+':'−';el
 el('toggle').onclick=()=>fold(!el('controls').hidden);fold(mobile());
 const priorityPins=L.layerGroup(),pins=[];
 let overlay,canvasLabels,baseReady=false,failed=false,active=0,points=[],roads=[],addresses=[],placeCount=0,houseCount=0,labelsShown=[];
-let layer=['connectivity','connectivity_transit','elbow_walk','elbow_air'].includes(params.get('layer'))?params.get('layer'):'elbow_air';
+let layer=['connectivity','connectivity_transit','elbow_walk','elbow_air'].includes(params.get('layer'))?params.get('layer'):'elbow_walk';
 const isHeat=()=>layer.startsWith('elbow');
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function popup(where,html){
@@ -136,12 +152,30 @@ function popup(where,html){
 @@GUIDE@@
 @@OVERLAYS@@
 Object.assign(words,{
+ probeWait:['Карта өстендә курсорны йөртегез','Проведите курсором по карте','Move the pointer over the map'],
+ probeTouch:['Картага кагылыгыз','Коснитесь карты','Touch the map'],
+ probeN:['Керү урыннары','Входов','Entrances'],
  probeTitle:['Курсор астындагы төс','Заливка под курсором','Heatmap at pointer'],
  probeDoor:['Керү урыны','Сам вход','Entrance only'],
  probeEmpty:['Бу урында күрсәткеч юк','Здесь нет значений','No values here'],
  probeNote:['Якындагы нокталар буенча бәя','Оценка по соседним входам','Estimate from nearby entrances']
 });
 let probeFrame=0;
+function basis(){return t(layer==='elbow_walk'?'walkBasis':'airBasis')}
+function percentExtra(v){
+ const delta=Math.round((v-1)*1000)/10;
+ return (delta>0?'+':'')+fmt(delta)+' %';
+}
+function heatHint(){
+ if(!channels.some(k=>el(k).checked))return t('off');
+ const walk=layer==='elbow_walk';
+ return [el('red').checked?t(walk?'walkNote':'airNote'):'',el('purple').checked?t(walk?'gapWalk':'gapAir'):'',el('grey').checked?t('noBase'):''].filter(Boolean).join(' ');
+}
+function resetReadout(){
+ const panel=el('readout');
+ panel.hidden=!isHeat()||!Number(el('alpha').value)||!channels.some(k=>el(k).checked);
+ if(!panel.hidden)panel.innerHTML='<h2>'+t('probeTitle')+'</h2><small>'+t(mobile()?'probeTouch':'probeWait')+'</small>';
+}
 function hideProbe(){
  cancelAnimationFrame(probeFrame);probeFrame=0;el('probe').hidden=true;
 }
@@ -167,40 +201,43 @@ function sampleHeat(pos,z,p,l){
 }
 function showProbe(e){
  if(!baseReady||!isHeat()||!Number(el('alpha').value)||!channels.some(k=>el(k).checked)||el('guide').open)return hideProbe();
- const box=el('probe'),pos=map.project(map.mouseEventToLatLng(e),19);
- const {index,fraction,grey,n,door}=sampleHeat(pos,map.getZoom(),el('profile').value,layer);
+ const box=el('probe'),ll=map.mouseEventToLatLng(e);
+ const {index,fraction,grey,n,door}=sampleHeat(map.project(ll,19),map.getZoom(),el('profile').value,layer);
  const row=(tone,key,val)=>'<div><i class="dot" style="background:'+tone+'"></i>'+t(key)+'<b>'+val+'</b></div>';
- let html='<strong>'+t('probeTitle')+'</strong><small>'+t(layer==='elbow_air'?'air':'walk')+'</small>';
- if(!n)html+='<small>'+t('probeEmpty')+'</small>';
- else{
-  if(el('red').checked)html+=row('#d94823','detours',index===null?'—':fmt(index)+' ×');
-  if(el('purple').checked)html+=row('#6937ae','gapRate',fraction===null?'—':fmt(Math.round(fraction*1000)/10)+' %');
-  if(el('grey').checked)html+=row('#596777','noBase',fmt(grey));
-  html+='<small>'+t('probeNote')+' · '+fmt(n)+'</small>';
- }
- if(door){
-  const [v,g,,b]=info(door,el('profile').value,layer);
-  const values=[];
-  if(el('red').checked&&v!==null)values.push(fmt(v)+' ×');
-  if(el('purple').checked&&b)values.push(fmt(Math.round(1000*g/b)/10)+' %');
-  if(el('grey').checked&&v===null&&!g)values.push(t('noBase'));
-  html+='<hr style="border:0;border-top:1px solid #dbe6e3"><strong>'+t('probeDoor')+' · '+escapeText(details.info[door.id][0]||door.id)+'</strong><div>'+values.join(' · ')+'</div>';
- }
- box.innerHTML=html;box.hidden=false;
+ let html='<h2>'+t('probeTitle')+'</h2><small>'+basis()+' · '+el('spread').value+' '+t('meter')+'</small>';
+ if(el('red').checked)html+=row('#d94823','detours',index===null?'—':fmt(index)+' ×');
+ if(el('red').checked&&index!==null)html+=row('#d94823',layer==='elbow_walk'?'walkExtra':'airExtra',percentExtra(index));
+ if(el('purple').checked)html+=row('#6937ae','gapRate',fraction===null?'—':fmt(Math.round(fraction*1000)/10)+' %');
+ if(el('grey').checked)html+=row('#596777','noBase',n?fmt(grey):'—');
+ html+='<footer>'+(n?t('probeN')+' · '+fmt(n):t('probeEmpty'))+'<br>'+ll.lat.toFixed(5)+'°, '+ll.lng.toFixed(5)+'°</footer>';
+ const panel=el('readout');panel.hidden=false;panel.innerHTML=html;
+ box.hidden=true;
+ if(!door||e.pointerType==='touch')return;
+ const [v,g,,b]=info(door,el('profile').value,layer);
+ const values=[];
+ if(el('red').checked&&v!==null)values.push(fmt(v)+' × ('+percentExtra(v)+')');
+ if(el('purple').checked&&b)values.push(fmt(Math.round(1000*g/b)/10)+' %');
+ if(el('grey').checked&&v===null&&!g)values.push(t('noBase'));
+ box.innerHTML='<strong>'+t('probeDoor')+' · '+escapeText(details?.info[door.id][0]||door.id)+'</strong><div>'+values.join(' · ')+'</div>';
+ box.hidden=false;
  const w=box.offsetWidth,h=box.offsetHeight;
  box.style.left=Math.max(6,e.clientX+w+20<innerWidth?e.clientX+15:e.clientX-w-15)+'px';
  box.style.top=Math.max(6,e.clientY+h+20<innerHeight?e.clientY+15:e.clientY-h-15)+'px';
 }
-el('map').addEventListener('pointermove',e=>{
+function queueProbe(e){
  cancelAnimationFrame(probeFrame);
- if(e.pointerType==='touch'||e.buttons||e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon'))return hideProbe();
+ if(e.target.closest('.leaflet-control,.leaflet-popup'))return hideProbe();
  probeFrame=requestAnimationFrame(()=>showProbe(e));
-});
-for(const event of ['pointerleave','pointerdown','pointercancel'])el('map').addEventListener(event,hideProbe);
-map.on('movestart zoomstart popupopen',hideProbe);
+}
+el('map').addEventListener('pointermove',queueProbe);
+el('map').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')queueProbe(e);else hideProbe()});
+for(const event of ['pointerleave','pointercancel'])el('map').addEventListener(event,hideProbe);
+map.on('movestart zoomstart',()=>{hideProbe();resetReadout()});
+map.on('popupopen',hideProbe);
 window.addEventListener('blur',hideProbe);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideProbe()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideProbe();resetReadout()}});
 function showSite(p){
+ if(!details){el('choose').value=p.rank;loadDetails().then(()=>{if(details&&el('priority').checked&&el('choose').value==p.rank)showSite(p)});return}
  if(mobile())fold(true);
  chooseRepair(p);
  const desc=p.improved?t('improved')+' · '+fmt(p.improved)+'<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b><br>'+t('gain')+' · '+fmt(p.score):t('restored')+' · '+fmt(p.restored);
@@ -219,7 +256,7 @@ function rebuildSites(){
  }
 }
 el('choose').onchange=()=>{let p=data.points[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
-el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on)priorityPins.addTo(map);else {clearRepair();priorityPins.remove()}};
+el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on){loadDetails();priorityPins.addTo(map);}else {clearRepair();priorityPins.remove()}};
 function translate(){
  document.documentElement.lang=lang;document.title='YOMGAQ · '+t('city');
  document.querySelectorAll('[data-t]').forEach(x=>x.textContent=t(x.dataset.t));
@@ -372,7 +409,7 @@ function info(point,p,l){
 function reach(z){return Math.max(2.5,Number(el("spread").value)*2**z/88000)}
 function kernel(q){return (1-q)**2/(.025+q)}
 function heatTile(canvas,c,p,l,display=null){
- const g=canvas.getContext('2d'),scale=2**(c.z-19),step=Math.min(32,2**Math.max(0,Math.floor(Math.log2(reach(c.z)/24)))),size=256/step+2,r=reach(c.z)/step,rr=r*r;
+ const g=canvas.getContext('2d'),scale=2**(c.z-19),step=Math.min(32,2**Math.max(0,Math.floor(Math.log2(reach(c.z)/(c.z<16?12:24))))),size=256/step+2,r=reach(c.z)/step,rr=r*r;
  const n=size*size,weight=new Float32Array(n),sum=new Float32Array(n),gap=new Float32Array(n),base=new Float32Array(n),other=new Float32Array(n);
  const red=display?display==='red':el('red').checked,purple=display?display==='purple':el('purple').checked,grey=!display&&el('grey').checked;
  if(!red&&!purple&&!grey)return;
@@ -444,7 +481,7 @@ map.on('click',event=>{
    const p=el('profile').value,[value,gaps,count,den]=info(nearest,p,layer);
    anchor=[nearest.lat,nearest.lon];
    html='<b>'+t('doors')+' · '+escapeText(nearest.id)+'</b><br>R = '+data.radiusMeters+' '+t('meter')+'<br>';
-   html+=nearest[p].orderedPairs?[[t('ratio'),value===null?'—':fmt(value)+' ×'],[t('pair'),nearest[p].orderedPairs],[t('defined'),count],[t('missing'),gaps],[t('gapRate'),den?fmt(gaps)+' / '+fmt(den)+' = '+fmt(100*gaps/den)+' %':'—']].map(([k,v])=>k+' · '+v).join('<br>'):t('empty');
+   html+=nearest[p].orderedPairs?[[basis(),value===null?'—':fmt(value)+' × ('+percentExtra(value)+')'],[t('pair'),nearest[p].orderedPairs],[t('defined'),count],[t('missing'),gaps],[t('gapRate'),den?fmt(gaps)+' / '+fmt(den)+' = '+fmt(100*gaps/den)+' %':'—']].map(([k,v])=>k+' · '+v).join('<br>'):t('empty');
   }
  }
  if(map.getZoom()>=16){
@@ -496,7 +533,7 @@ async function draw(canvas,c,l,p){
 const options={minZoom:9,maxZoom:19,noWrap:true,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false};
 function tile(){const c=document.createElement('canvas');c.width=c.height=256;return c}
 function refresh(){
- hideProbe();
+ hideProbe();resetReadout();
  el('spreadBox').hidden=!isHeat();
  const index=isHeat(),profile=el('profile');
  if(index&&profile.value==='WALK')profile.value='POTENTIAL';
@@ -508,12 +545,12 @@ function refresh(){
  el('ramp').hidden=el('scale').hidden=index&&!el('red').checked;
  el('ramp').style.background=index?'linear-gradient(90deg,'+[1,1.5,2,2.5,3].map(v=>heatColor(v,0)).join(',')+')':'';
  el('scale').innerHTML=(index?['1 ×','2 ×','≥ 3 ×']:['≤ 20 '+t('meter'),'10 '+t('km'),'≥ 5 000 '+t('km')]).map(x=>'<span>'+x+'</span>').join('');
- el('hint').textContent=t(!index?'network':el('channels').querySelector(':checked')?'heat':'off');
+ el('hint').textContent=index?heatHint():t('network');
  if(overlay)overlay.remove();
  failed=false;message();
  if(baseReady)overlay=new (L.GridLayer.extend({createTile(c,done){
   const canvas=tile();
-  if(index){heatTile(canvas,c,p,l);requestAnimationFrame(()=>done(null,canvas))}
+  if(index){cachedHeat(canvas,c,p,l);requestAnimationFrame(()=>done(null,canvas))}
   else draw(canvas,c,l,p).then(()=>done(null,canvas)).catch(e=>{if(this===overlay){failed=true;message()}console.error(e);done(e,canvas)});
   return canvas;
  }}))({...options,opacity:el('alpha').value/100,zIndex:3}).addTo(map);
@@ -524,33 +561,78 @@ function refresh(){
 }
 document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{layer=b.dataset.layer;map.closePopup();refresh()});
 el('profile').onchange=()=>{map.closePopup();refresh()};
+const recentHeat=new Map();
+function cachedHeat(canvas,c,p,l){
+ const key=[c.z,c.x,c.y,p,l,el('spread').value,...channels.map(k=>el(k).checked)].join('/');
+ const saved=recentHeat.get(key);
+ if(saved){canvas.getContext('2d').drawImage(saved,0,0);return}
+ heatTile(canvas,c,p,l);
+ recentHeat.set(key,canvas);
+ if(recentHeat.size>64)recentHeat.delete(recentHeat.keys().next().value);
+}
 const channels=['red','purple','grey'];
 for(const k of channels){
  if(params.has('show'))el(k).checked=params.get('show').split(',').includes(k);
  el(k).onchange=()=>{map.closePopup();refresh()};
 }
-el('alpha').oninput=()=>{hideProbe();overlay?.setOpacity(el('alpha').value/100)};
-el('status').onclick=()=>{if(failed)refresh()};
+el('alpha').oninput=()=>{hideProbe();resetReadout();overlay?.setOpacity(el('alpha').value/100)};
+el('status').onclick=()=>{if(!baseReady&&failed){location.reload();return}if(failed){
+ refresh();loadZoomData();
+ if(el('objects').checked||el('joined').checked||el('priority').checked)loadDetails();
+}};
+// Separate assets on Pages, embedded gzip streams for the downloadable HTML.
+async function readAsset(source){
+ if(!source.startsWith('./'))return unzip(Uint8Array.from(atob(source),s=>s.charCodeAt(0)),'gzip');
+ const response=await fetch(source);
+ if(!response.ok)throw Error(source+' '+response.status);
+ return unzip(new Uint8Array(await response.arrayBuffer()),'gzip');
+}
+const readJSON=async src=>JSON.parse(decoder.decode(await readAsset(src)));
+let detailTask,pathTask,addressTask,baseTiles;
+function optional(load,reset){
+ active++;message();
+ return load().catch(e=>{console.error(e);reset();failed=true}).finally(()=>{active--;message()});
+}
+function loadDetails(){
+ return detailTask??=optional(async()=>{
+  details=await readJSON('@@DETAILS@@');
+  refreshObjects();drawOpenExamples();
+ },()=>detailTask=null);
+}
+function loadPaths(){
+ return pathTask??=optional(async()=>{
+  const fine=baseFeatures(await readAsset('@@PATHS@@'));
+  guideBase[5]=fine[5];baseTiles.redraw();
+ },()=>pathTask=null);
+}
+function loadZoomData(){
+ if(!baseReady)return;
+ if(map.getZoom()>=15)loadPaths();
+ if(map.getZoom()>=16){
+  addressTask??=optional(async()=>{addresses=await readJSON('@@ADDRESSES@@');paintLabels()},()=>addressTask=null);
+  loadDetails();
+ }
+}
+map.on('zoomend',loadZoomData);
 translate();
 if(params.get('guide')==='1')openGuide();
 (async()=>{
- const decompress=str=>unzip(Uint8Array.from(atob(str),s=>s.charCodeAt(0)),'gzip');
- const extra=JSON.parse(decoder.decode(await decompress('@@METRIC@@')));
- details=extra.details;
- addresses=extra.addresses;
+ const [extra,groups]=await Promise.all([readJSON('@@METRIC@@'),readAsset('@@GEOMETRY@@').then(baseFeatures)]);
  roads=extra.streets.map(decorate).sort((a,b)=>a.rank-b.rank||b.total-a.total);
  points=extra.points.map(o=>{
   const {x,y}=map.project([o.lat,o.lon],19);
   return {...o,x,y};
  });
- const groups=baseFeatures(await decompress('@@GEOMETRY@@'));
- new (L.GridLayer.extend({createTile(c){const canvas=tile();paintBase(canvas,c,groups);return canvas}}))({...options,zIndex:1}).addTo(map);
+ baseTiles=new (L.GridLayer.extend({createTile(c){const canvas=tile();paintBase(canvas,c,groups);return canvas}}))({...options,zIndex:1}).addTo(map);
  const pane=map.createPane('names');pane.style.zIndex='430';pane.style.pointerEvents='none';
  canvasLabels=L.DomUtil.create('canvas','leaflet-zoom-hide',pane);
- guideBase=groups;baseReady=true;drawOpenExamples();el("priority").disabled=false;
- for(const key of ['objects','joined'])el(key).checked=params.get(key)==='1';
+ guideBase=groups;baseReady=true;loadZoomData();drawOpenExamples();el("priority").disabled=false;
+ for(const key of ['objects','joined'])if(params.has(key))el(key).checked=params.get(key)==='1';
  refresh();paintLabels();
  const repair=data.points[Number(params.get('repair'))-1];
+ if(repair||el('objects').checked||el('joined').checked){
+  await loadDetails();if(!details)return;
+ }
  if(repair){
   el('priority').checked=true;el('priority').onchange();el('choose').value=repair.rank;el('choose').onchange();
  }else if(el('joined').checked&&params.get('example')==='1')el('exampleBus')?.click();
@@ -558,5 +640,5 @@ if(params.get('guide')==='1')openGuide();
   const point=points.find(o=>o.id===params.get('entrance'));
   if(point){map.setView([point.lat,point.lon],17,{animate:false});openObject(point)}
  }
-})().catch(e=>{console.error(e);el('status').textContent=t('error')});
+})().catch(e=>{failed=true;console.error(e);el('status').textContent=t('error')});
 </script></body></html>

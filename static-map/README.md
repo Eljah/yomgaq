@@ -1,12 +1,14 @@
 # YOMGAQ на GitHub Pages
 
-[Открыть карту](https://eljah.github.io/yomgaq/) · [Скачать HTML](https://raw.githubusercontent.com/Eljah/yomgaq/gh-pages/index.html)
+[Открыть карту](https://eljah.github.io/yomgaq/) · [Скачать HTML](https://raw.githubusercontent.com/Eljah/yomgaq/main/docs/map/index.html)
 
 [Теплокарта к прямой](https://eljah.github.io/yomgaq/?layer=elbow_air) · [Теплокарта к ходьбе](https://eljah.github.io/yomgaq/?layer=elbow_walk) · [Связность](https://eljah.github.io/yomgaq/?layer=connectivity) · [Связность с транспортом](https://eljah.github.io/yomgaq/?layer=connectivity_transit)
 
-По умолчанию открывается татарский интерфейс и индекс пути коляски относительно прямой. Переключатели Татарча, Русский, English меняют интерфейс и карточки без изменения положения карты. Ссылки с `?lang=ru` и `?lang=en` открывают выбранный язык. Номера домов появляются с z16. Подписи вдоль улиц используют name:tt или name:tt-Cyrl и name:ru с резервным name. Пропуски татарского названия дополняются по однозначному соответствию той же русской подписи в городе. Если его нет, показывается одно название.
+По умолчанию открывается татарский интерфейс и индекс пути на коляске относительно пешего пути между теми же входами. Например, 1,5 × означает, что путь на коляске в среднем на 50 % длиннее. Направления без доступного маршрута показаны отдельно в доле разрывов. Переключатели Татарча, Русский, English меняют интерфейс и карточки без изменения положения карты. Ссылки с `?lang=ru` и `?lang=en` открывают выбранный язык. Номера домов появляются с z16. Подписи вдоль улиц используют name:tt или name:tt-Cyrl и name:ru с резервным name. Пропуски татарского названия дополняются по однозначному соответствию той же русской подписи в городе. Если его нет, показывается одно название.
 
 [Окно выбранного входа](../examples/kazan/entrance-window.png) · [Общий вид](../examples/kazan/heat-overview.png) · [Адреса и улицы](../examples/kazan/heat-addresses.png) · [Приоритет ремонта](../examples/kazan/repair-overview.png)
+
+На GitHub Pages сначала загружаются HTML, геометрия базовой карты и метрики со списком улиц. Мелкие дорожки нужны с z15, адреса и сведения об объектах с z16. Справка и дополнительные слои запрашивают нужные данные при открытии. Для повторного просмотра браузер хранит до 64 недавних тепловых тайлов. На обзорных масштабах ниже z16 цвет широких пятен интерполируется с шагом, зависящим от радиуса. Все входы и маршруты сохранены. Для просмотра без сервера скачайте автономный HTML из основной ветки.
 
 При наведении на тепловую карту подсказка показывает взвешенный индекс и долю разрывов для включённых показателей. Расчёт идёт в точке курсора до растрового сглаживания. Над точкой с масштаба 16 дополнительно показаны собственные значения входа. При касании или щелчке сохраняется карточка.
 
@@ -58,9 +60,9 @@ java -Xmx7100m -cp target/yomgaq.jar org.yomgaq.gis.KazanContext data/tatarstan_
 java -Xmx6g -cp target/yomgaq.jar org.yomgaq.web.MetricExport reports/kazan examples/kazan/entrance-windows.json.gz
 java -Xmx6900m -cp target/yomgaq.jar org.yomgaq.web.RepairAnalysis reports/kazan config/repair-costs.json examples/kazan/repair-priority.json
 java -Xmx4g -cp target/yomgaq.jar org.yomgaq.web.MapDetails reports/kazan examples/kazan/repair-priority.json examples/kazan/map-details.json.gz
-java -Xmx3g -cp target/yomgaq.jar org.yomgaq.gis.StaticMap reports/kazan docs/map/index.html
+java -Xmx3g -cp target/yomgaq.jar org.yomgaq.gis.StaticMap reports/kazan docs/map/index.html target/pages
 ```
 
 Экспортёр проверяет отпечаток рейтинга, формирует каталог диапазонов координат из файлов zNN-PPP.bin, упаковывает геометрию и вставляет её в шаблон вместе с кодом Leaflet и лицензией. Для другого снимка сначала опубликуйте пакеты из соответствующего каталога tiles, обновите адрес коммита и подписи снимка в template.html. Проверяйте, что версии рейтинга, подложки и пакетов согласованы.
 
-Публикуется корень ветки gh-pages. Для обновления перенесите в эту ветку содержимое docs/map, включая .nojekyll. В packs под каталогом с отпечатком набора сохраните файлы z09-*.bin … z14-*.bin из одноимённого каталога tiles. При смене версии сверяйте SHA с исходными файлами. Основная ветка хранит исходники и копию собранной страницы. Ветка публикации обновляется отдельно.
+Публикуется корень ветки gh-pages. Для обновления перенесите в эту ветку содержимое target/pages с HTML и пятью файлами .bin, сохранив .nojekyll. В packs под каталогом с отпечатком набора сохраните файлы z09-*.bin … z14-*.bin из одноимённого каталога tiles. При смене версии сверяйте SHA с исходными файлами. Основная ветка хранит исходники и автономный HTML из docs/map/index.html. Ветка публикации обновляется отдельно.

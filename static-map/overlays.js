@@ -139,7 +139,7 @@ const linkTypes=['verified','possible','helpOnly','obstacle','absent'];
 const visibleLinks=new Set(linkTypes);
 let linkTotals;
 function matchesLink(o){
- return !el('objects').checked||visibleLinks.has(linkStatus(details.info[o.id]));
+ return !details||!el('objects').checked||visibleLinks.has(linkStatus(details.info[o.id]));
 }
 function renderLinkFilters(joined){
  if(!linkTotals){
@@ -228,5 +228,5 @@ function openObject(o){
  if(link.length)L.polyline([[o.lat,o.lon],asLL(link)],{color:tone,weight:4,dashArray:type==='INFERRED'?'4 4':null,interactive:false}).addTo(selection);
  L.circleMarker([o.lat,o.lon],{color:tone,fillColor:tone,fillOpacity:0.24,radius:9,weight:2.5,interactive:false}).addTo(selection);
 }
-for(const name of ['objects','joined'])el(name).onchange=()=>{map.closePopup();refreshObjects()};
+for(const name of ['objects','joined'])el(name).onchange=()=>{map.closePopup();if(details)refreshObjects();else loadDetails()};
 el('spread').onchange=refresh;

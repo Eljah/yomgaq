@@ -140,9 +140,15 @@ function openGuide(){
 el('openGuide').onclick=openGuide;
 
 let guideBase;
-function drawOpenExamples(){el('chapters').querySelectorAll('details[open]').forEach(drawExample)}
+function drawOpenExamples(){
+ if(!el('guide').open||!guideBase)return;
+ if(!details||!guideBase[5].length){
+  Promise.all([loadDetails(),loadPaths()]).then(()=>{if(details&&guideBase[5].length)drawOpenExamples()});
+  return;
+ }
+ el('chapters').querySelectorAll('details[open]').forEach(drawExample)}
 function drawExample(section){
- if(!guideBase||!section.open||!section.isConnected||section.querySelector('figure'))return;
+ if(!guideBase||!details||!guideBase[5].length||!section.open||!section.isConnected||section.querySelector('figure'))return;
  const chapter=Number(section.dataset.chapter);
  if(![0,2,3,5,10].includes(chapter))return;
  const tr=(tt,ru,en)=>({tt,ru,en})[lang];
