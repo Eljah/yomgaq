@@ -1,10 +1,14 @@
-# Yomgaq — пешеходная связность доступной среды Казани
+# YOMGAQ — пешеходная связность доступной среды Казани
+
+![YOMGAQ](src/main/resources/web/yomgaq.svg)
+
+[Знак Q — клубок с путеводной нитью](src/main/resources/web/favicon.svg)
 
 **[Открыть интерактивную карту Казани](https://eljah.github.io/yomgaq/)** · [Как устроена статическая версия](static-map/README.md)
 
 На GitHub Pages интерфейс открывается на татарском. Доступны [русский](https://eljah.github.io/yomgaq/?lang=ru) и [английский](https://eljah.github.io/yomgaq/?lang=en). Тепловые карты и приоритет ремонта рассчитаны по перекрывающимся окнам радиусом 2 км от каждого входа. [Пример окна](examples/kazan/entrance-window.png). Подписи улиц и адресов рисуются поверх заливки. Локальный сервер сохраняет отдельный русскоязычный интерфейс для детального расчёта с выбором размера ячейки в пикселях.
 
-[Сравнить графы до и после ремонта](https://eljah.github.io/yomgaq/?lang=ru&repair=1) · [Карточка входа](https://eljah.github.io/yomgaq/?lang=ru&objects=1&entrance=node:10729750296) · [Объединение транспортом](https://eljah.github.io/yomgaq/?lang=ru&joined=1&example=1)
+[Сравнить графы до и после ремонта](https://eljah.github.io/yomgaq/?lang=ru&repair=1) · [Карточка входа](https://eljah.github.io/yomgaq/?lang=ru&objects=1&entrance=node:2318663951) · [Объединение транспортом](https://eljah.github.io/yomgaq/?lang=ru&joined=1&example=1)
 
 [Архив тайлов Казани](tiles/README.md) — выгрузка четырёх аналитических слоёв от 14 декабря 2026 года. Отдельные PNG можно извлечь без запуска ГИС и загрузки OSM.
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 62" role="img" aria-label="YOMGAQ">
+  <title>YOMGAQ</title>
+  <g fill="#103f3c">
+    <path d="M1 9h11l9 16 9-16h11L26 34v15H16V34Z"/>
+    <path fill-rule="evenodd" d="M60 8a21 21 0 1 0 0 42 21 21 0 1 0 0-42Zm0 9a11 12 0 1 0 0 24 11 12 0 1 0 0-24Z"/>
+    <path d="M87 49V9h10l12 20 12-20h10v40h-10V26l-11 18h-2L97 26v23Z"/>
+    <path d="M175 15l-6 7a15 15 0 0 0-11-5c-15 0-16 24 0 24 3 0 6-1 8-2v-5h-10v-8h19v18c-5 4-11 6-18 6-28 0-27-42 1-42q11 0 17 7Z"/>
+    <path fill-rule="evenodd" d="M178 49l17-40h11l17 40h-11l-3-8h-17l-3 8Zm17-16h11l-5.5-14Z"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#103f3c">
+      <circle cx="244" cy="29" r="19" stroke-width="5"/>
+      <path stroke-width="3.6" d="M226 27q16 0 26-15M227 33q21-1 30-17M230 39q21-2 31-17M233 24q-1-6 2-11M240 21q-1-7 2-12M247 16l2-6M236 39q5 6 14 8M244 36q7 5 13 6M251 32l10 5M257 27l6 3"/>
+    </g>
+    <path stroke="#cc551a" stroke-width="4.6" d="M249 35l13 14c8 8 18 5 18-4 0-10-14-10-14-1 0 7 13 9 20 1l12-13"/>
+    <circle cx="301" cy="29" r="5.4" stroke="#cc551a" stroke-width="4"/>
+  </g>
+</svg>

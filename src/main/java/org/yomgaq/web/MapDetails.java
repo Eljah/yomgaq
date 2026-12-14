@@ -179,7 +179,10 @@ public final class MapDetails {
               props.path("buildingIds"),
               e == null ? List.of() : xy(graph, e.to()),
               props.path("district").asText(""),
-              props.path("buildingAssociation").asText("")));
+              props.path("buildingAssociation").asText(""),
+              props.required("connectedStrict").asBoolean(),
+              props.required("connectedPotential").asBoolean(),
+              props.required("connectedAssisted").asBoolean()));
     }
     if (!info.keySet().equals(server.entrances.keySet()))
       throw new IllegalStateException("Door mismatch");

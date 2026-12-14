@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="tt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yomgaq · Казан</title>
+<title>YOMGAQ · Казан</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,@@ICON@@">
 <!-- @@LICENSE@@ -->
 <style>@@CSS@@</style>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173d39;font:14px/1.45 Arial,sans-serif;background:#f3f4ee}#map{position:fixed;inset:0;background:#f3f4ee}
 aside{position:fixed;top:18px;left:18px;width:332px;z-index:1000;border:1px solid #183a3320;border-radius:18px;box-shadow:0 5px 24px #0a252323;background:white;overflow:hidden}
-header{background:#103f3c;color:white;display:flex;align-items:center;padding:14px 18px;gap:11px}header svg{width:37px;height:37px}h1{font-size:21px;letter-spacing:-.7px;line-height:1.1;margin:0}header small{color:#c8dfd7;font-size:12px}header button{background:none;color:white;font-size:20px;margin-left:auto;width:32px;height:32px}
+header{background:#103f3c;color:white;display:flex;align-items:center;padding:14px 18px;gap:11px}header h1 svg{display:block;width:207px;max-width:100%;height:auto}header small{display:block;margin-top:3px}header button{flex-shrink:0}h1{font-size:21px;letter-spacing:-.7px;line-height:1.1;margin:0}header small{color:#c8dfd7;font-size:12px}header button{background:none;color:white;font-size:20px;margin-left:auto;width:32px;height:32px}
 button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:#137560}button{border:0;border-radius:8px}select{border-radius:8px;border:1px solid #cddad5;background:white;padding:8px;width:100%}
 main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{display:flex;align-items:center;gap:7px}input[type=checkbox]{width:17px;height:17px;margin:0}strong{font-weight:650}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0 12px}.grid button{background:#eff3f0;text-align:left;padding:9px;font-size:13px;line-height:1.25;font-weight:550;border:1px solid transparent}.grid button[aria-pressed=true]{border-color:#167961;background:#dff5e8;color:#075941}
@@ -22,10 +23,10 @@ main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{
 nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav button{flex:1;background:#fff;color:#506961;font-size:13px;padding:5px}nav button[aria-pressed=true]{background:#dff5e8;color:#135247;font-weight:bold}main{max-height:calc(100dvh - 165px)}.mobileGraph{background:#11574b;color:#fff;padding:8px 16px}#coverage{font-size:12px;font-weight:bold}#ramp{height:9px}.leaflet-pane canvas{pointer-events:none}@media(max-width:700px){main{max-height:60dvh}nav{padding:5px 6px}}
 .twins{display:flex;gap:6px;margin:8px 0}.twins button{flex:1;min-width:0;padding:6px;background:white;border:1px solid #c5d8d2;font-size:12px}.twins svg{display:block;width:100%;background:#f4f6f3;margin:4px 0;border-radius:5px}.twins button[aria-pressed=true]{border-color:#006052;background:#dff5e8}
 #compare{font-size:12px;padding-top:8px}#compare[hidden]{display:none}.routeButtons{display:flex;gap:5px}.routeButtons button[aria-pressed=true]{background:#11574b;color:white}.routeButtons button{background:#e5efec;flex:1;padding:6px}.profileCard{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;max-width:310px}.profileCard dt{color:#627774}.profileCard dd{margin:0;font-weight:bold;overflow-wrap:anywhere}.profileCard+small{display:block}.layers label{margin:6px 0}.dot{display:inline-block;border-radius:50%;width:9px;height:9px;margin:0 4px 0 0}.layers small{display:block;padding-left:24px}.layers small[hidden]{display:none}#spreadBox{font-size:12px;justify-content:space-between;margin-top:5px}#spreadBox[hidden]{display:none}#spread{width:auto;padding:4px}
+.networkBadge{display:block;font-weight:bold;padding:6px 9px;margin:6px 0;border-left:4px solid var(--tone);background:#f3f5f6;color:#243746}.profileCard dt{color:#465a63}.transitNote{display:block;color:#425267;margin:4px 0}.objectLegend{display:grid;gap:2px}#objKey strong{display:block;margin-bottom:3px}#objKey{line-height:1.45}header{padding-top:10px;padding-bottom:12px}
 </style></head><body>
 <div id="map" aria-label="Казан картасы"></div>
-<aside><header><svg viewBox="0 0 40 40" fill="none" stroke="#b9edb2" stroke-width="3" stroke-linecap="round"><path d="M7 9L19 20 33 8M19 20L13 32H29"/><g fill="#103f3c"><circle cx="7" cy="9" r="4"/><circle cx="33" cy="8" r="4"/><circle cx="19" cy="20" r="5"/><circle cx="29" cy="32" r="4"/></g></svg>
-<div><h1>Yomgaq · <span data-t="city"></span></h1><small data-t="subtitle"></small></div><button id="toggle" aria-expanded="true">−</button></header>
+<aside><header><div><h1 aria-label="YOMGAQ">@@WORDMARK@@</h1><small><strong data-t="city"></strong> · <span data-t="subtitle"></span></small></div><button id="toggle" aria-expanded="true">−</button></header>
 <nav id="languages"><button lang="tt">Татарча</button><button lang="ru">Русский</button><button lang="en">English</button></nav>
 <main id="controls">
 <strong data-t="layer"></strong>
@@ -109,7 +110,7 @@ function rebuildSites(){
 el('choose').onchange=()=>{let p=data.points[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
 el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on)priorityPins.addTo(map);else {clearRepair();priorityPins.remove()}};
 function translate(){
- document.documentElement.lang=lang;document.title='Yomgaq · '+t('city');
+ document.documentElement.lang=lang;document.title='YOMGAQ · '+t('city');
  document.querySelectorAll('[data-t]').forEach(x=>x.textContent=t(x.dataset.t));
  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x.lang===lang));
  for(const [key,name] of [['map','subtitle'],['toggle','menu'],['choose','choose'],['profile','layer']])el(key).setAttribute('aria-label',t(name));

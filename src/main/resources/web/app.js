@@ -41,6 +41,13 @@
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short', year: 'numeric' });
   };
+  function wheelchairLink(p) {
+    if (p.status==='BLOCKED') return ['#b72a42','Вход закрыт или есть барьер'];
+    if (p.connection==='UNCONNECTED') return ['#69778a','Связь не найдена'];
+    if (p.connectedStrict===true && p.status==='CONFIRMED') return ['#007357','Связь подтверждена'];
+    if (p.connectedPotential===true) return ['#d18306','Связь не подтверждена'];
+    return p.connectedAssisted===true ? ['#7841a8','Только с помощью'] : ['#69778a','Связь не найдена'];
+  }
   const normalizedStatus = (properties) => String(properties.status || properties.accessibility || 'UNKNOWN').toUpperCase();
   const isIndex = (layer = state.analysisLayer) => layer === 'elbow_walk' || layer === 'elbow_air';
   const tileId = ({ z, x, y }) => z + '/' + x + '/' + y;
@@ -286,7 +293,7 @@
   }
   function pointStyle(name, feature) {
     const p = feature.properties || {};
-    if (name === 'entrances') return { radius: map.getZoom() >= 18 ? 5.5 : 4.4, fillColor: '#fffef8', fillOpacity: .95, color: '#294f42', weight: p.connection === 'INFERRED' ? 1.8 : 1.4, dashArray: p.connection === 'INFERRED' ? '2 2' : null };
+    if (name === 'entrances') return { radius: map.getZoom() >= 18 ? 5.5 : 4.4, fillColor: wheelchairLink(p)[0], fillOpacity: .95, color: '#fffef8', weight: p.connection === 'INFERRED' ? 1.8 : 1.4, dashArray: p.connection === 'INFERRED' ? '2 2' : null };
     if (name === 'transit') return { radius: 4.8, fillColor: '#eaf0f8', fillOpacity: 1, color: '#526f98', weight: 1.6 };
     return { radius: 4, fillColor: colors[normalizedStatus(p)] || '#ad5263', fillOpacity: .9, color: '#fffef8', weight: 1 };
   }
@@ -376,7 +383,7 @@
     if (name === 'entrances' && state.picking) { chooseEndpoint(state.picking, feature); return; }
     if (name === 'entrances') {
       const connections = { DIRECT: 'Прямая связь в OSM', INFERRED: 'Предполагаемый подход', UNCONNECTED: 'Связь не найдена' };
-      showFeature(entranceLabel(feature), 'ВХОДНАЯ ГРУППА', status, [['OSM ID', entranceId(feature)], ['Подключение', connections[p.connection] || p.connection], ['Здания', Array.isArray(p.buildingIds) ? p.buildingIds.join(', ') : null]], reasons, p.connection === 'INFERRED' ? 'Близость к пути не доказывает проход: подход требует обследования.' : 'Условия входа и условия дальнейшего пути оцениваются отдельно.', '<div class="feature-actions"><button id="featureFrom">А · Отсюда</button><button id="featureTo">Б · Сюда</button></div>', osmLink(p, 'node'));
+      showFeature(entranceLabel(feature), 'ВХОДНАЯ ГРУППА', status, [['OSM ID', entranceId(feature)], ['Связь с сетью для коляски',wheelchairLink(p)[1]], ['Связь с графом', connections[p.connection] || p.connection], ['Здания', Array.isArray(p.buildingIds) ? p.buildingIds.join(', ') : null]], reasons, p.connection === 'INFERRED' ? 'Близость к пути не доказывает проход: подход требует обследования.' : 'Условия входа и условия дальнейшего пути оцениваются отдельно.', '<div class="feature-actions"><button id="featureFrom">А · Отсюда</button><button id="featureTo">Б · Сюда</button></div>', osmLink(p, 'node'));
       $('#featureFrom').onclick = () => chooseEndpoint('from', feature); $('#featureTo').onclick = () => chooseEndpoint('to', feature);
     } else if (name === 'buildings') {
       showFeature(p.address || p.name || 'Здание', 'КОНТУР ИЗ OSM', null, [['Входов в OSM', count(p.entrances)], ['OSM ID', p.id || p.osmId]], reasons, p.missingEntrances ? 'Входы не нанесены. Подключения этого здания не выдумываются.' : 'Каждый вход — отдельный объект подключения.', '', osmLink(p, 'way'));

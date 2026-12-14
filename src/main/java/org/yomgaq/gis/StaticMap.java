@@ -162,7 +162,7 @@ public final class StaticMap {
     if (!dataset.equals(details.required("dataset").asText())
         || points.size() != details.required("info").size())
       throw new IOException("Entrance dataset mismatch");
-    for (var point : points) details.required("info").required(point.get("id").asText());
+    for (var point : points) details.required("info").required(point.get("id").asText()).required(12);
     for (var repair : data.required("points"))
       details.required("routes").required(repair.required("id").asText());
     var labels = new ByteArrayOutputStream();
@@ -199,6 +199,8 @@ public final class StaticMap {
     }
     String html =
         Files.readString(Path.of("static-map/template.html"))
+            .replace("@@WORDMARK@@", Files.readString(vendor.resolve("../../yomgaq.svg")).replace("#103f3c", "#f5faef").replace("#cc551a", "#ffae66"))
+            .replace("@@ICON@@", Base64.getEncoder().encodeToString(Files.readAllBytes(vendor.resolve("../../favicon.svg"))))
             .replace("@@OVERLAYS@@", Files.readString(Path.of("static-map/overlays.js")))
             .replace("@@CSS@@", Files.readString(vendor.resolve("leaflet.css")))
             .replace("@@LIB@@", Files.readString(vendor.resolve("leaflet.js")))

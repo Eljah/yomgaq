@@ -46,7 +46,7 @@ public final class ReportServer {
     private static final Set<String> LAYERS = Set.of("city", "districts", "cells", "buildings", "entrances", "network", "roads", "transit", "gaps");
     private static final int FEATURE_LIMIT = 50_000;
     private static final String ATTRIBUTION = "© OpenStreetMap contributors, ODbL 1.0";
-    private static final Set<String> RESOURCES = Set.of("/index.html", "/app.js", "/style.css", "/favicon.svg",
+    private static final Set<String> RESOURCES = Set.of("/index.html", "/app.js", "/style.css", "/favicon.svg", "/yomgaq.svg",
             "/vendor/leaflet/leaflet.js", "/vendor/leaflet/leaflet.css", "/vendor/leaflet/LICENSE",
             "/vendor/leaflet/images/layers.png", "/vendor/leaflet/images/layers-2x.png",
             "/vendor/leaflet/images/marker-icon.png", "/vendor/leaflet/images/marker-icon-2x.png",
