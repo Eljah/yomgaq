@@ -13,6 +13,26 @@ import org.yomgaq.graph.*;
 
 class RepairAnalysisTest {
   @Test
+  void bridgeCountsOnlyDirectedNeighboursInsideEachWindow() throws Exception {
+    var g = new Graph();
+    for (int x : new int[] {101, 501, 901}) {
+      var p = MetricGrid.inverse(x, 200);
+      g.vertex(x, p.x, p.y, "0");
+    }
+    g.edge(0, 1, 400, Status.BLOCKED, true, true, true, "steps", "way", 1, List.of());
+    g.edge(1, 2, 400, Status.CONFIRMED, true, true, true, "footway", "way", 2, List.of());
+    var result =
+        RepairAnalysis.compute(
+            g,
+            Map.of("A", 0, "B", 1, "C", 2),
+            RepairAnalysis.JSON.readTree("{\"steps\":[1,0]}"),
+            "test");
+    assertEquals(4, result.orderedPairs());
+    assertEquals(2, result.comparablePairs());
+    assertEquals(2, result.points().get(0).restored());
+  }
+
+  @Test
   void oneRepairAtATime() throws Exception {
     var graph = new Graph();
     for (int i = 0; i < 5; i++) graph.vertex(i, 49.111 + i * .00001, 55.791, "0");

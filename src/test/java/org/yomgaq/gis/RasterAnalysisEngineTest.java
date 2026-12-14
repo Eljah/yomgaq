@@ -14,25 +14,43 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RasterAnalysisEngineTest {
     @Test
-    void metricGridCountsBothDirectionsOfDetourOutsideSourceCell() {
+    void movingWindowsCountBothDirectionsOfDetourBeyondRadius() {
         Fixture f = new Fixture();
-        var start = MetricGrid.inverse(50, 50);
-        var end = MetricGrid.inverse(150, 50);
-        var via = MetricGrid.inverse(100, 600);
-        assertEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(end.x, end.y));
+        var start = MetricGrid.inverse(450, 50);
+        var end = MetricGrid.inverse(550, 50);
+        var via = MetricGrid.inverse(500, 600);
+        assertNotEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(end.x, end.y));
         assertNotEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(via.x, via.y));
         int a = f.entrance("a", start.x, start.y), b = f.entrance("b", end.x, end.y);
         int v = f.vertex(via.x, via.y);
         f.walk(a, v, 552, Status.CONFIRMED, true);
         f.walk(v, b, 552, Status.CONFIRMED, true);
         f.walk(a, b, 100, Status.BLOCKED, true);
-        var cells = f.engine().metricCells();
-        assertEquals(1, cells.size());
-        @SuppressWarnings("unchecked")
-        var stats = (Map<String, Object>) cells.get(0).get("STRICT");
-        counts(stats, "orderedPairs", 2, "accessibleReachablePairs", 2);
-        assertEquals(1104, number(stats, "meanAccessibleM"));
-        assertEquals(11.04, number(stats, "meanDisabilityToWalk"), 1e-9);
+        var points = f.engine().metricPoints();
+        assertEquals(2, points.size());
+        for (var point : points) {
+            @SuppressWarnings("unchecked")
+            var stats = (Map<String, Object>) point.get("STRICT");
+            counts(stats, "orderedPairs", 1, "accessibleReachablePairs", 1);
+            assertEquals(1104, number(stats, "meanAccessibleM"));
+            assertEquals(11.04, number(stats, "meanDisabilityToWalk"), 1e-9);
+        }
+    }
+
+    @Test
+    void slidingRadiusOverlapsWithoutCountingPairsBetweenOtherDestinations() {
+        Fixture f = new Fixture();
+        for (int i = 0; i < 4; i++) {
+            var pos = MetricGrid.inverse(new int[]{101, 501, 901, 1700}[i], 300);
+            f.entrance("e" + i, pos.x, pos.y);
+        }
+        var byId = new TreeMap<String, Set<String>>();
+        for (var w : f.engine().windows()) {
+            byId.put(w.source(), Set.copyOf(w.targets()));
+            assertEquals(w.targets().size(), byId.get(w.source()).size());
+        }
+        assertEquals(Map.of("e0", Set.of("e1"), "e1", Set.of("e0", "e2"),
+                "e2", Set.of("e1"), "e3", Set.of()), byId);
     }
 
     @Test

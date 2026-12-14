@@ -119,11 +119,40 @@ public final class StaticMap {
     var dir = Path.of("examples/kazan");
     var extra = KazanContext.read(report);
     if (extra == null) throw new IOException("Run KazanContext for this dataset");
-    var heat = JSON.readTree(dir.resolve("heat-500.json").toFile());
+    JsonNode heat;
+    try (var in =
+        new java.util.zip.GZIPInputStream(
+            Files.newInputStream(dir.resolve("entrance-windows.json.gz")))) {
+      heat = JSON.readTree(in);
+    }
     if (!dataset.equals(heat.path("dataset").asText())
-        || heat.path("stepMeters").asInt() != MetricGrid.STEP
-        || data.path("cellMeters").asInt() != MetricGrid.STEP)
-      throw new IOException("Metric dataset mismatch");
+        || heat.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M
+        || data.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M)
+      throw new IOException("Window dataset mismatch");
+    var points = JSON.createArrayNode();
+    long pairs = 0, comparable = 0;
+    for (var point : heat.required("points")) {
+      var row = points.addObject();
+      for (String key : List.of("id", "lon", "lat")) row.set(key, point.required(key));
+      for (String profile : List.of("STRICT", "POTENTIAL", "ASSISTED")) {
+        var stats = point.required(profile);
+        var small = row.putObject(profile);
+        for (String key :
+            List.of(
+                "orderedPairs",
+                "meanDisabilityToAir",
+                "meanDisabilityToWalk",
+                "accessibleReachablePairs",
+                "accessibilityGapPairs",
+                "disabilityToAirPairs",
+                "disabilityToWalkPairs")) small.set(key, stats.required(key));
+      }
+      pairs += point.get("POTENTIAL").get("orderedPairs").asLong();
+      comparable += point.get("POTENTIAL").get("disabilityToWalkPairs").asLong();
+    }
+    if (pairs != data.required("orderedPairs").asLong()
+        || comparable != data.required("comparablePairs").asLong())
+      throw new IOException("Priority and heatmap windows disagree");
     var labels = new ByteArrayOutputStream();
     try (var z = new GZIPOutputStream(labels)) {
       JSON.writeValue(
@@ -133,8 +162,8 @@ public final class StaticMap {
               extra.get("streets"),
               "addresses",
               extra.get("addresses"),
-              "cells",
-              heat.get("cells")));
+              "points",
+              points));
     }
     var geo = new ByteArrayOutputStream();
     try (var out = new DataOutputStream(new GZIPOutputStream(geo))) {

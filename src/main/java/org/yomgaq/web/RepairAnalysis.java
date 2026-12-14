@@ -9,7 +9,8 @@ import org.yomgaq.graph.Graph;
 import org.yomgaq.graph.Status.Profile;
 
 /**
- * Single repair scenarios on the pedestrian graph. All affected paths can leave their source cell.
+ * Single repair scenarios on the pedestrian graph. All affected paths can leave the radius of the
+ * origin.
  */
 public final class RepairAnalysis {
   static final ObjectMapper JSON = new ObjectMapper();
@@ -48,7 +49,7 @@ public final class RepairAnalysis {
   public record Result(
       String dataset,
       String profile,
-      int cellMeters,
+      int radiusMeters,
       int candidates,
       long orderedPairs,
       long comparablePairs,
@@ -168,14 +169,9 @@ public final class RepairAnalysis {
     var segments = segments(graph, doors, prices);
     var engine = new RasterAnalysisEngine(graph, doors);
     int[] comp = engine.network(Profile.POTENTIAL, false).componentByVertex();
-    var cells = new TreeMap<Long, List<String>>();
-    for (String id : new TreeSet<>(doors.keySet())) {
-      var v = graph.vertices.get(doors.get(id));
-      long key = MetricGrid.key(v.lon(),v.lat());
-      cells
-          .computeIfAbsent(key, k -> new ArrayList<>())
-          .add(id);
-    }
+    var windows = engine.windows().stream().filter(w -> !w.targets().isEmpty()).toList();
+    var index = new HashMap<String, Integer>();
+    for (int i = 0; i < windows.size(); i++) index.put(windows.get(i).source(), i);
     var endpoints =
         segments.stream()
             .flatMapToInt(s -> java.util.stream.IntStream.of(s.a, s.b))
@@ -184,67 +180,81 @@ public final class RepairAnalysis {
     var pos = new HashMap<Integer, Integer>();
     for (int i = 0; i < endpoints.length; i++) pos.put(endpoints[i], i);
     var workers = ThreadLocal.withInitial(() -> engine.new CellSearch());
+    record Row(int vertex, int[] targets, double[] walk, double[] access, double[] links) {}
+    // Each source is routed once per profile. Symmetric radius membership ensures that
+    // both rows exist for each pair. On the bidirectional accessible graph, a useful
+    // repair endpoint must be closer than the original route at each respective end.
+    var rows =
+        windows.parallelStream()
+            .map(
+                w -> {
+                  var links = new double[endpoints.length];
+                  var access =
+                      workers
+                          .get()
+                          .distances(Profile.POTENTIAL, w.source(), w.targets(), endpoints, links);
+                  var walk =
+                      workers
+                          .get()
+                          .distances(
+                              Profile.WALK, w.source(), w.targets(), new int[0], new double[0]);
+                  return new Row(
+                      doors.get(w.source()),
+                      w.targets().stream().mapToInt(index::get).toArray(),
+                      walk,
+                      access,
+                      links);
+                })
+            .toList();
     record Cell(long pairs, long compared, double sum, Map<Integer, Effect> effects) {}
     var results =
-        cells.values().parallelStream()
-            .filter(c -> c.size() > 1)
+        rows.parallelStream()
             .map(
-                ids -> {
-                  int n = ids.size();
-                  var counts = new HashMap<Integer, Integer>();
-                  for (String id : ids) counts.merge(comp[doors.get(id)], 1, Integer::sum);
-                  double[][] access = new double[n][],
-                      walk = new double[n][],
-                      links = new double[n][endpoints.length];
+                row -> {
+                  int source = comp[row.vertex];
                   long compared = 0;
                   double sum = 0;
-                  for (int i = 0; i < n; i++) {
-                    access[i] =
-                        workers
-                            .get()
-                            .distances(Profile.POTENTIAL, ids.get(i), ids, endpoints, links[i]);
-                    walk[i] =
-                        workers
-                            .get()
-                            .distances(Profile.WALK, ids.get(i), ids, new int[0], new double[0]);
-                    for (int j = 0; j < n; j++)
-                      if (Double.isFinite(access[i][j])
-                          && Double.isFinite(walk[i][j])
-                          && walk[i][j] > 1e-6) {
-                        compared++;
-                        sum += access[i][j] / walk[i][j];
-                      }
+                  var counts = new HashMap<Integer, Integer>();
+                  for (int j = 0; j < row.targets.length; j++) {
+                    counts.merge(comp[rows.get(row.targets[j]).vertex], 1, Integer::sum);
+                    double old = row.access[j], walk = row.walk[j];
+                    if (Double.isFinite(old) && Double.isFinite(walk) && walk > 1e-6) {
+                      compared++;
+                      sum += old / walk;
+                    }
                   }
                   var effects = new HashMap<Integer, Effect>();
                   for (int k = 0; k < segments.size(); k++) {
                     var s = segments.get(k);
                     int ca = comp[s.a], cb = comp[s.b];
-                    if (!counts.containsKey(ca) || !counts.containsKey(cb)) continue;
-                    var effect = new Effect();
-                    if (ca != cb) effect.restored = 2L * counts.get(ca) * counts.get(cb);
-                    else {
-                      int a = pos.get(s.a), b = pos.get(s.b);
-                      for (int i = 0; i < n; i++) {
-                        if (!Double.isFinite(links[i][a]) && !Double.isFinite(links[i][b]))
-                          continue;
-                        for (int j = 0; j < n; j++) {
-                          double old = access[i][j], w = walk[i][j];
-                          if (!(w > 1e-6 && Double.isFinite(w) && Double.isFinite(old))) continue;
-                          double improved =
-                              s.length
-                                  + Math.min(links[i][a] + links[j][b], links[i][b] + links[j][a]);
-                          if (improved + 1e-6 < old) {
-                            effect.before += old / w;
-                            effect.after += improved / w;
-                            effect.saved += old - improved;
-                            effect.improved++;
-                          }
-                        }
+                    if (source != ca && source != cb) continue;
+                    if (ca != cb) {
+                      int n = counts.getOrDefault(source == ca ? cb : ca, 0);
+                      if (n > 0) {
+                        var e = new Effect();
+                        e.restored = n;
+                        effects.put(k, e);
+                      }
+                      continue;
+                    }
+                    int a = pos.get(s.a), b = pos.get(s.b);
+                    if (!Double.isFinite(row.links[a]) && !Double.isFinite(row.links[b])) continue;
+                    for (int j = 0; j < row.targets.length; j++) {
+                      double old = row.access[j], w = row.walk[j];
+                      if (!(w > 1e-6 && Double.isFinite(w) && Double.isFinite(old))) continue;
+                      var other = rows.get(row.targets[j]).links;
+                      double improved =
+                          s.length + Math.min(row.links[a] + other[b], row.links[b] + other[a]);
+                      if (improved + 1e-6 < old) {
+                        var effect = effects.computeIfAbsent(k, x -> new Effect());
+                        effect.before += old / w;
+                        effect.after += improved / w;
+                        effect.saved += old - improved;
+                        effect.improved++;
                       }
                     }
-                    if (effect.improved + effect.restored > 0) effects.put(k, effect);
                   }
-                  return new Cell((long) n * (n - 1), compared, sum, effects);
+                  return new Cell(row.targets.length, compared, sum, effects);
                 })
             .toList();
     workers.remove();
@@ -290,7 +300,7 @@ public final class RepairAnalysis {
     return new Result(
         dataset,
         "POTENTIAL",
-        MetricGrid.STEP,
+        RasterAnalysisEngine.RADIUS_M,
         segments.size(),
         pairs,
         compared,

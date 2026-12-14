@@ -86,35 +86,50 @@ public final class RasterAnalysisEngine {
         checkInterrupted();
     }
 
-    /** Endpoints are grouped once. Dijkstra still explores every eligible arc in the city. */
-    public List<Map<String,Object>> metricCells() {
-        var groups = new TreeMap<Long,IntBag>();
-        for (int i=0; i<entrances.length; i++) {
-            var e=entrances[i];
-            groups.computeIfAbsent(MetricGrid.key(Math.toDegrees(e.lonRadians),Math.toDegrees(e.latRadians)),k->new IntBag()).add(i);
+    public static final int RADIUS_M = 500;
+    public record Window(String source, double lon, double lat, List<String> targets) {}
+
+    /** A latitude sweep supplies candidates across all tile boundaries. The spherical
+     * distance test selects destinations only. Routing itself has no radius limit. */
+    public List<Window> windows() {
+        var sorted = entrances.clone();
+        Arrays.sort(sorted, Comparator.comparingDouble(Entrance::latRadians));
+        double span = RADIUS_M / EARTH_RADIUS_M + 1e-12;
+        var windows = new ArrayList<Window>();
+        int first = 0;
+        for (var a : sorted) {
+            while (sorted[first].latRadians < a.latRadians - span) first++;
+            var ids = new ArrayList<String>();
+            for (int j = first; j < sorted.length && sorted[j].latRadians <= a.latRadians + span; j++) {
+                var b = sorted[j];
+                if (a != b && air(a,b) <= RADIUS_M) ids.add(b.id);
+            }
+            windows.add(new Window(a.id, Math.toDegrees(a.lonRadians), Math.toDegrees(a.latRadians), List.copyOf(ids)));
         }
-        var work=ThreadLocal.withInitial(()->new Workspace(vertexCount));
+        return windows;
+    }
+
+    public List<Map<String,Object>> metricPoints() {
+        var work = ThreadLocal.withInitial(CellSearch::new);
         try {
-            return groups.entrySet().parallelStream().filter(entry->entry.getValue().size>=2).map(entry->{
-                var bucket=entry.getValue();
-                var stats=new EnumMap<Profile,Accumulator>(Profile.class);
-                for(Profile p:Profile.values())if(p!=Profile.WALK)stats.put(p,new Accumulator());
-                var walking=new double[bucket.size];
-                var accessible=new double[bucket.size];
-                for(int i=0;i<bucket.size;i++){
-                    var source=entrances[bucket.values[i]];
-                    search(csr(new Key(Profile.WALK,false)),source.vertex,bucket,work.get(),walking);
-                    for(var row:stats.entrySet()){
-                        search(csr(new Key(row.getKey(),false)),source.vertex,bucket,work.get(),accessible);
-                        for(int j=0;j<bucket.size;j++)if(i!=j)
-                            row.getValue().add(walking[j],accessible[j],air(source,entrances[bucket.values[j]]));
+            return windows().parallelStream().map(w -> {
+                var search = work.get();
+                var source = entrances[search.ids.get(w.source)];
+                Map<String,Object> point = new LinkedHashMap<>();
+                point.put("id", w.source);
+                point.put("lon", w.lon);
+                point.put("lat", w.lat);
+                double[] walk = search.distances(Profile.WALK, w.source, w.targets, new int[0], new double[0]);
+                for (Profile p : Profile.values()) if (p != Profile.WALK) {
+                    double[] accessible = search.distances(p, w.source, w.targets, new int[0], new double[0]);
+                    var stats = new Accumulator();
+                    for (int j = 0; j < walk.length; j++) {
+                        var target = entrances[search.ids.get(w.targets.get(j))];
+                        stats.add(walk[j], accessible[j], air(source, target));
                     }
+                    point.put(p.name(), stats.toMap());
                 }
-                Map<String,Object> cell=new LinkedHashMap<>();
-                cell.put("corners",MetricGrid.corners(entry.getKey()));
-                cell.put("entrances",bucket.size);
-                stats.forEach((p,a)->cell.put(p.name(),a.toMap()));
-                return cell;
+                return point;
             }).toList();
         } finally { work.remove(); }
     }

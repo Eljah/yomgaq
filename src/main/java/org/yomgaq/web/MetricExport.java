@@ -13,17 +13,19 @@ public final class MetricExport {
     var engine = new RasterAnalysisEngine(report.graph, report.entrances);
     var pool = new ForkJoinPool(Math.min(5, Runtime.getRuntime().availableProcessors()));
     try {
-      var cells = pool.submit(engine::metricCells).get();
+      var points = pool.submit(engine::metricPoints).get();
       var result =
           Map.of(
               "dataset",
               RasterTileService.fingerprint(dir),
-              "stepMeters",
-              MetricGrid.STEP,
-              "cells",
-              cells);
-      new ObjectMapper().writeValue(Path.of(args[1]).toFile(), result);
-      System.out.println(cells.size() + " cells");
+              "radiusMeters",
+              RasterAnalysisEngine.RADIUS_M,
+              "points",
+              points);
+      try (var out = new java.util.zip.GZIPOutputStream(Files.newOutputStream(Path.of(args[1])))) {
+        new ObjectMapper().writeValue(out, result);
+      }
+      System.out.println(points.size() + " points");
     } finally {
       pool.shutdown();
     }

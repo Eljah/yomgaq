@@ -16,6 +16,15 @@ final class RepairLayer {
         || !Files.isRegularFile(dir.resolve("entrance-index.json"))
         || !Files.isRegularFile(dir.resolve("summary.json"))) return null;
     var data = new ObjectMapper().readTree(file.toFile());
+    if (data.has("cellMeters")
+        || (data.has("radiusMeters")
+            && data.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M)) {
+      if (!file.equals(local)) return null;
+      Path fallback = Path.of("examples/kazan/repair-priority.json");
+      if (!Files.isRegularFile(fallback)) return null;
+      data = new ObjectMapper().readTree(fallback.toFile());
+      if (data.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M) return null;
+    }
     return data.path("dataset").asText().equals(RasterTileService.fingerprint(dir))
             && data.path("points").isArray()
         ? data
