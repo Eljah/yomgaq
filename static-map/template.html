@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yomgaq · Доступность Казани</title>
+<!-- @@LICENSE@@ -->
+<style>@@CSS@@</style>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173d39;font:14px/1.45 Arial,sans-serif;background:#f3f4ee}#map{position:fixed;inset:0;background:#f3f4ee}
+aside{position:fixed;top:18px;left:18px;width:332px;z-index:1000;border:1px solid #183a3320;border-radius:18px;box-shadow:0 5px 24px #0a252323;background:white;overflow:hidden}
+header{background:#103f3c;color:white;display:flex;align-items:center;padding:14px 18px;gap:11px}header svg{width:37px;height:37px}h1{font-size:21px;letter-spacing:-.7px;line-height:1.1;margin:0}header small{color:#c8dfd7;font-size:12px}header button{background:none;color:white;font-size:20px;margin-left:auto;width:32px;height:32px}
+button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:#137560}button{border:0;border-radius:8px}select{border-radius:8px;border:1px solid #cddad5;background:white;padding:8px;width:100%}
+main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{display:flex;align-items:center;gap:7px}input[type=checkbox]{width:17px;height:17px;margin:0}strong{font-weight:650}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0 12px}.grid button{background:#eff3f0;text-align:left;padding:9px;font-size:13px;line-height:1.25;font-weight:550;border:1px solid transparent}.grid button[aria-pressed=true]{border-color:#167961;background:#dff5e8;color:#075941}
+.row{justify-content:space-between;font-size:12px;margin:10px 0 5px}.row input{width:52%}small,.hint,.row{color:#586f6b}small,.hint{font-size:12px}.hint{margin:6px 0}section{border-top:1px solid #dce6df;padding-top:13px;margin-top:13px}
+#ramp{height:6px;border-radius:6px;background:linear-gradient(90deg,#c73734,#ebc230,#25975c)}#scale{display:flex;justify-content:space-between;font-size:11px;margin-top:3px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;margin:10px 0}.keys span:before{content:'';display:inline-block;border-radius:50%;background:var(--c);width:9px;height:9px;margin-right:6px}
+#repairs select{font-size:12px}.foot{font-size:11px;color:#617570;display:flex;justify-content:space-between}a{color:#09695a}
+.pin{display:grid;place-items:center;color:white;font:bold 12px Arial;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #293441,0 2px 4px #0003;background:var(--pin)}
+#status{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:1000;background:#103f3c;color:white;border-radius:20px;padding:8px 14px;max-width:90%;font-size:12px}#status:empty{display:none}
+.leaflet-popup-content{font:13px/1.5 Arial;color:#163d39}.leaflet-popup-content h3{margin:0 0 7px}.leaflet-popup-content p{margin:7px 0}
+@media(max-width:700px){aside{top:8px;left:8px;width:calc(100% - 68px);max-width:340px}header{padding:10px 12px}main{max-height:60dvh;padding:12px}h1{font-size:18px}#status{bottom:30px;width:max-content}}
+</style></head><body>
+<div id="map" aria-label="Карта доступности Казани"></div>
+<aside><header><svg viewBox="0 0 40 40" fill="none" stroke="#b9edb2" stroke-width="3" stroke-linecap="round"><path d="M7 9L19 20 33 8M19 20L13 32H29"/><g fill="#103f3c"><circle cx="7" cy="9" r="4"/><circle cx="33" cy="8" r="4"/><circle cx="19" cy="20" r="5"/><circle cx="29" cy="32" r="4"/></g></svg>
+<div><h1>Yomgaq · Казань</h1><small>Доступность городской среды</small></div><button id="toggle" aria-label="Свернуть или раскрыть меню" aria-expanded="true">−</button></header>
+<main id="controls">
+<strong>Аналитический слой</strong>
+<div class="grid"><button data-layer="connectivity">Связность<br>пешком</button><button data-layer="connectivity_transit">Пешком<br>и транспорт</button><button data-layer="elbow_walk">Коляска /<br>обычный путь</button><button data-layer="elbow_air">Коляска /<br>прямая</button></div>
+<select id="profile" aria-label="Условия прохода"><option value="STRICT">Только подтверждённые пути</option><option value="POTENTIAL" selected>С учётом неизвестных условий</option><option value="ASSISTED">С посторонней помощью</option><option value="WALK">Обычная ходьба</option></select>
+<div id="cells" hidden><label class="row">Ячейка <select id="cell" style="width:55%"><option>32</option><option selected>64</option><option>128</option></select> пикс.</label></div>
+<label class="row">Насыщенность<input id="alpha" type="range" min="0" max="100" value="80"></label>
+<div id="ramp"></div><div id="scale"></div><div id="hint" class="hint"></div>
+<section><label><input id="priority" type="checkbox" checked><strong>Приоритет ремонта</strong></label>
+<div id="repairs"><div class="keys"><span style="--c:#ab1252">Первые 10</span><span style="--c:#e96219">Места 11–50</span><span style="--c:#e4ad20">Остальные</span><span style="--c:#2362ce">Новые связи</span></div>
+<select id="choose" aria-label="Перейти к участку"><option value="">Выбрать участок на карте</option></select>
+<p class="hint">Снижение индекса к ходьбе на единицу условных затрат. Профиль POTENTIAL, z13, 64 пикс. Нажмите точку для сравнения.</p></div></section>
+<section><small>Снимок OSM от 13.12.2026. Есть пробелы в данных. Условия прохода требуют проверки.</small>
+<div class="foot"><a href="https://github.com/Eljah/yomgaq/blob/main/docs/repair-priority.md" target="_blank" rel="noopener">Методика</a><a href="https://github.com/Eljah/yomgaq" target="_blank" rel="noopener">GitHub ↗</a></div></section>
+</main></aside><div id="status" role="status">Подготовка карты…</div>
+<script>@@LIB@@
+</script>
+<script>
+'use strict';
+const blocks=@@BLOCKS@@, data=@@REPAIRS@@;
+const root='https://raw.githubusercontent.com/Eljah/yomgaq/fcb8a0aa332feb45889968ee044b119f150c4ccd/tiles/@@DATASET@@/';
+const el=id=>document.getElementById(id), mobile=()=>innerWidth<=700;
+const map=L.map('map',{minZoom:9,maxZoom:19,zoomControl:false,maxBounds:[[55.43,48.48],[56.15,49.78]],maxBoundsViscosity:1}).setView([55.793,mobile()?49.135:49.078],mobile()?12:12);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL');
+L.control.zoom({position:'topright'}).addTo(map);L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+function fold(v){el('controls').hidden=v;el('toggle').textContent=v?'+':'−';el('toggle').setAttribute('aria-expanded',String(!v))}
+el('toggle').onclick=()=>fold(!el('controls').hidden);fold(mobile());
+const kinds={surface:'Покрытие',width:'Ширина прохода',steps:'Лестница',kerb:'Бордюр',incline:'Уклон',unknown:'Уточнить на месте'};
+const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:3});
+const markers=L.layerGroup().addTo(map), pins=[];
+for(const p of data.points){
+ const r=p.rank, size=p.restored?11:r<=10?25:r<=50?16:10,color=p.restored?'#2362ce':r<=10?'#ab1252':r<=50?'#e96219':'#f8be35';
+ const text='№ '+r+' · '+kinds[p.kind];
+ const icon=L.divIcon({className:'',iconSize:[size,size],html:'<div class="pin" style="width:'+size+'px;height:'+size+'px;--pin:'+color+'">'+(r<=10?r:'')+'</div>'});
+ const desc=p.improved?'<p>Средний индекс для '+fmt(p.improved)+' улучшенных направленных пар<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b></p>Эффект / затраты <b>'+fmt(p.score)+'</b>':'<p>Впервые доступны '+fmt(p.restored)+' направленных пар. Ранее индекс не определён.</p>';
+ pins[r]=L.marker([p.lat,p.lon],{icon,title:text,zIndexOffset:(data.points.length-r)*30,keyboard:r<=10}).bindPopup('<h3>'+text+'</h3>'+fmt(p.length)+' м · '+fmt(p.cost)+' усл. ед.'+desc+'<p><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/'+p.way+'">OSM '+p.way+'</a> · '+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+'</p>',{autoPanPaddingTopLeft:[mobile()?10:365,85]}).on('click',()=>{el('choose').value=r;if(mobile())fold(true)}).addTo(markers);
+ el('choose').add(new Option(text+' · '+(p.restored?'+'+p.restored+' пар':fmt(p.score)),r));
+}
+el('choose').onchange=()=>{let pin=pins[el('choose').value];if(pin){if(mobile())fold(true);map.setView(pin.getLatLng(),17,{animate:false});pin.openPopup()}};
+el('priority').onchange=()=>{let on=el('priority').checked;el('repairs').hidden=!on;if(on)markers.addTo(map);else markers.remove()};
+async function unzip(bytes,type){
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream(type));
+ return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+const decoder=new TextDecoder();
+function baseFeatures(bytes){
+ const view=new DataView(bytes.buffer);let at=0;
+ function u32(){at+=4;return view.getUint32(at-4)}
+ function delta(){let v=0,s=0,b;do{b=bytes[at++];v|=(b&127)<<s;s+=7}while(b&128);return(v>>>1)^-(v&1)}
+ const groups=Array.from({length:9},()=>[]);
+ while(at<bytes.length){
+  const flag=bytes[at++],n=view.getUint16(at);at+=2;
+  const label=n?decoder.decode(bytes.subarray(at,at+n)):'';at+=n;
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  const rings=[];
+  for(let count=u32();count>0;count--){
+   let x=0,y=0;const line=new Int32Array(u32()*2);
+   for(let i=0;i<line.length;i+=2){x+=delta();y+=delta();line[i]=x;line[i+1]=y;left=Math.min(x,left);right=Math.max(x,right);top=Math.min(y,top);bottom=Math.max(y,bottom)}
+   rings.push(line);
+  }
+  groups[flag&15].push({left,right,top,bottom,rings,label,area:flag&16});
+ }
+ return groups;
+}
+const colors=['','#d4e5d0','#a7d0df','#d7d5cd','#9a9995','#bdbbb2','#c7c6bf','#fff','#ffffff'];
+function paintBase(canvas,c,groups){
+ const g=canvas.getContext('2d'),s=2**(19-c.z),x=c.x*256*s,y=c.y*256*s,margin=90*s;
+ g.fillStyle='#f3f4ee';g.fillRect(0,0,256,256);g.lineJoin='round';g.lineCap='round';
+ const labels=[];
+ for(let k=1;k<9;k++){
+  if((k===3&&c.z<13)||(k===5&&c.z<15)||(k===6&&c.z<13))continue;
+  g.fillStyle=g.strokeStyle=colors[k];g.lineWidth=k===8?Math.max(2,c.z-10):k===7?Math.max(1,c.z-12):k===2?2:1;
+  for(const o of groups[k]){
+   if(o.left>x+256*s+margin||o.right<x-margin||o.top>y+256*s+margin||o.bottom<y-margin)continue;
+   if(o.area&&(o.right-o.left)*(o.bottom-o.top)<s*s)continue;
+   g.beginPath();
+   for(const a of o.rings){g.moveTo((a[0]-x)/s,(a[1]-y)/s);for(let i=2;i<a.length;i+=2)g.lineTo((a[i]-x)/s,(a[i+1]-y)/s);if(o.area)g.closePath()}
+   if(o.area)g.fill('evenodd');else g.stroke();
+   if(o.label&&c.z>=13&&Math.max(o.right-o.left,o.bottom-o.top)>s*75)labels.push([o.label,((o.left+o.right)/2-x)/s,((o.top+o.bottom)/2-y)/s]);
+  }
+ }
+ const placed=[];g.font='11px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#ffffffed';g.fillStyle='#4d5b59';
+ for(const [name,a,b] of labels.reverse()){
+   if(placed.some(([i,j])=>Math.abs(i-a)<125&&Math.abs(j-b)<28))continue;
+   placed.push([a,b]);g.strokeText(name,a,b);g.fillText(name,a,b);
+ }
+}
+function zipIndex(bytes){
+ const v=new DataView(bytes.buffer),short=i=>v.getUint16(i,true),uint=i=>v.getUint32(i,true);
+ let end=bytes.length-22;
+ while(end>0&&uint(end)!==0x06054b50)end--;
+ if(!end)throw Error('ZIP');
+ const lookup=new Map();let pos=uint(end+16);
+ for(let n=short(end+10);n>0;n--){
+  if(uint(pos)!==0x02014b50)throw Error('ZIP directory');
+  const len=short(pos+28),path=decoder.decode(bytes.subarray(pos+46,pos+46+len)),local=uint(pos+42);
+  const start=local+30+short(local+26)+short(local+28);
+  if(path.endsWith('.png'))lookup.set(path,[start,uint(pos+20),short(pos+10)]);
+  pos+=46+len+short(pos+30)+short(pos+32);
+ }
+ return lookup;
+}
+function binIndex(bytes){
+ const v=new DataView(bytes.buffer),lookup=new Map();
+ for(let i=0;i<bytes.length;){
+  const key=v.getUint32(i)*1048576+v.getUint32(i+4),n=v.getUint32(i+8);i+=12;
+  if(i+n>bytes.length)throw Error('Incomplete pack');
+  lookup.set(key,[i,n]);i+=n;
+ }
+ return lookup;
+}
+async function pixels(bytes,target){
+ const a=await unzip(bytes,'deflate'),v=new DataView(a.buffer),frames=[new Uint8ClampedArray(262144)];
+ let pos=0;
+ for(let i=1;i<=target;i++){
+  const base=a[pos++],count=v.getUint32(pos);pos+=4;
+  if(!count){frames.push(frames[base]);continue}
+  const buf=frames[base].slice();frames.push(buf);
+  const offsets=new Uint32Array(count);let idx=-1;
+  for(let j=0;j<count;j++){let gap=a[pos++];if(gap===255){gap=v.getUint16(pos);pos+=2}idx+=gap+1;offsets[j]=idx*4}
+  for(const channel of [2,1,0,3])for(let j=0;j<count;j++)buf[offsets[j]+channel]=a[pos++];
+ }
+ return new ImageData(frames[target],256,256);
+}
+let active=0,failed=false,layer='connectivity',overlay,baseReady=false;
+const cache=new Map();
+function message(){
+ el('status').textContent=failed?'Не удалось загрузить данные. Нажмите для повтора.':!baseReady?'Подготовка подложки…':active?'Загрузка данных · '+active:'';
+}
+function pack(file){
+ if(cache.has(file)){let task=cache.get(file);cache.delete(file);cache.set(file,task);return task}
+ active++;message();
+ const task=fetch(root+file,{credentials:'omit'}).then(async r=>{
+  if(!r.ok)throw Error(file+' '+r.status);
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  return {bytes,lookup:file.endsWith('.zip')?zipIndex(bytes):binIndex(bytes)};
+ }).catch(e=>{cache.delete(file);throw e}).finally(()=>{active--;message()});
+ cache.set(file,task);
+ if(cache.size>16)cache.delete(cache.keys().next().value);
+ return task;
+}
+async function draw(canvas,c,l,p,size){
+ const {x,y,z}=c,key=x*1048576+y,ctx=canvas.getContext('2d');
+ if(l.startsWith('elbow')){
+  const {bytes,lookup}=await pack(p+'-'+size+'.zip');
+  const ref=lookup.get([p,size,l,z,x,y].join('/')+'.png');if(!ref)return;
+  const [start,n,method]=ref;let png=bytes.subarray(start,start+n);
+  if(method===8)png=await unzip(png,'deflate-raw');
+  const im=await createImageBitmap(new Blob([png],{type:'image/png'}));
+  ctx.drawImage(im,0,0);im.close();
+ }else{
+  const entry=blocks[z].find(([lo,hi])=>key>=lo&&key<=hi);if(!entry)return;
+  const {bytes,lookup}=await pack(entry[2]),ref=lookup.get(key);if(!ref)return;
+  const frame=['','STRICT','POTENTIAL','ASSISTED','WALK'].indexOf(p)+(l==='connectivity_transit'?4:0);
+  ctx.putImageData(await pixels(bytes.subarray(ref[0],ref[0]+ref[1]),frame),0,0);
+ }
+}
+const options={minZoom:9,maxZoom:19,noWrap:true,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false,bounds:[[55.59,48.81],[55.95,49.4]]};
+function tile(){const c=document.createElement('canvas');c.width=c.height=256;return c}
+function refresh(){
+ const index=layer.startsWith('elbow'),profile=el('profile');
+ if(index&&profile.value==='WALK')profile.value='POTENTIAL';
+ profile.querySelector('[value=WALK]').disabled=index;
+ const l=layer,p=profile.value,size=el('cell').value;
+ document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layer===l)));
+ el('cells').hidden=!index;el('ramp').style.transform=index?'scaleX(-1)':'';
+ el('scale').innerHTML=(index?['1 ×','2 ×','≥ 3 ×']:['≤ 20 м','10 км','≥ 5 000 км']).map(t=>'<span>'+t+'</span>').join('');
+ el('hint').textContent=index?'Среднее отношение длин путей. Штриховка — недоступные пары. Серый — нет сравнения. Минимум два входа в ячейке.':'Зелёный — крупный остров, красный — небольшой. Размер определяется длиной пешеходной сети.';
+ if(overlay)overlay.remove();
+ if(index&&map.getZoom()<12)map.setZoom(12);
+ map.setMinZoom(index?12:9);
+ failed=false;message();
+ overlay=new (L.GridLayer.extend({createTile(c,done){
+  const canvas=tile();
+  draw(canvas,c,l,p,size).then(()=>done(null,canvas)).catch(e=>{if(this===overlay){failed=true;message()}console.error(e);done(e,canvas)});
+  return canvas;
+ }}))({...options,minZoom:index?12:9,opacity:el('alpha').value/100,zIndex:3}).addTo(map);
+}
+document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{layer=b.dataset.layer;refresh()});
+el('profile').onchange=el('cell').onchange=refresh;
+el('alpha').oninput=()=>overlay.setOpacity(el('alpha').value/100);
+el('status').onclick=()=>{if(failed)refresh()};
+refresh();
+(async()=>{
+ const bytes=Uint8Array.from(atob('@@GEOMETRY@@'),s=>s.charCodeAt(0));
+ const groups=baseFeatures(await unzip(bytes,'gzip'));
+ new (L.GridLayer.extend({createTile(c){const canvas=tile();paintBase(canvas,c,groups);return canvas}}))({...options,zIndex:1}).addTo(map);
+ baseReady=true;message();
+})().catch(e=>{console.error(e);el('status').textContent='Нужен современный браузер с поддержкой DecompressionStream.'});
+</script></body></html>

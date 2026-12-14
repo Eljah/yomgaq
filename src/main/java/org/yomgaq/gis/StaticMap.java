@@ -1,0 +1,144 @@
+package org.yomgaq.gis;
+
+import com.fasterxml.jackson.databind.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.GZIPOutputStream;
+
+/** Build a portable map with local OSM geometry and a directory of immutable tile packs. */
+public final class StaticMap {
+  static final ObjectMapper JSON = new ObjectMapper();
+
+  static int style(JsonNode p) {
+    String sub = p.path("subtype").asText();
+    return switch (p.path("kind").asText()) {
+      case "water", "waterway" -> 2;
+      case "natural", "landuse" ->
+          switch (sub) {
+            case "water", "reservoir", "basin" -> 2;
+            case "wood",
+                "forest",
+                "grass",
+                "meadow",
+                "village_green",
+                "scrub",
+                "grassland",
+                "allotments" ->
+                1;
+            default -> 0;
+          };
+      case "railway" -> 4;
+      case "highway" ->
+          switch (sub) {
+            case "footway", "path", "cycleway", "steps", "bridleway", "track" -> 5;
+            case "service", "living_street" -> 6;
+            case "primary", "secondary", "motorway", "trunk", "tertiary" -> 8;
+            default -> 7;
+          };
+      default -> 0;
+    };
+  }
+
+  static void geometry(DataOutputStream out, JsonNode g, int style, String label)
+      throws IOException {
+    String type = g.path("type").asText();
+    var coords = g.path("coordinates");
+    if (type.equals("GeometryCollection")) {
+      for (var child : g.path("geometries")) geometry(out, child, style, label);
+    } else if (type.startsWith("Multi")) {
+      for (var c : coords) write(out, c, type.equals("MultiPolygon"), style, label);
+    } else if (type.equals("Polygon") || type.equals("LineString"))
+      write(out, coords, type.equals("Polygon"), style, label);
+  }
+
+  static void write(DataOutputStream out, JsonNode coords, boolean area, int style, String label)
+      throws IOException {
+    if (style == 0) return;
+    out.writeByte(style + (area ? 16 : 0));
+    var bytes = label.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    out.writeShort(bytes.length);
+    out.write(bytes);
+    out.writeInt(area ? coords.size() : 1);
+    for (int i = 0; i < (area ? coords.size() : 1); i++) {
+      var ring = area ? coords.get(i) : coords;
+      out.writeInt(ring.size());
+      int x = 0, y = 0;
+      for (var pt : ring) {
+        var p = WebMercator.pixel(pt.get(0).asDouble(), pt.get(1).asDouble(), 19);
+        int a = (int) Math.round(p.x), b = (int) Math.round(p.y);
+        delta(out, a - x);
+        delta(out, b - y);
+        x = a;
+        y = b;
+      }
+    }
+  }
+
+  static void delta(DataOutput out, int d) throws IOException {
+    int v = (d << 1) ^ (d >> 31);
+    while (v >= 128) {
+      out.writeByte(128 | (v & 127));
+      v >>>= 7;
+    }
+    out.writeByte(v);
+  }
+
+  static String directory(Path dir) throws IOException {
+    var blocks = new TreeMap<String, List<Object>>();
+    try (var files = Files.list(dir)) {
+      for (Path path : files.filter(p -> p.toString().endsWith(".bin")).sorted().toList()) {
+        String name = path.getFileName().toString();
+        try (var file = new RandomAccessFile(path.toFile(), "r")) {
+          long first = -1, last = -1;
+          while (file.getFilePointer() < file.length()) {
+            long key = ((long) file.readInt() << 20) + file.readInt();
+            if (key <= last) throw new IOException("Unsorted " + path);
+            if (first < 0) first = key;
+            last = key;
+            int n = file.readInt();
+            file.seek(file.getFilePointer() + n);
+          }
+          blocks
+              .computeIfAbsent(
+                  Integer.valueOf(name.substring(1, 3)).toString(), k -> new ArrayList<>())
+              .add(List.of(first, last, name));
+        }
+      }
+    }
+    return JSON.writeValueAsString(blocks);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Path report = Path.of(args[0]),
+        dest = Path.of(args[1]),
+        vendor = Path.of("src/main/resources/web/vendor/leaflet");
+    String dataset = RasterTileService.fingerprint(report);
+    var data = RepairLayer.read(report);
+    if (data == null) throw new IOException("Run priorities first");
+    var geo = new ByteArrayOutputStream();
+    try (var out = new DataOutputStream(new GZIPOutputStream(geo))) {
+      RasterDrawing.features(
+          report.resolve("osm-context.geojson"),
+          f -> {
+            var p = f.path("properties");
+            int s = style(p);
+            geometry(out, f.path("geometry"), s, s >= 7 ? p.path("name").asText("") : "");
+          });
+      RasterDrawing.features(
+          report.resolve("buildings.geojson"), f -> geometry(out, f.path("geometry"), 3, ""));
+    }
+    String html =
+        Files.readString(Path.of("static-map/template.html"))
+            .replace("@@CSS@@", Files.readString(vendor.resolve("leaflet.css")))
+            .replace("@@LIB@@", Files.readString(vendor.resolve("leaflet.js")))
+            .replace("@@LICENSE@@", Files.readString(vendor.resolve("LICENSE")))
+            .replace("@@BLOCKS@@", directory(Path.of("tiles", dataset)))
+            .replace("@@REPAIRS@@", JSON.writeValueAsString(data).replace("<", "\\u003c"))
+            .replace("@@DATASET@@", dataset)
+            .replace("@@GEOMETRY@@", Base64.getEncoder().encodeToString(geo.toByteArray()));
+    Files.createDirectories(dest.toAbsolutePath().getParent());
+    Files.writeString(dest, html.replace("\r\n", "\n"));
+    System.out.println("Map bytes " + Files.size(dest));
+  }
+}
