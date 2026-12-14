@@ -57,9 +57,9 @@ const chapters=[
  'Радиус пятна R около 500 или 55 м. В пикселях берём максимум из 2,5 и R × 2ᶻ / 88 000, где z — масштаб. Вклад входа на расстоянии r убывает к краю пятна. Входы за краем тайла тоже участвуют. Окно маршрутов остаётся 2 км.',
  'The visual radius R is about 500 or 55 m. Pixel radius is max(2.5, R × 2ᶻ / 88,000) at zoom z. Influence falls with distance r and includes entrances across tile edges. Routing still uses 2 km.'],
  'q = (r / R)²\nw = (1 − q)² / (0.025 + q)   [q < 1]\nX = Σ(w × x) / Σw    k = min(1, Σw / 3)',
- ['Һәр төс аерым исәпләнә. Радиустан читтә авырлык нуль. X — индексның яки өзеклек өлешенең үлчәүле уртачасы. k читтә төсне йомшарта. α — үтә күренмәүчәнлек.',
- 'Вне круга вес нулевой. X — взвешенное среднее индексов или долей входов, отдельно по каждому показателю. Нулевые доли учитываются. Для серого берём только вес серых входов. Коэффициент k смягчает края. α — непрозрачность.',
- 'Outside the circle weight is zero. X averages entrance ratios or fractions independently, including zero fractions. Grey uses only grey weights. k softens the edges. α is opacity.'],
+ ['Курсор астындагы күрсәткеч һәм керү урыны өчен исәпләнгән саннар аерым күрсәтелә. Һәр төс аерым исәпләнә. Радиустан читтә авырлык нуль. X — индексның яки өзеклек өлешенең үлчәүле уртачасы. k читтә төсне йомшарта. α — үтә күренмәүчәнлек.',
+ 'Подсказка при наведении вычисляет X в точке курсора до сглаживания пикселей. Над маркером отдельно показан расчёт самого входа. Вне круга вес нулевой. X — взвешенное среднее индексов или долей входов, отдельно по каждому показателю. Нулевые доли учитываются. Для серого берём только вес серых входов. Коэффициент k смягчает края. α — непрозрачность.',
+ 'Hover shows X at the pointer before pixel smoothing. Over a dot, the entrance values appear separately. Outside the circle weight is zero. X averages entrance ratios or fractions independently, including zero fractions. Grey uses only grey weights. k softens the edges. α is opacity.'],
  't = min(1, max(0, (X(I) − 1) / 2))\nHSL = (16°, 30% + 70% × t, 64% − 20% × t)\nα₁ = k × (0.17 + 0.43t)\nα₂ = k × 0.60 × X(F)    α₃ = k × 0.25',
  ['Астан өскә соры, кызыл, шәмәхә төсләр салына. Төс куелыгы бөтен катламга тәэсир итә. 16 нчы масштабтан башлап шәмәхә кайма өзеклек булуын күрсәтә.',
  'Снизу вверх накладываем серый (3), красный (1), фиолетовый (2). Верхний цвет закрывает долю α нижнего. Ползунок меняет непрозрачность всей заливки. С масштаба 16 видны точки. Фиолетовый ободок красной точки означает, что есть и разрывы.',
@@ -108,6 +108,7 @@ const chapters=[
  'Pink marks the top ten, orange ranks 11–50, yellow the remaining improvements. Missing routes have no original ratio. Blue repairs rank separately by new ordered pairs / K. Graphs compare the same area before and after. Example paths show the greatest distance saving or one new connection. Means cover improved pairs. Repair benefits may overlap.']
 ]];
 function openGuide(){
+ hideProbe();
  const root=el('chapters'),i=languages.indexOf(lang);
  root.replaceChildren();
  for(const [title,...rows] of chapters){
@@ -129,9 +130,146 @@ function openGuide(){
     item.textContent=Array.isArray(row)?row[i]:row;section.append(item);
    }
   }
+  const chapter=root.childElementCount;
+  section.dataset.chapter=chapter;
+  section.ontoggle=()=>drawExample(section);
   root.append(section);
  }
- el('guide').showModal();el('guide').scrollTop=0;
+ el('guide').showModal();drawOpenExamples();el('guide').scrollTop=0;
 }
 el('openGuide').onclick=openGuide;
 
+let guideBase;
+function drawOpenExamples(){el('chapters').querySelectorAll('details[open]').forEach(drawExample)}
+function drawExample(section){
+ if(!guideBase||!section.open||!section.isConnected||section.querySelector('figure'))return;
+ const chapter=Number(section.dataset.chapter);
+ if(![0,2,3,5,10].includes(chapter))return;
+ const tr=(tt,ru,en)=>({tt,ru,en})[lang];
+ const fig=document.createElement('figure'),cap=document.createElement('figcaption');
+ section.querySelector('summary').after(fig);
+ const site=data.points.find(o=>o.id==='475579796-56861'),route=site&&details.routes[site.id];
+ if(!route&&[0,3,10].includes(chapter)){fig.remove();return}
+ const old=route&&decodeLine(route.before),now=route&&decodeLine(route.after);
+ const red='#b83223',green='#00725e',ink='#173f3e',purple='#6937ae';
+ const lineName=tr('Туры ара','По прямой','Direct distance');
+ const dist=m=>fmt(Math.round(m))+' '+t('meter');
+ function bars(rows){
+  const max=Math.max(...rows.map(a=>a[1]));
+  const list=document.createElement('div');list.className='bars';
+  for(const [name,v,color,unit] of rows){
+   const bar=document.createElement('div');
+   bar.style.width=v/max*100+'%';bar.style.background=color;
+   list.append(name+' · '+(unit?dist(v):fmt(v)),bar);
+  }
+  fig.append(list);
+ }
+ function switcher(keys,draw){
+  const group=document.createElement('div');group.className='modes';
+  fig.prepend(group);
+  function update(k){
+   for(const b of group.children)b.setAttribute('aria-pressed',String(k===b.value));
+   draw(k);
+  }
+  for(const k of keys){
+   const btn=document.createElement('button');btn.value=k;btn.textContent=t(k);
+   btn.onclick=()=>update(k);group.append(btn);
+  }
+  update(keys[0]);
+ }
+ if(chapter===3){
+  const d=map.distance(now[0],now.at(-1));
+  bars([[lineName,d,ink,true],[t('before'),route.oldM,red,true],[t('after'),route.newM,green,true]]);
+  cap.textContent=tr('Карбышева урамы, 50 → 58А. Туры ара белән чагыштырганда','Карбышева, 50 → 58А. Индекс к прямой','Karbysheva 50 → 58A. Ratio to direct distance')+' · '+fmt(route.oldM/d)+' × → '+fmt(route.newM/d)+' ×. '+tr('Өстәмә юл','Перепробег относительно прямой','Extra distance over the direct line')+' · '+dist(route.oldM-d)+' → '+dist(route.newM-d)+'.';
+ }else{
+  const canvas=document.createElement('canvas');fig.append(canvas);
+  const w=canvas.width=720,h=canvas.height=chapter===0?470:366,g=canvas.getContext('2d');
+  const door=points.find(o=>o.id==='node:2318663951');
+  if(!door&&(chapter===5||chapter===2)){fig.remove();return}
+  const center=chapter===0?L.latLngBounds(old.concat(now)).getCenter():chapter===10?[site.lat,site.lon]:[door.lat,door.lon];
+  const z=chapter===0?15:chapter===10?18:chapter===2?12:16;
+  const origin=map.project(center,z).subtract([w/2,h/2]).round();
+  const xy=ll=>map.project(ll,z).subtract(origin);
+  function background(){
+   paintBase(canvas,{x:origin.x/256,y:origin.y/256,z},guideBase);
+   g.fillStyle='#ffffff42';g.fillRect(0,0,w,h);
+  }
+  function path(points,color,width,dashes=[]){
+   g.beginPath();
+   points.forEach((ll,i)=>{const a=xy(ll);if(i)g.lineTo(a.x,a.y);else g.moveTo(a.x,a.y)});
+   g.setLineDash(dashes);g.strokeStyle=color;g.lineWidth=width;g.stroke();g.setLineDash([]);
+  }
+  function marker(ll,text,color){
+   const a=xy(ll);
+   g.beginPath();g.arc(a.x,a.y,16,0,Math.PI*2);g.fillStyle=color;g.fill();
+   g.lineWidth=2;g.strokeStyle='white';g.stroke();
+   g.textAlign='center';g.fillStyle='white';g.font='bold 19px sans-serif';g.fillText(text,a.x,a.y+7);
+  }
+  function label(x,y,text,color){
+   g.textAlign='left';g.font='bold 19px sans-serif';
+   g.fillStyle='white';g.fillRect(x,y,g.measureText(text).width+20,31);
+   g.fillStyle=color;g.fillText(text,x+10,y+22);
+  }
+  function credit(){
+   g.textAlign='right';g.font='14px sans-serif';g.fillStyle='#ffffffdf';g.fillRect(w-222,h-23,222,23);
+   g.fillStyle=ink;g.fillText('© OpenStreetMap contributors',w-6,h-6);
+  }
+  if(chapter===0){
+   switcher(['both','before','after'],mode=>{
+    background();
+    if(mode!=='after'){path(old,'white',10);path(old,red,6)}
+    if(mode!=='before'){
+     path(now,'white',10);path(now,green,6);
+     for(const a of route.fix)path(decodeLine(a),'#ffae00',10);
+    }
+    marker(now[0],'A',ink);marker(now.at(-1),'B',ink);
+    if(mode!=='after')label(12,12,t('before')+' · '+dist(route.oldM),red);
+    if(mode!=='before')label(12,50,t('after')+' · '+dist(route.newM),green);
+    credit();
+   });
+   cap.textContent=tr('Карбышева урамы, 50 (A) → 58А (B). Кызыл — хәзерге юл, яшел — төзәткәннән соңгы юл, сары — төзәтәсе урын. Юлның кыскаруы','Карбышева, 50 (A) → 58А (B). Красный путь доступен в модели сейчас, зелёный появится при устранении барьера на жёлтом участке. Сокращение пути','Karbysheva 50 (A) → 58A (B). Red is the current modelled path. Green would become possible by fixing the yellow section. Distance saved')+' · '+dist(route.oldM-route.newM)+' ('+fmt(Math.round(1000*(1-route.newM/route.oldM))/10)+' %). POTENTIAL · № '+site.rank+'.';
+  }else if(chapter===2){
+   background();
+   const r=2000*2**z/88000;
+   const neighbor=points.filter(o=>o.POTENTIAL.orderedPairs&&Math.abs(o.lat-door.lat)<.001&&o.lon>door.lon).sort((a,b)=>Math.abs(a.lon-door.lon-.025)-Math.abs(b.lon-door.lon-.025))[0];
+   if(!neighbor){fig.remove();return}
+   const centers=[center,[neighbor.lat,neighbor.lon]];
+   centers.forEach((ll,i)=>{
+    const a=xy(ll);g.beginPath();g.arc(a.x,a.y,r,0,Math.PI*2);
+    g.fillStyle=i?'#6937ae29':'#00725e29';g.fill();g.lineWidth=3;g.strokeStyle=i?purple:green;g.stroke();
+   });
+   for(const o of points){
+    const a=xy([o.lat,o.lon]);if(a.x<0||a.x>w||a.y<0||a.y>h)continue;
+    const n=centers.filter(ll=>map.distance(ll,[o.lat,o.lon])<=2000).length;
+    g.fillStyle=n===2?'#a3371a':n?'#164d4780':'#74787835';g.fillRect(a.x-1,a.y-1,2,2);
+   }
+   centers.forEach((ll,i)=>marker(ll,i?'B':'A',i?purple:green));
+   label(12,12,'R = 2 '+t('km'),ink);credit();
+   cap.textContent=tr('Ике түгәрәккә дә кергән керү урыннары кызыл белән күрсәтелгән.','Красные точки — входы, попавшие в оба окна. Каждый участвует в расчёте от A и отдельно от B.','Red entrances belong to both windows. Each contributes separately to the calculations from A and B.');
+  }else if(chapter===5){
+   switcher(['detours','gapRate'],mode=>{
+    background();
+    for(let x=0;x<w;x+=256)for(let y=0;y<h;y+=256){
+     const c=tile();
+     heatTile(c,{z,x:(origin.x+x)/256,y:(origin.y+y)/256},'POTENTIAL','elbow_walk',mode==='detours'?'red':'purple');
+     g.drawImage(c,x,y);
+    }
+    marker(center,'A',ink);label(12,12,mode==='detours'?fmt(door.POTENTIAL.meanDisabilityToWalk)+' ×':fmt(Math.round(1000*door.POTENTIAL.accessibilityGapPairs/door.POTENTIAL.walkingReachablePairs)/10)+' %',ink);credit();
+   });
+   cap.textContent=tr('A — Волгоград урамы, 3. Саннар бер керү урынына карый, төсләргә күрше нокталар да тәэсир итә.','A — Волгоградская, 3. Числа относятся к входу A. На заливку вокруг него влияют и соседние входы.','A marks 3 Volgogradskaya. Figures refer to A alone. Nearby entrances also contribute to the shading.')+' POTENTIAL.';
+  }else{
+   const fix=route.fix.map(decodeLine);
+   switcher(['before','after'],mode=>{
+    background();
+    for(const a of route.network)path(decodeLine(a),'#44636e',3);
+    for(const a of fix){
+     path(a,mode==='before'?red:green,7,mode==='before'?[6,7]:[]);
+    }
+    marker(fix[0][0],'u',ink);marker(fix.at(-1).at(-1),'v',ink);
+    label(12,12,'№ '+site.rank+' · '+dist(site.length),ink);credit();
+   });
+   cap.textContent=tr('Өзек сызык — коляска белән үтеп булмаган баскыч. Яшел сызык — төзәткәннән соңгы юл.','Увеличенный фрагмент примера с Карбышева. Пунктиром показана лестница, исключённая из графа коляски. Зелёная линия моделирует доступный проход после ремонта.','Detail of the Karbysheva example. Dashed stairs are excluded from the wheelchair graph. Green models the connection after repair.');
+  }
+ }
+ fig.append(cap);
+}
