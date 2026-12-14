@@ -145,25 +145,9 @@ public final class StaticMap {
         || heat.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M
         || data.path("radiusMeters").asInt() != RasterAnalysisEngine.RADIUS_M)
       throw new IOException("Window dataset mismatch");
-    var points = JSON.createArrayNode();
+    var points = heat.required("points");
     long pairs = 0, comparable = 0;
-    for (var point : heat.required("points")) {
-      var row = points.addObject();
-      for (String key : List.of("id", "lon", "lat")) row.set(key, point.required(key));
-      for (String profile : List.of("STRICT", "POTENTIAL", "ASSISTED")) {
-        var stats = point.required(profile);
-        var small = row.putObject(profile);
-        for (String key :
-            List.of(
-                "orderedPairs",
-                "walkingReachablePairs",
-                "meanDisabilityToAir",
-                "meanDisabilityToWalk",
-                "accessibleReachablePairs",
-                "accessibilityGapPairs",
-                "disabilityToAirPairs",
-                "disabilityToWalkPairs")) small.set(key, stats.required(key));
-      }
+    for (var point : points) {
       pairs += point.get("POTENTIAL").get("orderedPairs").asLong();
       comparable += point.get("POTENTIAL").get("disabilityToWalkPairs").asLong();
     }
@@ -179,7 +163,8 @@ public final class StaticMap {
     if (!dataset.equals(details.required("dataset").asText())
         || points.size() != details.required("info").size())
       throw new IOException("Entrance dataset mismatch");
-    for (var point : points) details.required("info").required(point.get("id").asText()).required(12);
+    for (var point : points)
+      details.required("info").required(point.get("id").asText()).required(12);
     for (var repair : data.required("points"))
       details.required("routes").required(repair.required("id").asText());
     Path pages = args.length > 2 ? Files.createDirectories(Path.of(args[2])) : null;
@@ -187,6 +172,27 @@ public final class StaticMap {
     metricData.put("streets", extra.required("streets"));
     metricData.put("points", points);
     var labels = compressed(metricData);
+    String catalog = "null";
+    byte[] webLabels = labels;
+    if (pages != null && args.length > 3) {
+      Path dirPacks = Path.of(args[3]);
+      var index = JSON.readTree(dirPacks.resolve("catalog.json").toFile());
+      var coordinates = JSON.readTree(dirPacks.resolve("positions.json").toFile());
+      String hash =
+          UUID.nameUUIDFromBytes(Files.readAllBytes(dir.resolve("entrance-windows.json.gz")))
+              .toString();
+      if (!index.required("windows").asText().equals(hash) || coordinates.size() != points.size())
+        throw new IOException("Mismatched heat pyramid");
+      for (var file : index.required("parts"))
+        if (!Files.exists(pages.resolve(file.asText()))) throw new IOException(file.asText());
+      for (var channel : index.required("channels"))
+        for (var pack : channel)
+          if (!Files.exists(pages.resolve(pack.get(0).asText())))
+            throw new IOException(pack.get(0).asText());
+      metricData.put("points", coordinates);
+      webLabels = compressed(metricData);
+      catalog = JSON.writeValueAsString(index);
+    }
     var properties = compressed(details);
     var addresses = compressed(extra.get("addresses"));
     var geo = new ByteArrayOutputStream();
@@ -211,9 +217,17 @@ public final class StaticMap {
     }
     String html =
         Files.readString(Path.of("static-map/template.html"))
-            .replace("@@WORDMARK@@", Files.readString(vendor.resolve("../../yomgaq.svg")).replace("#103f3c", "#f5faef").replace("#cc551a", "#ffae66"))
-            .replace("@@ICON@@", Base64.getEncoder().encodeToString(Files.readAllBytes(vendor.resolve("../../favicon.svg"))))
+            .replace(
+                "@@WORDMARK@@",
+                Files.readString(vendor.resolve("../../yomgaq.svg"))
+                    .replace("#103f3c", "#f5faef")
+                    .replace("#cc551a", "#ffae66"))
+            .replace(
+                "@@ICON@@",
+                Base64.getEncoder()
+                    .encodeToString(Files.readAllBytes(vendor.resolve("../../favicon.svg"))))
             .replace("@@OVERLAYS@@", Files.readString(Path.of("static-map/overlays.js")))
+            .replace("@@HYBRID@@", Files.readString(Path.of("static-map/hybrid.js")))
             .replace("@@GUIDE@@", Files.readString(Path.of("static-map/guide.js")))
             .replace("@@CSS@@", Files.readString(vendor.resolve("leaflet.css")))
             .replace("@@LIB@@", Files.readString(vendor.resolve("leaflet.js")))
@@ -225,12 +239,13 @@ public final class StaticMap {
     Files.createDirectories(dest.toAbsolutePath().getParent());
     for (Path output : pages == null ? List.of(dest) : List.of(dest, pages.resolve("index.html"))) {
       Path folder = output.equals(dest) ? null : pages;
-      String page = html
-          .replace("@@METRIC@@", asset(folder, "metrics", labels))
-          .replace("@@GEOMETRY@@", asset(folder, "base", geo.toByteArray()))
-          .replace("@@PATHS@@", asset(folder, "paths", paths.toByteArray()))
-          .replace("@@ADDRESSES@@", asset(folder, "addresses", addresses))
-          .replace("@@DETAILS@@", asset(folder, "details", properties));
+      String page =
+          html.replace("@@CATALOG@@", folder == null ? "null" : catalog)
+              .replace("@@METRIC@@", asset(folder, "metrics", folder == null ? labels : webLabels))
+              .replace("@@GEOMETRY@@", asset(folder, "base", geo.toByteArray()))
+              .replace("@@PATHS@@", asset(folder, "paths", paths.toByteArray()))
+              .replace("@@ADDRESSES@@", asset(folder, "addresses", addresses))
+              .replace("@@DETAILS@@", asset(folder, "details", properties));
       Files.writeString(output, page);
       System.out.println(output + " bytes " + Files.size(output));
     }

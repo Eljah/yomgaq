@@ -54,8 +54,11 @@ const chapters=[
 ],[
  ['Төс һәм карта масштабы','Как из точек получается заливка','From points to colour'],
  ['Буяу радиусы R якынча 500 яки 55 м. Зур масштабта нокталар күренә. Тайл читендәге керү урыннары да исәпкә алына. Радиусны үзгәртү маршрутларны үзгәртми.',
- 'Радиус пятна R около 500 или 55 м. В пикселях берём максимум из 2,5 и R × 2ᶻ / 88 000, где z — масштаб. Вклад входа на расстоянии r убывает к краю пятна. Входы за краем тайла тоже участвуют. Окно маршрутов остаётся 2 км.',
- 'The visual radius R is about 500 or 55 m. Pixel radius is max(2.5, R × 2ᶻ / 88,000) at zoom z. Influence falls with distance r and includes entrances across tile edges. Routing still uses 2 km.'],
+ 'Радиус пятна R около 500 или 55 м. В пикселях это R × 2ᶻ / 88 000, где z — масштаб. Вклад входа на расстоянии r убывает к краю пятна. Входы за краем тайла тоже участвуют. Окно маршрутов остаётся 2 км.',
+ 'The visual radius R is about 500 or 55 m. Pixel radius is R × 2ᶻ / 88,000 at zoom z. Influence falls with distance r and includes entrances across tile edges. Routing still uses 2 km.'],
+ ['z14 масштабында һәр пиксель аерым исәпләнә. z9–13 өчен дүрт пиксельдән бер пиксель ясала. z15–19 масштабында браузер һәр пиксельне керү урыннары буенча исәпли.',
+ 'На GitHub Pages каждый пиксель z14 рассчитан по входам. Для z9–13 цвет складывается из четырёх пикселей следующего уровня с учётом прозрачности. На z15–19 браузер рассчитывает каждый пиксель заново по входам. Цвет обзорного пикселя может отличаться от значения в одной точке под курсором.',
+ 'On GitHub Pages each z14 pixel is computed from entrances. At z9–13 each pixel combines four finer pixels weighted by opacity. At z15–19 the browser evaluates each pixel directly from the entrances. Overview colour may differ from a point reading.'],
  'q = (r / R)²\nw = (1 − q)² / (0.025 + q)   [q < 1]\nX = Σ(w × x) / Σw    k = min(1, Σw / 3)',
  ['Курсор астындагы күрсәткеч һәм керү урыны өчен исәпләнгән саннар аерым күрсәтелә. Һәр төс аерым исәпләнә. Радиустан читтә авырлык нуль. X — индексның яки өзеклек өлешенең үлчәүле уртачасы. k читтә төсне йомшарта. α — үтә күренмәүчәнлек.',
  'Подсказка при наведении вычисляет X в точке курсора до сглаживания пикселей. Над маркером отдельно показан расчёт самого входа. Вне круга вес нулевой. X — взвешенное среднее индексов или долей входов, отдельно по каждому показателю. Нулевые доли учитываются. Для серого берём только вес серых входов. Коэффициент k смягчает края. α — непрозрачность.',
@@ -151,6 +154,11 @@ function drawExample(section){
  if(!guideBase||!details||!guideBase[5].length||!section.open||!section.isConnected||section.querySelector('figure'))return;
  const chapter=Number(section.dataset.chapter);
  if(![0,2,3,5,10].includes(chapter))return;
+ if(chapter===5&&pyramid){
+  const o=byId.get('node:2318663951');if(!o)return;
+  const parts=missingParts(o.x-7000,o.y-7000,o.x+7000,o.y+7000);
+  if(parts.length){Promise.all(parts.map(loadPart)).then(()=>drawExample(section)).catch(()=>{failed=true;message()});return}
+ }
  const tr=(tt,ru,en)=>({tt,ru,en})[lang];
  const fig=document.createElement('figure'),cap=document.createElement('figcaption');
  section.querySelector('summary').after(fig);
@@ -237,7 +245,7 @@ function drawExample(section){
   }else if(chapter===2){
    background();
    const r=2000*2**z/88000;
-   const neighbor=points.filter(o=>o.POTENTIAL.orderedPairs&&Math.abs(o.lat-door.lat)<.001&&o.lon>door.lon).sort((a,b)=>Math.abs(a.lon-door.lon-.025)-Math.abs(b.lon-door.lon-.025))[0];
+   const neighbor=points.filter(o=>Math.abs(o.lat-door.lat)<.001&&o.lon>door.lon).sort((a,b)=>Math.abs(a.lon-door.lon-.025)-Math.abs(b.lon-door.lon-.025))[0];
    if(!neighbor){fig.remove();return}
    const centers=[center,[neighbor.lat,neighbor.lon]];
    centers.forEach((ll,i)=>{
