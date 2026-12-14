@@ -153,11 +153,25 @@ public final class StaticMap {
     if (pairs != data.required("orderedPairs").asLong()
         || comparable != data.required("comparablePairs").asLong())
       throw new IOException("Priority and heatmap windows disagree");
+    JsonNode details;
+    try (var in =
+        new java.util.zip.GZIPInputStream(
+            Files.newInputStream(dir.resolve("map-details.json.gz")))) {
+      details = JSON.readTree(in);
+    }
+    if (!dataset.equals(details.required("dataset").asText())
+        || points.size() != details.required("info").size())
+      throw new IOException("Entrance dataset mismatch");
+    for (var point : points) details.required("info").required(point.get("id").asText());
+    for (var repair : data.required("points"))
+      details.required("routes").required(repair.required("id").asText());
     var labels = new ByteArrayOutputStream();
     try (var z = new GZIPOutputStream(labels)) {
       JSON.writeValue(
           z,
           Map.of(
+              "details",
+              details,
               "streets",
               extra.get("streets"),
               "addresses",
@@ -185,6 +199,7 @@ public final class StaticMap {
     }
     String html =
         Files.readString(Path.of("static-map/template.html"))
+            .replace("@@OVERLAYS@@", Files.readString(Path.of("static-map/overlays.js")))
             .replace("@@CSS@@", Files.readString(vendor.resolve("leaflet.css")))
             .replace("@@LIB@@", Files.readString(vendor.resolve("leaflet.js")))
             .replace("@@LICENSE@@", Files.readString(vendor.resolve("LICENSE")))

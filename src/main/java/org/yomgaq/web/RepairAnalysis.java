@@ -26,7 +26,8 @@ public final class RepairAnalysis {
       String kind,
       long way,
       int edges,
-      double cost) {}
+      double cost,
+      List<Integer> edgeIds) {}
 
   public record Point(
       String id,
@@ -44,7 +45,10 @@ public final class RepairAnalysis {
       double before,
       double after,
       double savedMeters,
-      double score) {}
+      double score,
+      List<Integer> repairEdges,
+      int sourceVertex,
+      int targetVertex) {}
 
   public record Result(
       String dataset,
@@ -59,8 +63,19 @@ public final class RepairAnalysis {
   static class Effect {
     long improved, restored;
     double before, after, saved;
+    int start = -1, end = -1;
+    double best = -1;
+
+    void example(int a, int b, double gain) {
+      if (gain > best) {
+        start = a;
+        end = b;
+        best = gain;
+      }
+    }
 
     void merge(Effect e) {
+      example(e.start, e.end, e.best);
       improved += e.improved;
       restored += e.restored;
       before += e.before;
@@ -103,6 +118,7 @@ public final class RepairAnalysis {
     while (!eligible.isEmpty()) {
       var first = eligible.pollFirstEntry().getValue();
       var reasons = new TreeSet<>(first.reasons());
+      var edgeIds = new ArrayList<>(List.of(first.id()));
       var path = new LinkedList<Integer>(List.of(first.from(), first.to()));
       var lengths = new LinkedList<Double>(List.of(first.lengthM()));
       for (boolean left : new boolean[] {true, false}) {
@@ -121,6 +137,7 @@ public final class RepairAnalysis {
                   .orElse(null);
           if (next == null) break;
           eligible.remove(next.id());
+          edgeIds.add(next.id());
           reasons.addAll(next.reasons());
           int u = next.from() == v ? next.to() : next.from();
           if (left) {
@@ -159,7 +176,8 @@ public final class RepairAnalysis {
               kind,
               first.osmId(),
               lengths.size(),
-              cost));
+              cost,
+              List.copyOf(edgeIds)));
     }
     return list;
   }
@@ -213,13 +231,14 @@ public final class RepairAnalysis {
                 row -> {
                   int source = comp[row.vertex];
                   long compared = 0;
-                  double sum = 0;
+                  double sum = 0, longest = 0;
                   var counts = new HashMap<Integer, Integer>();
                   for (int j = 0; j < row.targets.length; j++) {
                     counts.merge(comp[rows.get(row.targets[j]).vertex], 1, Integer::sum);
                     double old = row.access[j], walk = row.walk[j];
                     if (Double.isFinite(old) && Double.isFinite(walk) && walk > 1e-6) {
                       compared++;
+                      longest = Math.max(longest, old);
                       sum += old / walk;
                     }
                   }
@@ -233,12 +252,17 @@ public final class RepairAnalysis {
                       if (n > 0) {
                         var e = new Effect();
                         e.restored = n;
+                        for (int t : row.targets)
+                          if (comp[rows.get(t).vertex] == (source == ca ? cb : ca)) {
+                            e.example(row.vertex, rows.get(t).vertex, 0);
+                            break;
+                          }
                         effects.put(k, e);
                       }
                       continue;
                     }
                     int a = pos.get(s.a), b = pos.get(s.b);
-                    if (!Double.isFinite(row.links[a]) && !Double.isFinite(row.links[b])) continue;
+                    if (s.length + Math.min(row.links[a], row.links[b]) >= longest) continue;
                     for (int j = 0; j < row.targets.length; j++) {
                       double old = row.access[j], w = row.walk[j];
                       if (!(w > 1e-6 && Double.isFinite(w) && Double.isFinite(old))) continue;
@@ -251,6 +275,7 @@ public final class RepairAnalysis {
                         effect.after += improved / w;
                         effect.saved += old - improved;
                         effect.improved++;
+                        effect.example(row.vertex, rows.get(row.targets[j]).vertex, old - improved);
                       }
                     }
                   }
@@ -295,7 +320,10 @@ public final class RepairAnalysis {
               e.before / n,
               e.after / n,
               e.saved,
-              (e.before - e.after) / s.cost));
+              (e.before - e.after) / s.cost,
+              s.edgeIds,
+              e.start,
+              e.end));
     }
     return new Result(
         dataset,

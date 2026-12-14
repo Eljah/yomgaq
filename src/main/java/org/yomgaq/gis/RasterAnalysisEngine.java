@@ -86,7 +86,7 @@ public final class RasterAnalysisEngine {
         checkInterrupted();
     }
 
-    public static final int RADIUS_M = 500;
+    public static final int RADIUS_M = 2000;
     public record Window(String source, double lon, double lat, List<String> targets) {}
 
     /** A latitude sweep supplies candidates across all tile boundaries. The spherical

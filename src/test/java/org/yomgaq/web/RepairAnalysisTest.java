@@ -13,9 +13,25 @@ import org.yomgaq.graph.*;
 
 class RepairAnalysisTest {
   @Test
+  void onlyMutualTransitBetweenDistinctEntranceGroupsCounts() {
+    var g = new Graph();
+    for (int i = 0; i < 3; i++) g.vertex(i, 49.0 + i * .001, 55.8, "0");
+    var doors = Map.of("A", 0, "B", 1, "C", 2);
+    g.edge(0, 1, 60, Status.CONFIRMED, true, true, true, "path", "way", 1, List.of());
+    g.edge(1, 2, 60, Status.UNKNOWN, true, true, false, "transit", "relation", 2, List.of());
+    assertEquals(0, MapDetails.unions(g, doors, Status.Profile.POTENTIAL).get("groups"));
+    g.edge(2, 1, 60, Status.UNKNOWN, true, true, false, "transit", "relation", 3, List.of());
+    var data = MapDetails.unions(g, doors, Status.Profile.POTENTIAL);
+    assertEquals(1, data.get("groups"));
+    assertEquals(2, data.get("clusters"));
+    assertEquals(1, data.get("gained"));
+    assertEquals(0, MapDetails.unions(g, doors, Status.Profile.STRICT).get("groups"));
+  }
+
+  @Test
   void bridgeCountsOnlyDirectedNeighboursInsideEachWindow() throws Exception {
     var g = new Graph();
-    for (int x : new int[] {101, 501, 901}) {
+    for (int x : new int[] {101, 1601, 3101}) {
       var p = MetricGrid.inverse(x, 200);
       g.vertex(x, p.x, p.y, "0");
     }
@@ -73,6 +89,13 @@ class RepairAnalysisTest {
     var top = r.points().get(0);
     assertEquals(2, top.way());
     assertEquals(2, top.edges());
+    assertEquals(2, top.repairEdges().size());
+    var preview = MapDetails.comparison(graph, RepairAnalysis.JSON.valueToTree(top));
+    assertEquals(100L, preview.get("oldM"));
+    assertEquals(20L, preview.get("newM"));
+    assertEquals(
+        100,
+        graph.route(0, 1, Status.Profile.POTENTIAL, false, Double.POSITIVE_INFINITY).distanceM());
     assertEquals(5, top.before());
     assertEquals(1, top.after());
     assertEquals(2, top.improved());

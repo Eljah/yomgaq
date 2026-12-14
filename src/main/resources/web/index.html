@@ -57,7 +57,7 @@
         <section class="repair-panel">
           <label class="layer-row"><span>Где устранить разрывы в первую очередь<small>Дополнительный слой WMS</small></span><input type="checkbox" id="showRepairs"><i class="switch" aria-hidden="true"></i></label>
           <div id="repairInfo" hidden>
-            <p class="muted compact">Сумма снижений индекса «коляска / пешком» на единицу условных затрат. Фиксированный расчёт POTENTIAL, радиус 500 м от каждого входа.</p>
+            <p class="muted compact">Сумма снижений индекса «коляска / пешком» на единицу условных затрат. Фиксированный расчёт POTENTIAL, радиус 2 км от каждого входа.</p>
             <div class="repair-key"><span>1–10</span><span>11–50</span><span>Остальные</span><span>Новые связи</span></div>
             <p id="repairCount" class="compact" role="status"></p>
             <label for="repairSelect" class="field-label">Перейти к участку</label>
@@ -68,7 +68,7 @@
         <div class="opacity-control"><label for="overlayOpacity">Насыщенность слоя</label><output id="opacityValue" for="overlayOpacity">80%</output><input id="overlayOpacity" type="range" min="0" max="100" value="80" step="5" aria-label="Насыщенность аналитического слоя"></div>
         <section id="indexControls" class="index-controls" hidden aria-label="Параметры обходов">
           <label class="field-label" for="cellPixels">Размер ячейки для сравнения</label><select id="cellPixels"><option value="32">Мелкая · 32 пикселя</option><option value="64" selected>Средняя · 64 пикселя</option><option value="128">Крупная · 128 пикселей</option></select>
-          <p class="muted compact" id="cellSizePreview"></p><p class="muted compact"><a href="https://eljah.github.io/yomgaq/?lang=ru" target="_blank" rel="noopener">Окна по 500 м вокруг каждого входа</a> доступны на карте Казани. Здесь сохранён расчёт по ячейкам для сравнения. Пути могут проходить за её пределами. Транспорт в этих индексах не используется.</p>
+          <p class="muted compact" id="cellSizePreview"></p><p class="muted compact"><a href="https://eljah.github.io/yomgaq/?lang=ru" target="_blank" rel="noopener">Окна по 2 км вокруг каждого входа</a> доступны на карте Казани. Здесь сохранён расчёт по ячейкам для сравнения. Пути могут проходить за её пределами. Транспорт в этих индексах не используется.</p>
           <div id="indexZoomHint" class="zoom-hint" hidden><span id="indexZoomText"></span><button class="small-button" id="zoomToIndex">Увеличить карту</button></div>
           <div class="calculation-status" id="calculationStatus"><div class="section-heading"><h2>Расчёт видимой области</h2><span class="calc-state" id="calculationState">Ожидание</span></div><div class="progress-track" role="progressbar" id="calculationProgress" aria-label="Готовность видимой области" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="calculationBar"></span></div><p id="calculationText" role="status" aria-live="polite">Расчёт начнётся при увеличении карты.</p><p id="calculationSources" class="muted compact"></p><button id="retryRaster" class="small-button" hidden>Повторить загрузку</button></div>
         </section>

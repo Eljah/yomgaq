@@ -18,13 +18,13 @@ class RasterAnalysisEngineTest {
         Fixture f = new Fixture();
         var start = MetricGrid.inverse(450, 50);
         var end = MetricGrid.inverse(550, 50);
-        var via = MetricGrid.inverse(500, 600);
+        var via = MetricGrid.inverse(500, 2200);
         assertNotEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(end.x, end.y));
         assertNotEquals(MetricGrid.key(start.x, start.y), MetricGrid.key(via.x, via.y));
         int a = f.entrance("a", start.x, start.y), b = f.entrance("b", end.x, end.y);
         int v = f.vertex(via.x, via.y);
-        f.walk(a, v, 552, Status.CONFIRMED, true);
-        f.walk(v, b, 552, Status.CONFIRMED, true);
+        f.walk(a, v, 2151, Status.CONFIRMED, true);
+        f.walk(v, b, 2151, Status.CONFIRMED, true);
         f.walk(a, b, 100, Status.BLOCKED, true);
         var points = f.engine().metricPoints();
         assertEquals(2, points.size());
@@ -32,8 +32,8 @@ class RasterAnalysisEngineTest {
             @SuppressWarnings("unchecked")
             var stats = (Map<String, Object>) point.get("STRICT");
             counts(stats, "orderedPairs", 1, "accessibleReachablePairs", 1);
-            assertEquals(1104, number(stats, "meanAccessibleM"));
-            assertEquals(11.04, number(stats, "meanDisabilityToWalk"), 1e-9);
+            assertEquals(4302, number(stats, "meanAccessibleM"));
+            assertEquals(43.02, number(stats, "meanDisabilityToWalk"), 1e-9);
         }
     }
 
@@ -41,7 +41,7 @@ class RasterAnalysisEngineTest {
     void slidingRadiusOverlapsWithoutCountingPairsBetweenOtherDestinations() {
         Fixture f = new Fixture();
         for (int i = 0; i < 4; i++) {
-            var pos = MetricGrid.inverse(new int[]{101, 501, 901, 1700}[i], 300);
+            var pos = MetricGrid.inverse(new int[]{101, 1601, 3101, 5300}[i], 300);
             f.entrance("e" + i, pos.x, pos.y);
         }
         var byId = new TreeMap<String, Set<String>>();
