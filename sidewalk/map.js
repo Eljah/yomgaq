@@ -15,11 +15,19 @@ function fold(hide){$('panel').hidden=hide;$('fold').textContent=hide?'+':'−';
 $('fold').onclick=()=>fold(!$('panel').hidden);fold(mobile());
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{go(b.dataset.place);if(mobile())fold(true)});
 const pos=(params.get('view')||'').split(',').map(Number);
-if(pos.length===3&&pos[0]>=S&&pos[0]<=N&&pos[1]>=W&&pos[1]<=E&&pos[2]>=9&&pos[2]<=19)map.setView(pos.slice(0,2),Math.round(pos[2]));else go('archive');
+if(pos.length===3&&pos[0]>=55.39&&pos[0]<=56.18&&pos[1]>=48.38&&pos[1]<=49.82&&pos[2]>=9&&pos[2]<=19)map.setView(pos.slice(0,2),Math.round(pos[2]));else go('archive');
 const NAME=['linear','log','dots','dotslog'];
 let mode=NAME.includes(params.get('mode'))?params.get('mode'):'log',overlay,base,canvasLabels,placeCount,houseCount,labelsShown,roads=[],addresses=[],busy=0,failed=false;
+const profiles=['all','road','soil','paved'],metrics=['length','elbow','reach','extra'];
+const descriptions=['Пешеход пойдёт по тротуару, по краю автодорог и по грунту.','Пешеход пойдёт по тротуару и по краю автодорог, избегая грунта.','Пешеход пойдёт по тротуару и по грунту, избегая края автодорог.','Пешеход пойдёт только по тротуару и другим пешеходным дорожкам.'];
+let legacy=params.get('walk')==='archive'||!params.has('walk')&&params.has('mode');
+if(profiles.includes(params.get('walk')))$('walk').value=params.get('walk');
+if(metrics.includes(params.get('metric')))$('metric').value=params.get('metric');
+const profile=()=>$('walk').selectedIndex,metric=()=>$('metric').selectedIndex;
+let fixed=false,serial=0,timer,current;
+const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:3});
 function save(){
- const p=map.getCenter();history.replaceState(null,'','?mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked));
+ const p=map.getCenter();history.replaceState(null,'','?walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
 }
 function status(){ $('status').textContent=failed?'Часть данных недоступна · повторить':busy?'Загрузка карты…':'' }
 $('status').onclick=()=>{if(failed)location.reload()};
@@ -51,7 +59,9 @@ function tile(n=256){let c=document.createElement('canvas');c.width=c.height=n;r
 const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function pngLayer(kind){
- const name='xyz-'+kind;
+ const m=metric(),p=profile(),old=legacy;
+ const name=old?'xyz-'+kind:'w6'+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
+ const headerId=m*2+Number(kind.endsWith('log'));
  const layer=new (L.GridLayer.extend({createTile(c,done){
    const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
    let url;
@@ -63,10 +73,18 @@ function pngLayer(kind){
     if(!entry||overlay!==this){img.src=TRANSPARENT;return}
     const bytes=await block(name,entry,packs,10);
     if(overlay!==this){img.src=TRANSPARENT;return}
-    url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));img.src=url;
+    let parts=[bytes];
+    if(!old){
+     const palette=await memo(packs,'w6palette.bin',10,()=>read('w6palette.bin'));
+     if(overlay!==this){img.src=TRANSPARENT;return}
+     const len=palette.byteLength/8;
+     const header=new Uint8Array(palette,len*headerId,len);
+     parts=[p===0&&m===3?await memo(packs,'w6zero.bin',10,()=>read('w6zero.bin')):header,bytes];
+    }
+    url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));img.src=url;
    })().catch(e=>{report(e);done(e,img)});
    return img;
- }}))({...opts,tileSize:512,maxNativeZoom:16,zIndex:320,bounds:[[S,W],[N,E]]});
+ }}))({...opts,tileSize:512,maxNativeZoom:16,zIndex:320,bounds:old?[[S,W],[N,E]]:[[55.39,48.38],[56.18,49.82]]});
  return layer;
 }
 function opacity(){const a=$('alpha').value;$('pct').textContent=a+'%';overlay?.setOpacity(a/100);save()}
@@ -80,6 +98,24 @@ function select(kind){
  $('source').textContent=tab==='lines'?'Исходные PNG · 20 000 × 20 000':'Журнал · 250 285 узлов';
  $('ticks').innerHTML=(log?['0,3','0,53','0,95','1,69','3']:['0,3','0,98','1,65','2,33','3']).map(n=>'<span>'+n+'</span>').join('');
  $('note').textContent=(log?'Логарифмическая':'Линейная')+' шкала · пределы по умолчанию. Синий — короче, красный — длиннее.';
+ $('fresh').setAttribute('aria-pressed',String(!legacy));$('old').setAttribute('aria-pressed',String(legacy));
+ $('choices').hidden=$('method').hidden=legacy;$('archiveInfo').hidden=!legacy;
+ $('stamp').textContent=legacy?'КАЗАНЬ · 09 / 2025':'КАЗАНЬ · 13.12.2026';
+ $('what').textContent=legacy?'Средняя длина пути':$('metric').selectedOptions[0].textContent;
+ $('unit').textContent=legacy?'км':['км','×','%','м'][metric()];
+ if(!legacy){
+  const p=profile(),m=metric();
+  $('who').textContent=descriptions[p];
+  $('source').textContent='В границах архива · '+fmt([7725,6199,2910,1450][p])+' км · круг 1 км';
+  const lo=[.3,1,0,0][m],hi=[3,5,100,1000][m],offset=[0,0,1,10][m];
+  const ticks=Array.from({length:5},(_,i)=>{
+   const a=i/4,v=log?(lo+offset)*((hi+offset)/(lo+offset))**a-offset:lo+(hi-lo)*a;
+   return fmt(Number((m===2?100-v:v).toFixed(m===3?0:m===2?1:2)));
+  });
+  $('ticks').innerHTML=ticks.map(n=>'<span>'+n+'</span>').join('');
+  $('note').textContent=['Среднее по доступным целям. Красный — длиннее путь.','Путь по сети / по прямой. Чем краснее, тем больше обход.','Доля сети первого профиля, до которой можно дойти. Красный — ниже доступность.','Лишний путь к общим целям относительно первого профиля.'][m];
+  if(p===0&&m===3)$('note').textContent='Это исходный профиль. Дополнительный путь равен нулю.';
+ }
  overlay=pngLayer(kind);
  overlay.addTo(map);opacity();
 }
@@ -129,24 +165,45 @@ if(!window.DecompressionStream){
 }
 $('under').onchange=$('labels').onchange=toggles;
 map.on('moveend resize',()=>{details();save()});
-select(mode);toggles();
-const fmt=n=>n.toLocaleString('ru-RU');
-let fixed=false,serial=0,timer;
+function refresh(reset=false){
+ serial++;clearTimeout(timer);
+ if(reset){fixed=false;current=null}
+ 
+ select(mode);probe(current);
+}
+$('old').onclick=()=>{legacy=true;refresh(true)};
+$('fresh').onclick=()=>{legacy=false;refresh(true)};
+$('walk').onchange=()=>refresh();
+$('metric').onchange=()=>refresh();
+
 const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,color:'#112930',weight:2,interactive:false});
 async function nearest(ll,request){
  const z=map.getZoom(),{x,y}=map.project(ll,19),r=18*2**(19-z);
- const idx=await index('hover-');
+ const old=legacy,name=old?'hover-':'w6h-',idx=await index(name),selected=profile();
  let best=r*r,p;const work=[];
  for(let i=Math.floor((x-r)/4096);i<=Math.floor((x+r)/4096);i++)for(let j=Math.floor((y-r)/4096);j<=Math.floor((y+r)/4096);j++){
   const entry=idx[i+'/'+j];if(!entry)continue;
   const dx=Math.max(0,Math.abs(x-(i+.5)*4096)-2048),dy=Math.max(0,Math.abs(y-(j+.5)*4096)-2048);
-  if(dx*dx+dy*dy<best)work.push([dx*dx+dy*dy,entry])
+  if(dx*dx+dy*dy<best)work.push([dx*dx+dy*dy,entry,i,j])
  }
  work.sort((a,b)=>a[0]-b[0]);
- for(const [min,entry] of work){
+ for(const [min,entry,i,j] of work){
   if(request!==serial||min>=best)break;
-  const bytes=await block('hover-',entry,hoverCache,6);
+  const bytes=await block(name,entry,hoverCache,6);
   const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(!old){
+   for(let k=0;k<v.byteLength;k+=40){
+    const px=i*4096+v.getUint16(k),py=j*4096+v.getUint16(k+2),d=(px-x)**2+(py-y)**2;
+    if(d>=best||v.getUint16(k+8+8*selected)===65535)continue;
+    best=d;
+    const vals=profiles.map((_,q)=>{
+     const h=k+8+q*8,c=v.getUint16(h);
+     return c===65535?null:[v.getUint16(h+2)/1000,ratio(v.getUint16(h+4)),c===65534?null:c/100,v.getUint16(h+6)];
+    });
+    p={px,py,vals,total:v.getUint32(k+4)};
+   }
+   continue;
+  }
   for(let k=0;k<v.byteLength;k+=16){
    const px=v.getInt32(k),py=v.getInt32(k+4),d=(px-x)**2+(py-y)**2;
    if(d<best){best=d;p={px,py,count:v.getInt32(k+8),value:v.getInt32(k+12)/1000}}
@@ -155,20 +212,39 @@ async function nearest(ll,request){
  if(p){const at=map.unproject([p.px,p.py],19);p.lat=at.lat;p.lon=at.lng}
  return p;
 }
+function ratio(code){return code<60000?code/1000:60+(code-60000)/10}
 function probe(p){
+ current=p;
  $('title').textContent=fixed?'Узел закреплён':'Ближайший узел';
  $('value').textContent=p&&p.count?fmt(p.value)+' км':'—';
- $('counts').textContent=p?'Достижимых узлов · '+fmt(p.count):'Вблизи нет узлов';
+ $('counts').textContent=legacy&&p?'Достижимых узлов · '+fmt(p.count):'Вблизи нет узлов';
+ if(!legacy){
+  const vals=p?.vals[profile()],m=metric();
+  $('value').textContent='—';
+  $('counts').textContent=legacy&&p?'Точка вне сети этого профиля':'Наведите курсор или нажмите на карту';
+  if(vals){
+   const [km,k,c,extra]=vals;
+   const labels=[fmt(km)+' км',fmt(k)+' ×',c==null?'—':fmt(c)+' %','+'+fmt(extra)+' м'];
+   $('value').textContent=km||m===2?labels[m]:'—';
+   $('counts').textContent=km?'Путь '+labels[0]+' · индекс '+fmt(k)+'\nДоступно '+labels[2]+' · обход '+labels[3]:'Нет достижимых целей';
+  }
+ }
  $('coords').textContent=p?p.lat.toFixed(6)+', '+p.lon.toFixed(6):'';
  if(p)marker.setLatLng([p.lat,p.lon]).addTo(map);else marker.remove();
 }
 function lookup(ll,pin){
  const request=++serial;clearTimeout(timer);
  timer=setTimeout(async()=>{
-  try{const p=await nearest(ll,request);if(request===serial){fixed=pin&&!!p;probe(p)}}
+  try{const p=await nearest(ll,request);if(request===serial){fixed=pin&&!!p;probe(p);if(pin)save()}}
   catch(e){if(request===serial){fixed=false;report(e)}}
  },pin?0:55);
 }
 map.on('mousemove',e=>{if(!fixed)lookup(e.latlng,false)});
-map.on('click',e=>{if(fixed){fixed=false;serial++;clearTimeout(timer);probe(null)}else{fixed=true;lookup(e.latlng,true)}});
+map.on('click',e=>{if(fixed){fixed=false;serial++;clearTimeout(timer);probe(null);save()}else{fixed=true;lookup(e.latlng,true)}});
 map.on('movestart',()=>{if(!fixed){serial++;clearTimeout(timer);probe(null)}});
+
+refresh(true);toggles();
+const pin=(params.get('pin')||'').split(',').map(Number);
+if(pin.length===2&&pin[0]>=55.39&&pin[0]<=56.18&&pin[1]>=48.38&&pin[1]<=49.82){
+ fixed=true;lookup(L.latLng(pin[0],pin[1]),true)
+}

@@ -1,36 +1,60 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Казань · Пешеходная сеть 2025</title>
+<title>Казань · Пешеходная сеть</title>
 <link rel="stylesheet" href="leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
 aside,#status,#probe{position:fixed;z-index:1000;background:#fff;border-radius:16px;box-shadow:0 3px 22px #0c354127,0 0 0 1px #14363713}
 aside{top:18px;left:18px;width:322px;overflow:hidden}header{padding:15px 18px;background:#113439;color:white;display:flex;align-items:center;gap:12px}
 header small{color:#92e5c3;font-size:10px;font-weight:700;letter-spacing:1.8px}h1{font-size:18px;line-height:1.25;margin:2px 0}button,a,input{cursor:pointer}button,select,input{font:inherit;color:inherit;accent-color:#007764}button{border:0;border-radius:9px;padding:7px 10px;background:#edf2f0;font-size:13px;font-weight:570}button:hover{background:#d9eae4}button[aria-pressed=true]{color:#fff;background:#006858}header button{margin-left:auto;color:white;background:#ffffff17;font-size:20px;line-height:1}header button:hover{background:#ffffff28}
-main{padding:15px 17px;max-height:calc(100dvh - 116px);overflow:auto}h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;margin:0 0 7px;color:#547074}section+section{border-top:1px solid #e3eae7;margin-top:13px;padding-top:13px}.row,label{display:flex;align-items:center;gap:7px}.row{justify-content:space-between}.switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}.switch button{text-align:left;min-height:38px}#archive,#auto{grid-column:span 2}#archive:after{content:'JFreeChart';float:right;opacity:.75;font-size:11px}p{color:#50656c;font-size:12px;margin:8px 0 0}#bar{height:8px;background:linear-gradient(90deg,blue,cyan,lime,yellow,red);border-radius:6px;margin:10px 0 4px}.ticks{font:12px ui-monospace,monospace;color:#435864}
+main{padding:15px 17px;max-height:calc(100dvh - 116px);overflow:auto}h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;margin:0 0 7px;color:#547074}section+section{border-top:1px solid #e3eae7;margin-top:13px;padding-top:13px}.row,label{display:flex;align-items:center;gap:7px}.row{justify-content:space-between}.switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}.switch button{text-align:left;min-height:38px}p{color:#50656c;font-size:12px;margin:8px 0 0}#bar{height:8px;background:linear-gradient(90deg,blue,cyan,lime,yellow,red);border-radius:6px;margin:10px 0 4px}.ticks{font:12px ui-monospace,monospace;color:#435864}
 input[type=range]{width:100%;margin:10px 0}input[type=checkbox]{width:16px;height:16px;margin:0}label{font-size:13px}#cities button{font-size:12px;padding:7px 8px}details{font-size:12px;margin-top:12px;color:#49616a}summary{cursor:pointer;font-weight:600}a{color:#006858}
 #probe{right:18px;bottom:32px;width:264px;padding:13px 16px;pointer-events:none}#probe strong{font-size:23px;letter-spacing:-.6px}#probe p{margin:3px 0}#status{top:16px;left:55%;transform:translateX(-50%);padding:9px 15px;font-size:12px;background:#113439;color:white;max-width:50vw}#status:empty{display:none}
 .leaflet-control-zoom{border:0!important;box-shadow:0 1px 7px #10232338;border-radius:10px!important;overflow:hidden;margin:18px!important}.leaflet-control-zoom a{width:36px!important;height:36px!important;line-height:36px!important}
 @media(max-width:720px){aside{top:9px;left:9px;width:min(320px,calc(100vw - 74px))}header{padding:9px 12px;gap:8px}h1{font-size:16px}main{padding:12px;max-height:56dvh}#probe{right:9px;bottom:28px;width:225px;padding:9px 12px}#probe strong{font-size:16px}#probe p{font-size:11px}#status{top:auto;bottom:148px;left:50%;max-width:82vw}.leaflet-control-attribution{font-size:9px!important}}
 #scaleRow{padding:11px 10px;background:#e9f4ef;border-radius:9px;margin:6px 0 9px}#scaleRow input{width:19px;height:19px}#saved button{text-align:center}#map .atlas{image-rendering:pixelated}#map{background:black}#map:not(.black){background:#eef0ec}
+
+#versions{display:flex;gap:4px;margin-bottom:12px}#versions button{flex:1;font-size:12px;padding:8px 4px}
+#choices select{width:100%;padding:8px 6px;border:1px solid #c8dcd9;background:white;border-radius:8px;font-size:13px;font-weight:600}
+#choices label{font-size:11px;color:#547074;font-weight:650;letter-spacing:.6px;text-transform:uppercase;margin:10px 0 5px}
+#who{margin:5px 2px 12px;line-height:1.4}#what{font-size:13px}#counts{white-space:pre-line}
+#probe{pointer-events:none}#probe strong{font-variant-numeric:tabular-nums}
+#method p{line-height:1.48}#archiveInfo[hidden],#choices[hidden],#method[hidden]{display:none}
+@media(max-width:720px){#probe{max-width:70vw}#counts{font-size:11px}#panel{max-height:56dvh}}
 </style>
 <div id="map" class="black"></div>
-<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small>КАЗАНЬ · 09 / 2025</small><h1>Пешеходная сеть</h1></div><button id="fold" aria-label="Панель карты" aria-expanded="true">−</button></header>
-<main id="panel"><section><h2>Архивная карта</h2>
+<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp">КАЗАНЬ · 13.12.2026</small><h1>Пешеходная сеть</h1></div><button id="fold" aria-label="Панель карты" aria-expanded="true">−</button></header>
+<main id="panel"><section><div id="versions"><button id="fresh">Профили · 2026</button><button id="old">Архив · 2025</button></div>
+<div id="choices">
+<label for="walk">Как пойдёт пешеход</label>
+<select id="walk">
+<option value="all">Тротуар, край дороги и грунт</option>
+<option value="road">Тротуар и край дороги</option>
+<option value="soil">Тротуар и грунт</option>
+<option value="paved">Только тротуар</option>
+</select>
+<p id="who"></p>
+<label for="metric">Что сравниваем</label>
+<select id="metric"><option value="length">Средняя длина пути</option><option value="elbow">Индекс локтя</option><option value="reach">Доля достижимой сети</option><option value="extra">Дополнительный перепробег</option></select></div>
 <label id="scaleRow"><input id="logScale" type="checkbox" checked><b>Логарифмическая шкала</b></label>
 <div class="switch" id="saved"><button data-id="lines">Линии</button><button data-id="points">Точки</button></div>
 <p id="source"></p></section>
-<section><div class="row"><b>Средняя длина пути</b><span>км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
+<section><div class="row"><b id="what">Средняя длина пути</b><span id="unit">км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
 <section><div class="row"><label for="alpha">Непрозрачность</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="100"><div class="row"><label><input id="under" type="checkbox">Подложка</label><label><input id="labels" type="checkbox">Подписи</label></div></section>
 <section><div id="cities" class="row"><button data-place="city">Весь город</button><button data-place="center">Центр</button><button data-place="north">Московский</button></div>
 <details><summary>Что показывает карта</summary>
-<p>Архив приложения PedestrianIntensityApp. Значение узла — среднее расстояние в километрах по графу до достижимых соседей. Это не отношение к прямой и не число пешеходов. Недостижимые цели в среднее не входят.</p>
-<p>Архив создан до исправления расстояний в 2026 году. Сохранены старые единицы и топология. Линии могут включать объекты, по которым нельзя пройти. Для навигации карта не предназначена.</p>
-<p>Линии и JFreeChart показывают сохранённые цвета. Галочка переключает линейную и логарифмическую шкалы для линий и точек из журнала. У JFreeChart и автошкалы собственные шкалы. Чёрный фон сделан прозрачным. По умолчанию карта открывается на чёрном фоне. У JFreeChart удалены поля с осями. Для точек из журнала и автошкалы повторена раскраска сетки из журнала, включая сложение узлов в пикселе. При отдалении остаётся один из цветных пикселей блока.</p>
-<p>Числа под курсором взяты из журнала ближайшего узла. Цвет линии между узлами может отличаться. Нажмите на карту для фиксации значения. Повторное нажатие снимет фиксацию.</p>
-<p>Подложка из <a href="../">YOMGAQ</a>, декабрь 2026. Даты снимков различаются. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
+<div id="method">
+<p>Для каждой точки берём всю сеть первого профиля в круге радиусом 1 км. Маршрут может выходить за круг. Каждая цель представляет участок длиной до 20 м. Вклад цели пропорционален длине участка.</p>
+<p>В пределах старой карты показана длина сети по серединам интервалов. Для поиска маршрутов используется вся выгрузка. Тротуар включает пешеходные улицы, дорожки, переходы и лестницы. При явной разметке тротуара вдоль оси дороги построена виртуальная линия в 3 м от оси. Связи между сторонами создаются на отмеченных переходах. Край дороги моделируется по оси разрешённой для пешехода улицы, включая дворовые проезды.</p>
+<p>К грунту относим землю, траву, песок и грязь. Тропы path и колеи track без указанного покрытия либо с unpaved считаем предположительно грунтовыми, кроме grade1. Обычные footway без покрытия оставляем. Явно обозначенные тротуары и переходы сохраняем. Грунтовый автопроезд требует готовности идти и по грунту, и по краю дороги.</p>
+<p>Длина пути — среднее по доступным целям. Индекс локтя — среднее отношений пути к расстоянию по прямой. Значение 1,5 означает в среднем на 50% длиннее. Доля достижимой сети — процент длины всех контрольных участков в круге, до которых можно дойти. В знаменателе остаются и исключённые пути.</p>
+<p>Перепробег сравнивает маршрут с первым профилем для одних и тех же доступных пар. Потерю связи смотрите по доле достижимости. Для доли логарифмическая шкала применяется к недоступной части с добавкой 1 процентный пункт, для перепробега — с добавкой 10 м. Точки без доступных целей не окрашены. Цвет ограничен концами шкалы. Подсказка показывает значение ближайшей вершины.</p>
+<p>Источник — снимок OSM от 13.12.2026. Не все пути и ограничения описаны. Карта предназначена для сравнения моделей, не для навигации.</p></div>
+<div id="archiveInfo"><p>Архив PedestrianIntensityApp за сентябрь 2025 года. Линии сохраняют цвета исходного PNG. Точки восстановлены по журналу. В архиве возможны непешеходные пути, сложение расстояний в пикселе и ошибки единиц. Сравнивать его с новыми профилями как изменение города во времени нельзя.</p></div>
+<p>Нажмите на карту, чтобы закрепить точку и сравнить профили. Повторное нажатие снимает фиксацию.</p>
+<p>Подложка из <a href="../">YOMGAQ</a>, декабрь 2026. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
 </details></section></main></aside>
 <div id="status" role="status">Загрузка карты…</div>
 <div id="probe"><h2 id="title">Ближайший узел</h2><strong id="value">—</strong><p id="counts">Наведите курсор или нажмите на карту</p><p id="coords"></p></div>
-<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=png3"></script>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk6"></script>
 </html>
