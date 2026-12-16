@@ -18,9 +18,10 @@ const pos=(params.get('view')||'').split(',').map(Number);
 if(pos.length===3&&pos[0]>=55.39&&pos[0]<=56.18&&pos[1]>=48.38&&pos[1]<=49.82&&pos[2]>=9&&pos[2]<=19)map.setView(pos.slice(0,2),Math.round(pos[2]));else go('archive');
 const NAME=['linear','log','dots','dotslog'];
 let mode=NAME.includes(params.get('mode'))?params.get('mode'):'log',overlay,base,canvasLabels,placeCount,houseCount,labelsShown,roads=[],addresses=[],busy=0,failed=false;
-const profiles=['all','road','soil','paved'],metrics=['length','elbow','reach','extra'];
-const descriptions=['Пешеход пойдёт по тротуару, по краю автодорог и по грунту.','Пешеход пойдёт по тротуару и по краю автодорог, избегая грунта.','Пешеход пойдёт по тротуару и по грунту, избегая края автодорог.','Пешеход пойдёт только по тротуару и другим пешеходным дорожкам.'];
+const profiles=['all','road','soil','paved','cars'],metrics=['length','elbow','reach','extra'];
+const descriptions=['Пешеход пойдёт по тротуару, по правому краю автодорог и по грунту.','Пешеход пойдёт по тротуару и по правому краю автодорог, избегая грунта.','Пешеход пойдёт по тротуару и по грунту, избегая края автодорог.','Пешеход пойдёт только по тротуару и другим пешеходным дорожкам.','Только правый край проезжих автодорог по направлению линии OSM. Без тротуаров, троп и отдельных пешеходных дорожек.'];
 let legacy=params.get('walk')==='archive'||!params.has('walk')&&params.has('mode');
+if(params.get('walk')==='cars'&&!params.has('metric'))$('metric').value='reach';
 if(profiles.includes(params.get('walk')))$('walk').value=params.get('walk');
 if(metrics.includes(params.get('metric')))$('metric').value=params.get('metric');
 const profile=()=>$('walk').selectedIndex,metric=()=>$('metric').selectedIndex;
@@ -60,7 +61,7 @@ const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function pngLayer(kind){
  const m=metric(),p=profile(),old=legacy;
- const name=old?'xyz-'+kind:'w6'+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
+ const name=old?'xyz-'+kind:'w8'+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
  const headerId=m*2+Number(kind.endsWith('log'));
  const layer=new (L.GridLayer.extend({createTile(c,done){
    const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
@@ -75,11 +76,11 @@ function pngLayer(kind){
     if(overlay!==this){img.src=TRANSPARENT;return}
     let parts=[bytes];
     if(!old){
-     const palette=await memo(packs,'w6palette.bin',10,()=>read('w6palette.bin'));
+     const palette=await memo(packs,'w8palette.bin',10,()=>read('w8palette.bin'));
      if(overlay!==this){img.src=TRANSPARENT;return}
      const len=palette.byteLength/8;
      const header=new Uint8Array(palette,len*headerId,len);
-     parts=[p===0&&m===3?await memo(packs,'w6zero.bin',10,()=>read('w6zero.bin')):header,bytes];
+     parts=[p===0&&m===3?await memo(packs,'w8zero.bin',10,()=>read('w8zero.bin')):header,bytes];
     }
     url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));img.src=url;
    })().catch(e=>{report(e);done(e,img)});
@@ -106,7 +107,7 @@ function select(kind){
  if(!legacy){
   const p=profile(),m=metric();
   $('who').textContent=descriptions[p];
-  $('source').textContent='В границах архива · '+fmt([7725,6199,2910,1450][p])+' км · круг 1 км';
+  $('source').textContent='В границах архива · '+fmt([7714,6190,2900,1440,4550][p])+' км · круг 1 км';
   const lo=[.3,1,0,0][m],hi=[3,5,100,1000][m],offset=[0,0,1,10][m];
   const ticks=Array.from({length:5},(_,i)=>{
    const a=i/4,v=log?(lo+offset)*((hi+offset)/(lo+offset))**a-offset:lo+(hi-lo)*a;
@@ -114,6 +115,7 @@ function select(kind){
   });
   $('ticks').innerHTML=ticks.map(n=>'<span>'+n+'</span>').join('');
   $('note').textContent=['Среднее по доступным целям. Красный — длиннее путь.','Путь по сети / по прямой. Чем краснее, тем больше обход.','Доля сети первого профиля, до которой можно дойти. Красный — ниже доступность.','Лишний путь к общим целям относительно первого профиля.'][m];
+  if(p===4&&m===0)$('note').textContent='Среднее только по доступным целям. Короткий путь может означать, что участок изолирован. Проверьте долю достижимой сети.';
   if(p===0&&m===3)$('note').textContent='Это исходный профиль. Дополнительный путь равен нулю.';
  }
  overlay=pngLayer(kind);
@@ -179,7 +181,7 @@ $('metric').onchange=()=>refresh();
 const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,color:'#112930',weight:2,interactive:false});
 async function nearest(ll,request){
  const z=map.getZoom(),{x,y}=map.project(ll,19),r=18*2**(19-z);
- const old=legacy,name=old?'hover-':'w6h-',idx=await index(name),selected=profile();
+ const old=legacy,name=old?'hover-':'w8h-',idx=await index(name),selected=profile();
  let best=r*r,p;const work=[];
  for(let i=Math.floor((x-r)/4096);i<=Math.floor((x+r)/4096);i++)for(let j=Math.floor((y-r)/4096);j<=Math.floor((y+r)/4096);j++){
   const entry=idx[i+'/'+j];if(!entry)continue;
@@ -192,7 +194,7 @@ async function nearest(ll,request){
   const bytes=await block(name,entry,hoverCache,6);
   const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(!old){
-   for(let k=0;k<v.byteLength;k+=40){
+   for(let k=0;k<v.byteLength;k+=48){
     const px=i*4096+v.getUint16(k),py=j*4096+v.getUint16(k+2),d=(px-x)**2+(py-y)**2;
     if(d>=best||v.getUint16(k+8+8*selected)===65535)continue;
     best=d;
@@ -221,7 +223,7 @@ function probe(p){
  if(!legacy){
   const vals=p?.vals[profile()],m=metric();
   $('value').textContent='—';
-  $('counts').textContent=legacy&&p?'Точка вне сети этого профиля':'Наведите курсор или нажмите на карту';
+  $('counts').textContent=p?'Точка вне сети этого профиля':'Наведите курсор или нажмите на карту';
   if(vals){
    const [km,k,c,extra]=vals;
    const labels=[fmt(km)+' км',fmt(k)+' ×',c==null?'—':fmt(c)+' %','+'+fmt(extra)+' м'];
