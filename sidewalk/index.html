@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Казань · Пешеходная сеть 2025</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
+aside,#status,#probe{position:fixed;z-index:1000;background:#fff;border-radius:16px;box-shadow:0 3px 22px #0c354127,0 0 0 1px #14363713}
+aside{top:18px;left:18px;width:322px;overflow:hidden}header{padding:15px 18px;background:#113439;color:white;display:flex;align-items:center;gap:12px}
+header small{color:#92e5c3;font-size:10px;font-weight:700;letter-spacing:1.8px}h1{font-size:18px;line-height:1.25;margin:2px 0}button,a,input{cursor:pointer}button,select,input{font:inherit;color:inherit;accent-color:#007764}button{border:0;border-radius:9px;padding:7px 10px;background:#edf2f0;font-size:13px;font-weight:570}button:hover{background:#d9eae4}button[aria-pressed=true]{color:#fff;background:#006858}header button{margin-left:auto;color:white;background:#ffffff17;font-size:20px;line-height:1}header button:hover{background:#ffffff28}
+main{padding:15px 17px;max-height:calc(100dvh - 116px);overflow:auto}h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;margin:0 0 7px;color:#547074}section+section{border-top:1px solid #e3eae7;margin-top:13px;padding-top:13px}.row,label{display:flex;align-items:center;gap:7px}.row{justify-content:space-between}.switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}.switch button{text-align:left;min-height:38px}#archive,#auto{grid-column:span 2}#archive:after{content:'JFreeChart';float:right;opacity:.75;font-size:11px}p{color:#50656c;font-size:12px;margin:8px 0 0}#bar{height:8px;background:linear-gradient(90deg,blue,cyan,lime,yellow,red);border-radius:6px;margin:10px 0 4px}.ticks{font:12px ui-monospace,monospace;color:#435864}
+input[type=range]{width:100%;margin:10px 0}input[type=checkbox]{width:16px;height:16px;margin:0}label{font-size:13px}#cities button{font-size:12px;padding:7px 8px}details{font-size:12px;margin-top:12px;color:#49616a}summary{cursor:pointer;font-weight:600}a{color:#006858}
+#probe{right:18px;bottom:32px;width:264px;padding:13px 16px;pointer-events:none}#probe strong{font-size:23px;letter-spacing:-.6px}#probe p{margin:3px 0}#status{top:16px;left:55%;transform:translateX(-50%);padding:9px 15px;font-size:12px;background:#113439;color:white;max-width:50vw}#status:empty{display:none}
+.leaflet-control-zoom{border:0!important;box-shadow:0 1px 7px #10232338;border-radius:10px!important;overflow:hidden;margin:18px!important}.leaflet-control-zoom a{width:36px!important;height:36px!important;line-height:36px!important}
+@media(max-width:720px){aside{top:9px;left:9px;width:min(320px,calc(100vw - 74px))}header{padding:9px 12px;gap:8px}h1{font-size:16px}main{padding:12px;max-height:56dvh}#probe{right:9px;bottom:28px;width:225px;padding:9px 12px}#probe strong{font-size:16px}#probe p{font-size:11px}#status{top:auto;bottom:148px;left:50%;max-width:82vw}.leaflet-control-attribution{font-size:9px!important}}
+</style>
+<div id="map"></div>
+<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small>КАЗАНЬ · 09 / 2025</small><h1>Пешеходная сеть</h1></div><button id="fold" aria-label="Панель карты" aria-expanded="true">−</button></header>
+<main id="panel"><section><h2>Архив · линии и точки</h2><div class="switch" id="saved">
+<button data-id="linear">Линии · лин.</button><button data-id="log">Линии · лог.</button><button id="archive" data-id="chart">Точки · архив</button></div>
+<p>Исходные PNG, 20 000 × 20 000 пикселей</p></section>
+<section><h2>Точки из журнала</h2><div class="switch"><button data-id="dots">Точки · лин.</button><button data-id="dotslog">Точки · лог.</button><button id="auto" data-id="auto">Точки · автошкала</button></div><p>250 285 узлов · значения округлены до 0,001</p></section>
+<section><div class="row"><b>Средняя длина пути</b><span>км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
+<section><div class="row"><label for="alpha">Непрозрачность</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="82"><div class="row"><label><input id="under" type="checkbox" checked>Подложка</label><label><input id="labels" type="checkbox" checked>Подписи</label></div></section>
+<section><div id="cities" class="row"><button data-place="city">Весь город</button><button data-place="center">Центр</button><button data-place="north">Московский</button></div>
+<details><summary>Что показывает карта</summary>
+<p>Архив приложения PedestrianIntensityApp. Значение узла — среднее расстояние в километрах по графу до достижимых соседей. Это не отношение к прямой и не число пешеходов. Недостижимые цели в среднее не входят.</p>
+<p>Архив создан до исправления расстояний в 2026 году. Сохранены старые единицы и топология. Линии могут включать объекты, по которым нельзя пройти. Для навигации карта не предназначена.</p>
+<p>Первые три режима показывают сохранённые цвета. Чёрный фон сделан прозрачным. Отключите подложку и подписи, установите 100% для просмотра на чёрном. У JFreeChart удалены поля с осями. Для трёх других режимов повторена раскраска сетки из журнала, включая сложение узлов в пикселе. При отдалении остаётся один из цветных пикселей блока.</p>
+<p>Числа под курсором взяты из журнала ближайшего узла. Цвет линии между узлами может отличаться. Нажмите на карту для фиксации значения. Повторное нажатие снимет фиксацию.</p>
+<p>Подложка из <a href="../">YOMGAQ</a>, декабрь 2026. Даты снимков различаются. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
+</details></section></main></aside>
+<div id="status" role="status">Загрузка карты…</div>
+<div id="probe"><h2 id="title">Ближайший узел</h2><strong id="value">—</strong><p id="counts">Наведите курсор или нажмите на карту</p><p id="coords"></p></div>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js"></script>
+</html>
