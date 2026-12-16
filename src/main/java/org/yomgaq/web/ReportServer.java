@@ -157,7 +157,7 @@ public final class ReportServer {
                 case "/api/layer" -> sendJson(exchange, 200, layer(query));
                 case "/api/route" -> sendJson(exchange, 200, route(query));
                 case "/api/repair-priority" -> {
-                    var data=wms().priorities();
+                    var data="flats".equals(query.get("weight")) ? wms().weighted() : wms().priorities();
                     if(data==null) sendJson(exchange,404,Map.of("message","Для этого отчёта выполните команду priorities и перезапустите сервер."));
                     else sendJson(exchange,200,data);
                 }

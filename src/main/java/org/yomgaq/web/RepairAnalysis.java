@@ -184,6 +184,12 @@ public final class RepairAnalysis {
 
   public static Result compute(
       Graph graph, Map<String, Integer> doors, JsonNode prices, String dataset) {
+    return compute(graph, doors, prices, dataset, null);
+  }
+
+  // Preserve the origin until aggregation so a new household census needs no routing run.
+  static Result compute(Graph graph, Map<String, Integer> doors, JsonNode prices,
+      String dataset, java.io.DataOutputStream contributions) {
     var segments = segments(graph, doors, prices);
     var engine = new RasterAnalysisEngine(graph, doors);
     int[] comp = engine.network(Profile.POTENTIAL, false).componentByVertex();
@@ -286,7 +292,24 @@ public final class RepairAnalysis {
     long pairs = 0, compared = 0;
     double sum = 0;
     var total = new TreeMap<Integer, Effect>();
+    int rowIndex = 0;
     for (var c : results) {
+      if (contributions != null) {
+        try {
+          contributions.writeUTF(windows.get(rowIndex++).source());
+          contributions.writeInt(c.effects.size());
+          for (var entry : new TreeMap<>(c.effects).entrySet()) {
+            var effect = entry.getValue();
+            contributions.writeUTF(segments.get(entry.getKey()).id);
+            contributions.writeLong(effect.restored);
+            contributions.writeLong(effect.improved);
+            contributions.writeDouble(effect.before);
+            contributions.writeDouble(effect.after);
+          }
+        } catch (java.io.IOException ex) {
+          throw new java.io.UncheckedIOException(ex);
+        }
+      }
       pairs += c.pairs;
       compared += c.compared;
       sum += c.sum;
@@ -341,7 +364,10 @@ public final class RepairAnalysis {
     var server = new ReportServer(report);
     var pool = new ForkJoinPool(Math.min(5, Runtime.getRuntime().availableProcessors()));
     Result result;
-    try {
+    try (var out = args.length < 4 ? null : new java.io.DataOutputStream(
+        new java.io.BufferedOutputStream(new java.util.zip.GZIPOutputStream(
+            Files.newOutputStream(Path.of(args[3])))))) {
+      if (out != null) out.writeUTF("origins-v1/" + RasterTileService.fingerprint(report));
       result =
           pool.submit(
                   () ->
@@ -349,8 +375,9 @@ public final class RepairAnalysis {
                           server.graph,
                           server.entrances,
                           JSON.readTree(Path.of(args[1]).toFile()),
-                          RasterTileService.fingerprint(report)))
+                          RasterTileService.fingerprint(report), out))
               .get();
+      if (out != null) out.writeUTF("");
     } finally {
       pool.shutdown();
     }

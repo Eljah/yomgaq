@@ -193,6 +193,7 @@ public final class StaticMap {
       webLabels = compressed(metricData);
       catalog = JSON.writeValueAsString(index);
     }
+    var weights = RepairLayer.residents(report,data);
     var properties = compressed(details);
     var addresses = compressed(extra.get("addresses"));
     var geo = new ByteArrayOutputStream();
@@ -240,7 +241,8 @@ public final class StaticMap {
     for (Path output : pages == null ? List.of(dest) : List.of(dest, pages.resolve("index.html"))) {
       Path folder = output.equals(dest) ? null : pages;
       String page =
-          html.replace("@@CATALOG@@", folder == null ? "null" : catalog)
+          html.replace("@@RESIDENTS@@", weights == null ? "" : asset(folder, "residents", compressed(weights)))
+              .replace("@@CATALOG@@", folder == null ? "null" : catalog)
               .replace("@@METRIC@@", asset(folder, "metrics", folder == null ? labels : webLabels))
               .replace("@@GEOMETRY@@", asset(folder, "base", geo.toByteArray()))
               .replace("@@PATHS@@", asset(folder, "paths", paths.toByteArray()))

@@ -14,6 +14,8 @@ main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{
 .row{justify-content:space-between;font-size:12px;margin:10px 0 5px}.row input{width:52%}small,.hint,.row{color:#586f6b}small,.hint{font-size:12px}.hint{margin:6px 0}section{border-top:1px solid #dce6df;padding-top:13px;margin-top:13px}
 #ramp{height:6px;border-radius:6px;background:linear-gradient(90deg,#c73734,#ebc230,#25975c)}#scale{display:flex;justify-content:space-between;font-size:11px;margin-top:3px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;margin:10px 0}.keys span:before{content:'';display:inline-block;border-radius:50%;background:var(--c);width:9px;height:9px;margin-right:6px}
+#weightMode:not([hidden]){display:flex;margin-top:8px;background:#edf5f1;padding:8px;border-radius:8px;font-size:13px}
+#weightMode[hidden]{display:none}.scoreBox{background:#eff5f3;border-radius:8px;padding:7px;margin:6px 0}.scoreBox div{display:flex;justify-content:space-between;gap:8px}
 #repairs select{font-size:12px}.foot{font-size:11px;color:#617570;display:flex;justify-content:space-between}a{color:#09695a}
 .pin{display:grid;place-items:center;color:white;font:bold 12px Arial;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #293441,0 2px 4px #0003;background:var(--pin)}
 #status{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:1000;background:#103f3c;color:white;border-radius:20px;padding:8px 14px;max-width:90%;font-size:12px}#status:empty{display:none}
@@ -84,7 +86,9 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 <section class="layers"><label><input id="objects" type="checkbox"><strong data-t="objects"></strong></label><small id="objKey" hidden></small>
 <label><input id="joined" type="checkbox"><strong data-t="joined"></strong></label><small id="busKey" hidden></small></section>
 <section><label><input id="priority" disabled type="checkbox"><strong data-t="priority"></strong></label>
-<div id="repairs" hidden><div class="keys"><span style="--c:#ab1252" data-t="first"></span><span style="--c:#e96219">11–50</span><span style="--c:#e4ad20" data-t="others"></span><span style="--c:#2362ce" data-t="newlinks"></span></div>
+<div id="repairs" hidden>
+<label id="weightMode" hidden><input type="checkbox" id="flats"><b data-t="byFlats"></b></label>
+<div class="hint" id="flatCoverage" hidden></div><div class="keys"><span style="--c:#ab1252" data-t="first"></span><span style="--c:#e96219">11–50</span><span style="--c:#e4ad20" data-t="others"></span><span style="--c:#2362ce" data-t="newlinks"></span></div>
 <select id="choose"></select><div id="compare" hidden></div><p class="hint" data-t="method"></p></div></section>
 <section><small data-t="note"></small><div class="foot"><a href="https://github.com/Eljah/yomgaq/blob/main/static-map/README.md" target="_blank" rel="noopener" data-t="docs"></a><a href="https://github.com/Eljah/yomgaq" target="_blank" rel="noopener">GitHub ↗</a></div></section>
 </main></aside>
@@ -94,6 +98,15 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 <script>
 'use strict';
 const words={
+byFlats:['Фатирлар санын исәпкә алу','Учитывать число квартир','Weight by apartment count'],
+networkRank:['Челтәр буенча','По сети','Network'],
+flatRank:['Фатирлар буенча','По квартирам','Apartments'],
+flatCoverage:['Авырлыгы билгеле керү урыннары','Входы с известным весом','Entrances with known weight'],
+flatCount:['Фатирлар','Квартиры','Apartments'],
+flatShare:['Керү урынының өлеше','Вес входа','Entrance weight'],
+noWeight:['Мәгълүмат җитми','Недостаточно данных','Insufficient data'],
+explainWeight:['Һәр фатирның өлеше бертигез. Мәгълүмат булмаган керү урыннарыннан башланган юллар исәпкә керми.','У каждой квартиры одинаковый вес. Пути от входов без данных пропущены.','Each apartment counts equally. Routes from entrances without data are omitted.'],
+
 city:['Казан','Казань','Kazan'],subtitle:['Киртәсез мохит','Доступность городской среды','Urban accessibility'],
 layer:['Карта катламы','Слой карты','Map layer'],foot:['Җәяү барып җитү','Связность пешком','On foot'],bus:['Җәяү һәм транспортта','Пешком и транспорт','Walking and transit'],
 walk:['Коляска / җәяү','Коляска / пешком','Wheelchair / walk'],air:['Коляска / турыдан','Коляска / прямая','Wheelchair / direct'],
@@ -249,26 +262,49 @@ map.on('movestart zoomstart',()=>{hideProbe();resetReadout()});
 map.on('popupopen',hideProbe);
 window.addEventListener('blur',hideProbe);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideProbe();resetReadout()}});
+let residents=null, ranked=data.points;
+function updateRanking(){
+ const weighted=residents&&el('flats').checked;
+ ranked=weighted?residents.points.map((q,i)=>({...data.points[q.networkRank-1],rank:i+1})):data.points;
+ el('flatCoverage').hidden=!weighted;
+ if(weighted)el('flatCoverage').textContent=t('flatCoverage')+' · '+fmt(residents.known)+' / '+fmt(residents.doors)+' · '+t('flatCount')+' · '+fmt(residents.flats)+'. '+t('explainWeight');
+}
+function summaryScores(p){
+ if(!residents)return '';
+ const q=residents.byId.get(p.id),base=data.points[q.networkRank-1];
+ const value=(r,n)=>'№ '+r+' · '+fmt(n);
+ const network=value(base.rank,base.restored?base.restored/base.cost:base.score);
+ const weighted=q.improved||q.restored?value(q.rank,q.restored?q.restored/p.cost:q.score):t('noWeight');
+ return '<div class="scoreBox"><div>'+t('networkRank')+'<b>'+network+'</b></div><div>'+t('flatRank')+'<b>'+weighted+'</b></div></div>';
+}
+el('flats').onchange=()=>{
+ const id=ranked[Number(el('choose').value)-1]?.id;
+ map.closePopup();clearRepair();rebuildSites();
+ if(id)showSite(ranked.find(p=>p.id===id));
+};
 function showSite(p){
- if(!details){el('choose').value=p.rank;loadDetails().then(()=>{if(details&&el('priority').checked&&el('choose').value==p.rank)showSite(p)});return}
+ if(!details){el('choose').value=p.rank;loadDetails().then(()=>{if(details&&ranked[p.rank-1]===p&&el('priority').checked&&el('choose').value==p.rank)showSite(p)});return}
  if(mobile())fold(true);
  chooseRepair(p);
- const desc=p.improved?t('improved')+' · '+fmt(p.improved)+'<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b><br>'+t('gain')+' · '+fmt(p.score):t('restored')+' · '+fmt(p.restored);
- const pop=popup([p.lat,p.lon],'<h3>№ '+p.rank+' · '+t(p.kind)+'</h3>'+fmt(p.length)+' '+t('meter')+' · '+fmt(p.cost)+' '+t('unit')+'<p>'+desc+'</p><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/'+p.way+'">OSM '+p.way+'</a>'+(mobile()?'<p><button class="mobileGraph">'+t('graph')+'</button></p>':''));
+ const q=el('flats').checked&&residents?.byId.get(p.id);
+ const desc=q?(q.improved?t('flatRank')+' · <b>'+fmt(q.before)+' → '+fmt(q.after)+'</b>':q.restored?t('restored')+' × w · '+fmt(q.restored):t('noWeight')):p.improved?t('improved')+' · '+fmt(p.improved)+'<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b><br>'+t('gain')+' · '+fmt(p.score):t('restored')+' · '+fmt(p.restored);
+ const pop=popup([p.lat,p.lon],'<h3>№ '+p.rank+' · '+t(p.kind)+'</h3>'+fmt(p.length)+' '+t('meter')+' · '+fmt(p.cost)+' '+t('unit')+'<p>'+desc+'</p>'+summaryScores(p)+'<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/'+p.way+'">OSM '+p.way+'</a>'+(mobile()?'<p><button class="mobileGraph">'+t('graph')+'</button></p>':''));
  el('choose').value=p.rank;
  if(mobile())pop.getElement().querySelector('.mobileGraph').onclick=()=>viewGraph('after');
 }
 function rebuildSites(){
- priorityPins.clearLayers();el('choose').replaceChildren(new Option(t('choose'),''));
- for(const p of data.points){
+ updateRanking();priorityPins.clearLayers();el('choose').replaceChildren(new Option(t('choose'),''));
+ for(const p of ranked){
+  const q=el('flats').checked&&residents?.byId.get(p.id);
+  const metric=q?(q.restored?'+'+fmt(q.restored):q.improved?fmt(q.score):t('noWeight')):(p.restored?'+'+p.restored:fmt(p.score));
   const r=p.rank,size=p.restored?11:r<=10?25:r<=50?16:10,color=p.restored?'#2362ce':r<=10?'#ab1252':r<=50?'#e96219':'#f8be35';
   const text='№ '+r+' · '+t(p.kind);
   const icon=L.divIcon({className:'',iconSize:[size,size],html:'<div class="pin" style="width:'+size+'px;height:'+size+'px;--pin:'+color+'">'+(r<=10?r:'')+'</div>'});
   pins[r]=L.marker([p.lat,p.lon],{icon,title:text,zIndexOffset:(data.points.length-r)*30,keyboard:r<=10}).on('click',()=>showSite(p)).addTo(priorityPins);
-  el('choose').add(new Option(text+' · '+(p.restored?'+'+p.restored:fmt(p.score)),r));
+  el('choose').add(new Option(text+' · '+metric,r));
  }
 }
-el('choose').onchange=()=>{let p=data.points[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
+el('choose').onchange=()=>{let p=ranked[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
 el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on){loadDetails();priorityPins.addTo(map);}else {clearRepair();priorityPins.remove()}};
 function translate(){
  document.documentElement.lang=lang;document.title='YOMGAQ · '+t('city');
@@ -634,9 +670,24 @@ function optional(load,reset){
  active++;message();
  return load().catch(e=>{console.error(e);reset();failed=true}).finally(()=>{active--;message()});
 }
+async function loadResidents(){
+ const src='@@RESIDENTS@@';
+ if(!src)return null;
+ try{
+  const r=await readJSON(src);
+  if(r.dataset!==data.dataset||r.points.length!==data.points.length||r.points.some(p=>data.points[p.networkRank-1]?.id!==p.id))throw Error('Repair data mismatch');
+  return r;
+ }catch(e){console.error(e);failed=true;return null}
+}
 function loadDetails(){
  return detailTask??=optional(async()=>{
-  details=await readJSON('@@DETAILS@@');
+  const [cards,weights]=await Promise.all([readJSON('@@DETAILS@@'),loadResidents()]);
+  details=cards;
+  if(weights){
+   residents=weights;
+   residents.byId=new Map(weights.points.map((p,i)=>[p.id,{...p,rank:i+1}]));
+   el('weightMode').hidden=false;
+  }
   refreshObjects();drawOpenExamples();
  },()=>detailTask=null);
 }
@@ -671,7 +722,13 @@ if(params.get('guide')==='1')openGuide();
  guideBase=groups;baseReady=true;loadZoomData();drawOpenExamples();el("priority").disabled=false;
  for(const key of ['objects','joined'])if(params.has(key))el(key).checked=params.get(key)==='1';
  refresh();paintLabels();
- const repair=data.points[Number(params.get('repair'))-1];
+ if(params.get('weight')==='flats'){
+  await loadDetails();
+  if(!residents){failed=true;message();return}
+  el('flats').checked=true;rebuildSites();
+  el('priority').checked=true;el('priority').onchange();
+ }
+ const repair=ranked[Number(params.get('repair'))-1];
  if(repair||el('objects').checked||el('joined').checked){
   await loadDetails();if(!details)return;
  }

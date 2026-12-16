@@ -107,12 +107,16 @@
   map.createPane('repair'); map.getPane('repair').style.cssText = 'z-index:420;pointer-events:none';
   const repairs = L.tileLayer.wms('/wms', {layers:'repair_priority', version:'1.3.0', format:'image/png', transparent:true, crs:L.CRS.EPSG3857, pane:'repair', minZoom:9, maxZoom:19, noWrap:true});
   const repairKinds = {kerb:'Бордюр',width:'Ширина прохода',steps:'Лестница',incline:'Уклон',surface:'Покрытие',unknown:'Причина требует проверки'};
-  let repairData, repairPopup;
+  let repairData, repairPopup, requestId=0;
+  $('#residentMode').onchange=()=>$('#showRepairs').onchange();
   const decimal = v => Number(v).toLocaleString('ru-RU',{maximumFractionDigits:3});
   function showRepair(p, fly) {
     const point = [p.lat,p.lon];
     if (fly) map.setView(point,17);
-    const gain = p.improved ? '<p>Средний индекс для '+p.improved+' улучшенных направленных пар<br><strong>'+ratio(p.before)+' → '+ratio(p.after)+'</strong></p><p>Суммарное снижение '+decimal(p.score*p.cost)+'<br>Эффект / затраты <strong>'+decimal(p.score)+'</strong></p>' :
+    const q=p.resident;
+    const gain = q ? '<p>По сети № '+p.networkRank+' · по квартирам № '+p.rank+'</p>'+
+      (q.improved?'<p>Взвешенный индекс '+ratio(q.before)+' → '+ratio(q.after)+'<br>Эффект / затраты '+decimal(q.score)+'</p>':
+      q.restored?'<p>Новые связи с учётом квартир / затраты '+decimal(q.restored/p.cost)+'</p>':'<p>Недостаточно данных</p>') : p.improved ? '<p>Средний индекс для '+p.improved+' улучшенных направленных пар<br><strong>'+ratio(p.before)+' → '+ratio(p.after)+'</strong></p><p>Суммарное снижение '+decimal(p.score*p.cost)+'<br>Эффект / затраты <strong>'+decimal(p.score)+'</strong></p>' :
       '<p>Впервые доступны <strong>'+p.restored+'</strong> направленных пар. До ремонта индекс не определён.</p>';
     const osm='https://www.openstreetmap.org/way/'+Number(p.way);
     repairPopup=L.popup({maxWidth:300}).setLatLng(point).setContent('<strong>№ '+p.rank+' · '+esc(repairKinds[p.kind])+'</strong><br>'+metres(p.length)+' · '+decimal(p.cost)+' усл. ед.'+gain+
@@ -120,19 +124,24 @@
     $('#repairSelect').value=String(p.rank);
   }
   $('#showRepairs').onchange=async function(){
+    const token=++requestId,weighted=$('#residentMode').checked;
+    map.removeLayer(repairs);if(repairPopup)map.closePopup(repairPopup);
+    $('#repairSelect').length=1;
     $('#repairInfo').hidden=!this.checked;
     if(!this.checked){map.removeLayer(repairs);if(repairPopup)map.closePopup(repairPopup);return;}
     setText('#repairCount','Загрузка рейтинга…');
     try {
-      repairData ??= await api('/api/repair-priority');
-      if(!this.checked)return;
+      const response=await api('/api/repair-priority'+(weighted?'?weight=flats':''));
+      if(token!==requestId||!this.checked)return;
+      repairData=response;
+      repairs.setParams({layers:weighted?'repair_priority_flats':'repair_priority'},true);
       const select=$('#repairSelect');
       select.length=1;
-      for(const p of repairData.points) select.add(new Option('№ '+p.rank+' · '+repairKinds[p.kind]+' · '+(p.restored?'+'+p.restored+' пар':decimal(p.score)),p.rank));
+      for(const p of repairData.points) select.add(new Option('№ '+p.rank+' · '+repairKinds[p.kind]+' · '+(p.resident&&!p.resident.improved&&!p.resident.restored?'Недостаточно данных':p.restored?'+'+decimal(p.resident?.restored??p.restored):decimal(p.score)),p.rank));
       const improved=repairData.points.filter(p=>p.improved).length;
       setText('#repairCount', improved+' участков сокращают путь, ещё '+(repairData.points.length-improved)+' восстанавливают связь.');
       repairs.addTo(map);
-    }catch(e){setText('#repairCount',e.message);}
+    }catch(e){if(token===requestId)setText('#repairCount',e.message);}
   };
   repairs.on('tileerror',()=>setText('#repairCount','Не удалось загрузить часть слоя WMS.'));
   $('#repairSelect').onchange=function(){if(this.value)showRepair(repairData.points[Number(this.value)-1],true);};

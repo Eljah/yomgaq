@@ -57,6 +57,8 @@
         <section class="repair-panel">
           <label class="layer-row"><span>Где устранить разрывы в первую очередь<small>Дополнительный слой WMS</small></span><input type="checkbox" id="showRepairs"><i class="switch" aria-hidden="true"></i></label>
           <div id="repairInfo" hidden>
+            <label><input id="residentMode" type="checkbox"> Учитывать число квартир</label>
+            <small>Вес отправления равен числу квартир в доме, делённому на число входов. Входы без сведений остаются целями поездок.</small>
             <p class="muted compact">Сумма снижений индекса «коляска / пешком» на единицу условных затрат. Фиксированный расчёт POTENTIAL, радиус 2 км от каждого входа.</p>
             <div class="repair-key"><span>1–10</span><span>11–50</span><span>Остальные</span><span>Новые связи</span></div>
             <p id="repairCount" class="compact" role="status"></p>

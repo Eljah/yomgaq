@@ -20,8 +20,9 @@ import java.util.Map;
 public final class WmsService {
     public record Response(int status, String contentType, byte[] body, boolean cacheable) { }
     public record MapRequest(String version, String crs, Envelope bounds, Envelope mercatorBounds,
-                             int width, int height, boolean repairs, boolean transparent) { }
-    private final JsonNode priorities;
+                             int width, int height, boolean repairs, boolean transparent, boolean flats) { }
+    private final JsonNode priorities, weighted;
+    public JsonNode weighted(){return weighted;}
     public JsonNode priorities(){return priorities;}
     private final Path directory;
     private final Envelope geographicBounds;
@@ -31,6 +32,10 @@ public final class WmsService {
     public WmsService(Path directory) throws IOException {
         this.directory = directory;
         priorities = RepairLayer.read(directory);
+        JsonNode extra = null;
+        try { extra = RepairLayer.weighted(priorities,RepairLayer.residents(directory,priorities)); }
+        catch (IOException | IllegalArgumentException ex) { System.err.println("Cannot load apartment ranking: "+ex); }
+        weighted = extra;
         geographicBounds = new Envelope();
         Path city = directory.resolve("city.geojson");
         if (Files.isRegularFile(city)) extend(new ObjectMapper().readTree(city.toFile()), geographicBounds);
@@ -51,8 +56,9 @@ public final class WmsService {
             byte[] result;
             synchronized (maps) { result = maps.get(spec); }
             if (result == null) {
-                if(spec.repairs() && priorities == null) throw new IllegalArgumentException("Run priorities for this report first");
-                result = spec.repairs() ? RepairLayer.render(priorities,spec.mercatorBounds(),spec.width(),spec.height(),spec.transparent()) : renderer().render(spec.mercatorBounds(), spec.width(), spec.height());
+                JsonNode selected = spec.flats() ? weighted : priorities;
+                if(spec.repairs() && selected == null) throw new IllegalArgumentException("Run priorities for this report first");
+                result = spec.repairs() ? RepairLayer.render(selected,spec.mercatorBounds(),spec.width(),spec.height(),spec.transparent()) : renderer().render(spec.mercatorBounds(), spec.width(), spec.height());
                 if (!spec.crs().equals("EPSG:3857")) result = geographicImage(result, spec);
                 synchronized (maps) {
                     maps.put(spec, result);
@@ -87,7 +93,8 @@ public final class WmsService {
     /** 1.3.0 EPSG:4326 uses latitude,longitude; 1.1.1 and CRS:84 use longitude,latitude. */
     public static MapRequest parseMap(Map<String, String> query) {
         String version = query.getOrDefault("VERSION", "1.3.0"); validateVersion(version);
-        boolean repairs="repair_priority".equals(query.get("LAYERS"));
+        boolean flats="repair_priority_flats".equals(query.get("LAYERS"));
+        boolean repairs=flats || "repair_priority".equals(query.get("LAYERS"));
         if (!repairs && !"osm_technical".equals(query.get("LAYERS"))) throw new IllegalArgumentException("Unknown WMS layer");
         if (!query.getOrDefault("STYLES", "").isEmpty() && !query.get("STYLES").equals(repairs?"priority":"technical")) throw new IllegalArgumentException("Unknown map style");
         if (!query.getOrDefault("FORMAT", "image/png").equalsIgnoreCase("image/png")) throw new IllegalArgumentException("FORMAT must be image/png");
@@ -117,7 +124,7 @@ public final class WmsService {
             Coordinate low = WebMercator.project(bounds.getMinX(), bounds.getMinY()), high = WebMercator.project(bounds.getMaxX(), bounds.getMaxY());
             projected = new Envelope(low.x, high.x, low.y, high.y);
         }
-        return new MapRequest(version, crs, bounds, projected, width, height, repairs, transparent);
+        return new MapRequest(version, crs, bounds, projected, width, height, repairs, transparent, flats);
     }
 
     private static byte[] geographicImage(byte[] mercator, MapRequest spec) throws IOException {
@@ -143,6 +150,8 @@ public final class WmsService {
         String geographic = old ? "<LatLonBoundingBox minx=\"" + geographicBounds.getMinX() + "\" miny=\"" + geographicBounds.getMinY() + "\" maxx=\"" + geographicBounds.getMaxX() + "\" maxy=\"" + geographicBounds.getMaxY() + "\"/>" : "<EX_GeographicBoundingBox><westBoundLongitude>" + geographicBounds.getMinX() + "</westBoundLongitude><eastBoundLongitude>" + geographicBounds.getMaxX() + "</eastBoundLongitude><southBoundLatitude>" + geographicBounds.getMinY() + "</southBoundLatitude><northBoundLatitude>" + geographicBounds.getMaxY() + "</northBoundLatitude></EX_GeographicBoundingBox>";
         Coordinate low = WebMercator.project(geographicBounds.getMinX(), geographicBounds.getMinY()), high = WebMercator.project(geographicBounds.getMaxX(), geographicBounds.getMaxY());
         String overlay = priorities==null ? "" : "<Layer queryable=\"0\"><Name>repair_priority</Name><Title>Приоритет устранения разрывов</Title><Abstract>Казань, POTENTIAL, радиус 2 км от каждого входа. Снижение индекса к ходьбе на единицу затрат.</Abstract><Style><Name>priority</Name><Title>Рейтинг и новые связи</Title></Style></Layer>";
+        if (weighted != null) overlay += overlay.replace("repair_priority","repair_priority_flats")
+            .replace("устранения разрывов","с учётом квартир").replace("Снижение индекса","Взвешенное по квартирам снижение индекса");
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + start + "<Service><Name>WMS</Name><Title>Yomgaq — OSM technical map, Kazan</Title><Abstract>Local OSM snapshot. Buildings, highways, footways, rail, water and land use. OSM data © OpenStreetMap contributors, ODbL 1.0. Missing data is not proof of accessibility.</Abstract>" + endpoint + "<Fees>none</Fees><AccessConstraints>OSM data: ODbL 1.0</AccessConstraints>" + (old ? "" : "<MaxWidth>2048</MaxWidth><MaxHeight>2048</MaxHeight>") + "</Service><Capability><Request><GetCapabilities><Format>" + (old ? "application/vnd.ogc.wms_xml" : "text/xml") + "</Format>" + dcp + "</GetCapabilities><GetMap><Format>image/png</Format>" + dcp + "</GetMap></Request><Exception><Format>" + (old ? "application/vnd.ogc.se_xml" : "XML") + "</Format></Exception><Layer queryable=\"0\"><Title>Yomgaq — Казань</Title><" + crsTag + ">EPSG:3857</" + crsTag + "><" + crsTag + ">EPSG:4326</" + crsTag + "><" + crsTag + ">CRS:84</" + crsTag + ">" + geographic + "<BoundingBox " + crsTag + "=\"EPSG:3857\" minx=\"" + low.x + "\" miny=\"" + low.y + "\" maxx=\"" + high.x + "\" maxy=\"" + high.y + "\"/><Attribution><Title>© OpenStreetMap contributors — ODbL 1.0</Title><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:type=\"simple\" xlink:href=\"https://www.openstreetmap.org/copyright\"/></Attribution><Layer queryable=\"0\"><Name>osm_technical</Name><Title>OSM technical — Казань</Title><Style><Name>technical</Name><Title>Neutral technical style</Title></Style></Layer>" + overlay + "</Layer></Capability>" + (old ? "</WMT_MS_Capabilities>" : "</WMS_Capabilities>");
     }
 

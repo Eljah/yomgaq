@@ -31,6 +31,41 @@ final class RepairLayer {
         : null;
   }
 
+  static JsonNode residents(Path dir, JsonNode base) throws IOException {
+    if (base == null) return null;
+    Path path = dir.resolve("residents.json.gz");
+    if (!Files.isRegularFile(path)) path = Path.of("examples/kazan/residents.json.gz");
+    if (!Files.isRegularFile(path)) return null;
+    try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(path))) {
+      var weights = new ObjectMapper().readTree(in);
+      if (!weights.path("dataset").equals(base.path("dataset"))
+          || weights.path("points").size() != base.path("points").size()) return null;
+      for (var r : weights.required("points")) {
+        var p = base.path("points").path(r.path("networkRank").asInt()-1);
+        if (!p.path("id").equals(r.required("id"))
+            || p.path("cost").asDouble()!=r.required("cost").asDouble()) return null;
+      }
+      return weights;
+    }
+  }
+
+  static JsonNode weighted(JsonNode base, JsonNode weights) {
+    if (weights == null) return null;
+    var result = (com.fasterxml.jackson.databind.node.ObjectNode)base.deepCopy();
+    var points = result.putArray("points");
+    for (var r : weights.required("points")) {
+      int rank = r.required("networkRank").asInt();
+      var p = (com.fasterxml.jackson.databind.node.ObjectNode)base.get("points").get(rank-1).deepCopy();
+      p.put("rank",points.size()+1).put("networkRank",rank);
+      p.put("networkScore",p.get("score").asDouble());
+      p.set("resident",r);
+      p.set("score",r.required("score"));
+      points.add(p);
+    }
+    result.put("weight","flats").set("known",weights.get("known"));
+    return result;
+  }
+
   static byte[] render(JsonNode data, Envelope bounds, int w, int h, boolean transparent)
       throws IOException {
     var image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);

@@ -42,7 +42,15 @@ public final class Main {
         if(command.equals("run")){System.gc();serve(output,options);}
     }
     private static void repairs(Path output,Map<String,String> options)throws Exception{
-        org.yomgaq.web.RepairAnalysis.main(new String[]{output.toString(),options.getOrDefault("costs","config/repair-costs.json"),output.resolve("repair-priority.json").toString()});
+        String base=output.resolve("repair-priority.json").toString();
+        String origins=output.resolve("repair-origins.bin.gz").toString();
+        org.yomgaq.web.RepairAnalysis.main(new String[]{output.toString(),options.getOrDefault("costs","config/repair-costs.json"),base,origins});
+        Path source=Path.of(options.getOrDefault("input",options.getOrDefault("data","data")+"/kazan.osm.gz"));
+        if (Files.isRegularFile(source)) {
+            var args=new ArrayList<>(List.of(output.toString(),source.toString(),base,origins,output.resolve("residents.json.gz").toString()));
+            if (options.containsKey("households")) args.add(options.get("households"));
+            org.yomgaq.web.ResidentPriority.main(args.toArray(String[]::new));
+        }
     }
     private static void serve(Path output,Map<String,String> options)throws Exception{
         int port=Integer.parseInt(options.getOrDefault("port","8787"));String bind=options.getOrDefault("bind","127.0.0.1");

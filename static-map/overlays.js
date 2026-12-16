@@ -66,6 +66,7 @@ function graphPane(){
  const ends=fix.flat().map(v=>{const [x,y]=xy(v);return '<circle cx="'+x+'" cy="'+y+'" r="2.1" fill="#bd5024" stroke="white" stroke-width=".5"/>'}).join('');
  const pane=el('compare');pane.hidden=false;
  pane.innerHTML='<div class="routeButtons"><button aria-pressed="true">'+t('graph')+'</button><button id="pairView">'+t('example')+'</button></div><div class="twins">'+['before','after'].map((mode,i)=>'<button data-view="'+mode+'">'+t(mode)+'<svg viewBox="0 0 128 104">'+base+(i?insert:'')+ends+'</svg></button>').join('')+'</div><div class="hint">'+t('graphKey')+'</div><div class="routeButtons"><button data-view="both">'+t('both')+'</button><button data-view="back">'+t('back')+'</button></div>';
+ pane.insertAdjacentHTML('afterbegin',summaryScores(site));
  el('pairView').onclick=()=>{chooseRepair(site,true);viewRoutes('both')};
  pane.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewGraph(b.dataset.view));
 }
@@ -219,6 +220,12 @@ function openObject(o){
  const m=details.transit[el('profile').value].members[o.id];
  const state=linkStatus(details.info[o.id]),tone=objectColors[state];
  const rows=[['doors',o.id.replace('node:','#')],['building',buildings.join(', ')||t('noData')],['linked',t(type)],['year',t('noData')],['snap',details.snapshot.slice(0,10)],['segment',edge<0?'—':'#'+edge],['links',ways.length?'#'+ways.join(', #'):'—'],['length',edge<0?'—':fmt(meters)+' '+t('meter')],['access',t({UNKNOWN:'unknownAccess',CONFIRMED:'confirmed',LIMITED:'limited',BLOCKED:'blocked'}[status])]];
+ if(residents){
+  const parts=buildings.map(k=>residents.houses[k]).filter(Boolean);
+  const shares=parts.map(h=>fmt(h.flats)+' ÷ '+fmt(h.doors)).join(' + ');
+  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+h.source).join(' + ')||t('noData')],
+    ['flatShare',shares?shares+' = '+fmt(residents.weights[o.id]):t('noData')]);
+ }
  if(m)rows.push(['walkingGroup','#'+m[0]+' · '+fmt(m[2])],['rideGroup','#'+m[1]+' · '+fmt(m[3])]);
  const html='<b>'+escapeText(addr||t('address')+' · '+t('noData'))+'</b><br>'+escapeText(district)+
  '<div class="networkBadge" style="--tone:'+tone+'">'+t('wheelchairLink')+'<br>'+dot(state)+'</div>'+

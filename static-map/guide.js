@@ -109,6 +109,19 @@ const chapters=[
  ['Зәңгәр нокталар — яңа бәйләнешләр. Аларны аерым, яңа парлар санын K га бүлеп тезәбез. Ике граф бер урынны төзәткәнче һәм төзәткәч күрсәтә. Юл мисалы бер парга карый.',
  'Малиновые номера — первые 10, оранжевые — 11–50, жёлтые — остальные сокращения. Когда пути не было, исходного индекса нет. Синие участки ранжируем отдельно по числу новых направленных пар / K. Графы показывают один участок до и после. Пример маршрута показывает максимальное сокращение в метрах или одну новую связь. Средние в карточке относятся к улучшенным парам. Эффекты ремонтов могут перекрываться.',
  'Pink marks the top ten, orange ranks 11–50, yellow the remaining improvements. Missing routes have no original ratio. Blue repairs rank separately by new ordered pairs / K. Graphs compare the same area before and after. Example paths show the greatest distance saving or one new connection. Means cover improved pairs. Repair benefits may overlap.']
+],[
+ ['Фатирлар саны һәм төзәтү чираты','Приоритет с учётом квартир','Apartment-weighted repairs'],
+ ['Коляска белән йөрүче яки бала коляскасы кулланучы гаиләнең теләсә кайсы фатирда яшәү ихтималын бер үк дип алабыз. Кемнең кайда яшәвен белмибез. Йорттагы фатирлар санын картадагы барлык керү урыннарына тигез бүләбез.',
+ 'Считаем, что в каждой квартире с одинаковой вероятностью живут люди, которые пользуются инвалидной или детской коляской. Адреса таких семей нам неизвестны. Число квартир делим поровну между всеми отмеченными входами дома.',
+ 'We assume the same probability of wheelchair or stroller use in every apartment. We have no personal occupancy data. Divide each building’s apartments equally among all mapped entrances.'],
+ 'w(A) = F / N     ·     120 ÷ 4 = 30\nSᶠ = Σ w(A) × (C − C′) / W / K',
+ ['A → B юлы өчен A өлешен генә алабыз. B кибет тә була ала. Җәяү 400 м булса, коляска белән юл 800 метрдан 500 метрга калса, K = 5 булганда бу юл 30 × 0,75 / 5 = 4,5 балл бирә.',
+ 'Для пути A → B берём вес только входа A. В точке B может быть магазин. Допустим, пешком до него 400 м, а путь на коляске сократится с 800 до 500 м. При затратах 5 вклад этого пути составит 30 × (800 − 500) / 400 / 5 = 4,5 балла. Обратный путь считаем отдельно.',
+ 'Only the origin A counts for A → B. B may be a shop. For a 400 m walk and a wheelchair route shortened from 800 to 500 m at cost 5, this contributes 30 × (800 − 500) / 400 / 5 = 4.5 points. The reverse trip is separate.'],
+ 'S⁺ = Σ w(A) / K',
+ ['Башта юлны кыскарткан урыннар, аннары яңа юл ачканнары килә. Мәгълүмат җитмәгән урыннар исемлек ахырында. OSM building:flats яки Codificator кулланыла. Фатирлар саны билгесез булса, бу керү урыны юлның ахыры була ала.',
+ 'Сначала идут сокращения обхода, затем новые связи по сумме весов отправлений на единицу затрат. При равенстве сохраняем порядок по сети. В конце списка — участки без измеримого веса. В карточке рядом с местом указан балл. Сравнивайте места, шкалы баллов различаются. Источник указан у входа. При отсутствии числа квартир вход остаётся возможной целью. Это модель спроса, один и тот же вход участвует во многих маршрутах.',
+ 'Shorter routes rank first, then new connections by summed origin weights per cost. Ties keep network order. Sites with no measured weight appear last. Each rank is followed by its score. Compare ranks across modes because the score units differ. The entrance card gives the data source. Unknown origins remain destinations. Each entrance can contribute to multiple routes.']
 ]];
 function openGuide(){
  hideProbe();
