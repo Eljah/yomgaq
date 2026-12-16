@@ -16,7 +16,7 @@ $('fold').onclick=()=>fold(!$('panel').hidden);fold(mobile());
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{go(b.dataset.place);if(mobile())fold(true)});
 const pos=(params.get('view')||'').split(',').map(Number);
 if(pos.length===3&&pos[0]>=S&&pos[0]<=N&&pos[1]>=W&&pos[1]<=E&&pos[2]>=9&&pos[2]<=19)map.setView(pos.slice(0,2),Math.round(pos[2]));else go('archive');
-const NAME=['linear','log','chart','dots','dotslog','auto'];
+const NAME=['linear','log','dots','dotslog'];
 let mode=NAME.includes(params.get('mode'))?params.get('mode'):'log',overlay,base,canvasLabels,placeCount,houseCount,labelsShown,roads=[],addresses=[],busy=0,failed=false;
 function save(){
  const p=map.getCenter();history.replaceState(null,'','?mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked));
@@ -72,17 +72,14 @@ function pngLayer(kind){
 function opacity(){const a=$('alpha').value;$('pct').textContent=a+'%';overlay?.setOpacity(a/100);save()}
 function select(kind){
  if(overlay)overlay.remove();mode=kind;
- const auto=kind==='auto'||kind==='chart',log=kind==='log'||kind==='dotslog'||auto;
- const tab=auto?kind:kind.startsWith('dots')?'points':'lines';
+ const log=kind==='log'||kind==='dotslog';
+ const tab=kind.startsWith('dots')?'points':'lines';
  document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',String(tab===b.dataset.id)));
- if(auto)$('other').open=true;
- $('logScale').disabled=auto;
- $('scaleRow').classList.toggle('lock',auto);
- if(!auto)lastLog=log;
+ lastLog=log;
  $('logScale').checked=log;
- $('source').textContent=auto?(kind==='chart'?'JFreeChart · архивная шкала':'Точки · автоматическая шкала'):tab==='lines'?'Исходные PNG · 20 000 × 20 000':'Журнал · 250 285 узлов';
- $('ticks').innerHTML=(auto?['0,011','0,078','0,55','3,86','27,27']:log?['0,3','0,53','0,95','1,69','3']:['0,3','0,98','1,65','2,33','3']).map(n=>'<span>'+n+'</span>').join('');
- $('note').textContent=(log?'Логарифмическая':'Линейная')+' шкала'+(auto?' · диапазон по журналу':' · пределы по умолчанию')+'. Синий — короче, красный — длиннее.';
+ $('source').textContent=tab==='lines'?'Исходные PNG · 20 000 × 20 000':'Журнал · 250 285 узлов';
+ $('ticks').innerHTML=(log?['0,3','0,53','0,95','1,69','3']:['0,3','0,98','1,65','2,33','3']).map(n=>'<span>'+n+'</span>').join('');
+ $('note').textContent=(log?'Логарифмическая':'Линейная')+' шкала · пределы по умолчанию. Синий — короче, красный — длиннее.';
  overlay=pngLayer(kind);
  overlay.addTo(map);opacity();
 }
@@ -90,8 +87,7 @@ let lastLog=true;
 function paired(lines){return lines?(lastLog?'log':'linear'):(lastLog?'dotslog':'dots')}
 $('logScale').onchange=()=>{lastLog=$('logScale').checked;select(paired(!mode.startsWith('dots')))};
 document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
- const id=b.dataset.id;select(id==='lines'?paired(true):id==='points'?paired(false):id);
- if(mobile()&&(id==='chart'||id==='auto'))fold(true)
+ select(paired(b.dataset.id==='lines'));
 });
 $('alpha').value=params.get('alpha')||100;$('alpha').oninput=opacity;
 $('under').checked=params.get('base')==='1';$('labels').checked=params.get('names')==='1';
