@@ -48,7 +48,14 @@ public final class Main {
         Path source=Path.of(options.getOrDefault("input",options.getOrDefault("data","data")+"/kazan.osm.gz"));
         if (Files.isRegularFile(source)) {
             var args=new ArrayList<>(List.of(output.toString(),source.toString(),base,origins,output.resolve("residents.json.gz").toString()));
-            if (options.containsKey("households")) args.add(options.get("households"));
+            Path bundled=Path.of("examples/kazan/codificator-geo.json");
+            if (options.containsKey("households")) {
+                if (!"osm".equals(options.get("households"))) args.add(options.get("households"));
+            } else if (Files.isRegularFile(bundled) && Files.isRegularFile(bundled.resolveSibling("repair-priority.json"))
+                    && org.yomgaq.gis.RasterTileService.fingerprint(output).equals(Analyzer.JSON
+                        .readTree(bundled.resolveSibling("repair-priority.json").toFile()).path("dataset").asText())) {
+                args.add(bundled.toString());
+            }
             org.yomgaq.web.ResidentPriority.main(args.toArray(String[]::new));
         }
     }

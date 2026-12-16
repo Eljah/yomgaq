@@ -54,9 +54,31 @@ public final class ResidentPriority {
     return GEOM.createLinearRing(coords);
   }
 
+  // Keep street type, house letters, slash numbers and building suffixes distinct.
+  static String address(String value) {
+    String s = value.toLowerCase(Locale.ROOT).replace('ё','е')
+        .replaceFirst("^.*казань, *","").replace(", дом "," ").strip();
+    for (String pair : List.of("ул улица","пр-кт проспект","пер переулок","пр-д проезд")) {
+      String[] names=pair.split(" ");
+      if (s.startsWith(names[0]+" ")) s=names[1]+s.substring(names[0].length());
+      if (s.matches(".*(?:^| )"+names[1]+" .*")) {
+        s=names[1]+" "+s.replaceFirst("(^| )"+names[1]+" "," ");
+        break;
+      }
+    }
+    return s.replaceAll("\\s+"," ").strip();
+  }
+
   // Local codificator-geo.json. Do not snap to nearest houses or multiply duplicate records.
   static Map<String,Integer> importCache(Path cache, Path geo) throws IOException {
+    return importCache(cache,geo, new TreeMap<>());
+  }
+
+  static Map<String,Integer> importCache(Path cache, Path geo, Map<String,Integer> audit) throws IOException {
     var index = new STRtree();
+    var addresses = new HashMap<String,Set<String>>();
+    var shapes = new HashMap<String,List<Polygon>>();
+    var names = new HashMap<String,String>();
     for (var f : JSON.readTree(geo.toFile()).required("features")) {
       var g = f.required("geometry");
       var coords = g.required("coordinates");
@@ -65,26 +87,68 @@ public final class ResidentPriority {
         var holes = new LinearRing[poly.size()-1];
         for (int i=1;i<poly.size();i++) holes[i-1] = ring(poly.get(i));
         var polygon = GEOM.createPolygon(ring(poly.get(0)),holes);
-        polygon.setUserData(f.required("properties").required("id").asText());
+        var props=f.required("properties");
+        String id=props.required("id").asText();
+        String name=address(props.path("address").asText(""));
+        names.put(id,name);
+        if (!name.isEmpty()) addresses.computeIfAbsent(name,k->new HashSet<>()).add(id);
+        polygon.setUserData(id);
+        shapes.computeIfAbsent(id,k->new ArrayList<>()).add(polygon);
         if (polygon.isValid()) index.insert(polygon.getEnvelopeInternal(),polygon);
       }
     }
     var rows = JSON.readTree(cache.toFile());
     if (!rows.isArray()) throw new IOException("Expected [{lat,lon,flats}, ...]");
+    audit.put("rows",rows.size());
     var out = new HashMap<String,Integer>();
     for (var row : rows) {
       double lon=row.path("lon").asDouble(Double.NaN), lat=row.path("lat").asDouble(Double.NaN);
       double flats=row.path("flats").asDouble(0);
-      if (!Double.isFinite(lat+lon) || !(flats>0 && flats<=Integer.MAX_VALUE && flats==(int)flats)) continue;
+      if (!(flats>0 && flats<=Integer.MAX_VALUE && flats==(int)flats)) {
+        audit.merge("missingFlats",1,Integer::sum);
+        continue;
+      }
+      audit.merge("rawFlats",(int)flats,Integer::sum);
+      if (!(Math.abs(lat)<=90 && Math.abs(lon)<=180)) {
+        audit.merge("invalidCoordinates",1,Integer::sum);
+        continue;
+      }
       var pt = GEOM.createPoint(new Coordinate(lon,lat));
       var ids = new HashSet<String>();
       for (Object hit : index.query(pt.getEnvelopeInternal())) {
         var poly = (Polygon)hit;
         if (poly.covers(pt)) ids.add((String)poly.getUserData());
       }
-      if (ids.size()==1) out.merge(ids.iterator().next(),(int)flats,(a,b)->a.equals(b)?a:0);
+      String name=address(row.path("address").asText(""));
+      var candidates=addresses.getOrDefault(name,Set.of());
+      String method="inside";
+      if (!name.isEmpty()) {
+        if (!candidates.isEmpty()) {
+          ids.retainAll(candidates);
+          // A centroid can lie in a courtyard or outside a concave footprint.
+          if (ids.isEmpty() && candidates.size()==1) {
+            String id=candidates.iterator().next();
+            if (shapes.get(id).stream().anyMatch(p->p.getEnvelopeInternal().covers(pt.getCoordinate()))) {
+              ids.add(id);
+              method="addressAndBounds";
+            }
+          }
+        } else {
+          ids.removeIf(id->!names.get(id).isEmpty());
+          method="unlabelledPolygon";
+        }
+      }
+      if (ids.size()!=1) {
+        audit.merge("unresolved",1,Integer::sum);
+        continue;
+      }
+      String id=ids.iterator().next();
+      audit.merge(method,1,Integer::sum);
+      out.merge(id,(int)flats,(a,b)->a.equals(b)?a:0);
     }
+    audit.put("conflictingBuildings",(int)out.values().stream().filter(v->v<=0).count());
     out.values().removeIf(v->v<=0);
+    audit.put("matchedBuildings",out.size());
     return out;
   }
 
@@ -140,7 +204,8 @@ public final class ResidentPriority {
       doors.put(p.required("id").asText(),ids);
       ids.forEach(k->counts.merge(k,1,Integer::sum));
     }
-    var cache=args.length>5?importCache(Path.of(args[5]),dir.resolve("buildings.geojson")):Map.<String,Integer>of();
+    var audit=new TreeMap<String,Integer>();
+    var cache=args.length>5?importCache(Path.of(args[5]),dir.resolve("buildings.geojson"),audit):Map.<String,Integer>of();
     var osm=DataLoader.load(Path.of(args[1]));
     var houses=new TreeMap<String,House>();
     counts.forEach((id,n)->{
@@ -162,6 +227,13 @@ public final class ResidentPriority {
     result.put("attribution","© OpenStreetMap contributors, ODbL 1.0");
     result.put("buildings",counts.size()).put("doors",doors.size()).put("known",weights.size());
     result.put("flats",houses.values().stream().mapToLong(House::flats).sum());
+    if (args.length>5) {
+      var used=houses.values().stream().filter(h->h.source.equals("codificator")).toList();
+      audit.put("usedBuildings",used.size());
+      audit.put("usedFlats",used.stream().mapToInt(House::flats).sum());
+      audit.put("osmBuildings",houses.size()-used.size());
+      result.set("codificator",JSON.valueToTree(audit));
+    }
     System.out.println(result+" houses="+houses.size()+" top="+ranks.get(0));
     result.set("houses",JSON.valueToTree(houses));
     result.set("weights",JSON.valueToTree(weights));

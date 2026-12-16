@@ -37,4 +37,23 @@ class ResidentPriorityTest {
     Files.writeString(file,"["+row+","+row.replace("10","20")+"]");
     assertTrue(ResidentPriority.importCache(file,geo).isEmpty());
   }
+
+  @Test void checkStreetAndHouseBeforeUsingCoordinates(@TempDir Path dir) throws Exception {
+    assertEquals(ResidentPriority.address("Россия, Республика Татарстан, Казань, ул Волгоградская, дом 3"),
+        ResidentPriority.address("Волгоградская улица 3"));
+    assertNotEquals(ResidentPriority.address("пр-кт Труда 2"),ResidentPriority.address("ул Труда 2"));
+    var geo=Files.writeString(dir.resolve("houses.json"),"""
+      {"features":[{"properties":{"id":"a","address":"улица Аделя Кутуя 41"},"geometry":{"type":"Polygon",
+       "coordinates":[[[0,0],[0,2],[2,2],[2,0],[0,0]]]}}]}
+      """);
+    var file=Files.writeString(dir.resolve("cache.json"),"""
+      [{"lat":1,"lon":1,"flats":999,"address":"Казань, ул Аделя Кутуя, дом 104"},
+       {"lat":1,"lon":1,"flats":null,"address":"Казань, ул Аделя Кутуя, дом 41"},
+       {"lat":1,"lon":1,"flats":75,"address":"Казань, ул Аделя Кутуя, дом 41"}]
+      """);
+    var stats=new HashMap<String,Integer>();
+    assertEquals(Map.of("a",75),ResidentPriority.importCache(file,geo,stats));
+    assertEquals(1,stats.get("unresolved"));
+    assertEquals(1,stats.get("missingFlats"));
+  }
 }

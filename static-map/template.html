@@ -101,6 +101,7 @@ const words={
 byFlats:['Фатирлар санын исәпкә алу','Учитывать число квартир','Weight by apartment count'],
 networkRank:['Челтәр буенча','По сети','Network'],
 flatRank:['Фатирлар буенча','По квартирам','Apartments'],
+weightedBuildings:['Йортлар','Дома','Buildings'],
 flatCoverage:['Авырлыгы билгеле керү урыннары','Входы с известным весом','Entrances with known weight'],
 flatCount:['Фатирлар','Квартиры','Apartments'],
 flatShare:['Керү урынының өлеше','Вес входа','Entrance weight'],
@@ -268,6 +269,10 @@ function updateRanking(){
  ranked=weighted?residents.points.map((q,i)=>({...data.points[q.networkRank-1],rank:i+1})):data.points;
  el('flatCoverage').hidden=!weighted;
  if(weighted)el('flatCoverage').textContent=t('flatCoverage')+' · '+fmt(residents.known)+' / '+fmt(residents.doors)+' · '+t('flatCount')+' · '+fmt(residents.flats)+'. '+t('explainWeight');
+ if(weighted&&residents.codificator){
+  const c=residents.codificator;
+  el('flatCoverage').textContent+=' '+t('weightedBuildings')+' · Codificator '+fmt(c.usedBuildings)+' · OSM '+fmt(c.osmBuildings);
+ }
 }
 function summaryScores(p){
  if(!residents)return '';

@@ -223,7 +223,7 @@ function openObject(o){
  if(residents){
   const parts=buildings.map(k=>residents.houses[k]).filter(Boolean);
   const shares=parts.map(h=>fmt(h.flats)+' ÷ '+fmt(h.doors)).join(' + ');
-  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+h.source).join(' + ')||t('noData')],
+  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+(h.source==='codificator'?'Codificator':'OSM building:flats')).join(' + ')||t('noData')],
     ['flatShare',shares?shares+' = '+fmt(residents.weights[o.id]):t('noData')]);
  }
  if(m)rows.push(['walkingGroup','#'+m[0]+' · '+fmt(m[2])],['rideGroup','#'+m[1]+' · '+fmt(m[3])]);
