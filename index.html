@@ -701,6 +701,8 @@ main{padding:15px 18px;max-height:calc(100dvh - 112px);overflow:auto}label,.row{
 .row{justify-content:space-between;font-size:12px;margin:10px 0 5px}.row input{width:52%}small,.hint,.row{color:#586f6b}small,.hint{font-size:12px}.hint{margin:6px 0}section{border-top:1px solid #dce6df;padding-top:13px;margin-top:13px}
 #ramp{height:6px;border-radius:6px;background:linear-gradient(90deg,#c73734,#ebc230,#25975c)}#scale{display:flex;justify-content:space-between;font-size:11px;margin-top:3px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;margin:10px 0}.keys span:before{content:'';display:inline-block;border-radius:50%;background:var(--c);width:9px;height:9px;margin-right:6px}
+#weightMode:not([hidden]){display:flex;margin-top:8px;background:#edf5f1;padding:8px;border-radius:8px;font-size:13px}
+#weightMode[hidden]{display:none}.scoreBox{background:#eff5f3;border-radius:8px;padding:7px;margin:6px 0}.scoreBox div{display:flex;justify-content:space-between;gap:8px}
 #repairs select{font-size:12px}.foot{font-size:11px;color:#617570;display:flex;justify-content:space-between}a{color:#09695a}
 .pin{display:grid;place-items:center;color:white;font:bold 12px Arial;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #293441,0 2px 4px #0003;background:var(--pin)}
 #status{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:1000;background:#103f3c;color:white;border-radius:20px;padding:8px 14px;max-width:90%;font-size:12px}#status:empty{display:none}
@@ -786,7 +788,9 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 <section class="layers"><label><input id="objects" type="checkbox"><strong data-t="objects"></strong></label><small id="objKey" hidden></small>
 <label><input id="joined" type="checkbox"><strong data-t="joined"></strong></label><small id="busKey" hidden></small></section>
 <section><label><input id="priority" disabled type="checkbox"><strong data-t="priority"></strong></label>
-<div id="repairs" hidden><div class="keys"><span style="--c:#ab1252" data-t="first"></span><span style="--c:#e96219">11–50</span><span style="--c:#e4ad20" data-t="others"></span><span style="--c:#2362ce" data-t="newlinks"></span></div>
+<div id="repairs" hidden>
+<label id="weightMode" hidden><input type="checkbox" id="flats"><b data-t="byFlats"></b></label>
+<div class="hint" id="flatCoverage" hidden></div><div class="keys"><span style="--c:#ab1252" data-t="first"></span><span style="--c:#e96219">11–50</span><span style="--c:#e4ad20" data-t="others"></span><span style="--c:#2362ce" data-t="newlinks"></span></div>
 <select id="choose"></select><div id="compare" hidden></div><p class="hint" data-t="method"></p></div></section>
 <section><small data-t="note"></small><div class="foot"><a href="https://github.com/Eljah/yomgaq/blob/main/static-map/README.md" target="_blank" rel="noopener" data-t="docs"></a><a href="https://github.com/Eljah/yomgaq" target="_blank" rel="noopener">GitHub ↗</a></div></section>
 </main></aside>
@@ -801,6 +805,15 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 <script>
 'use strict';
 const words={
+byFlats:['Фатирлар санын исәпкә алу','Учитывать число квартир','Weight by apartment count'],
+networkRank:['Челтәр буенча','По сети','Network'],
+flatRank:['Фатирлар буенча','По квартирам','Apartments'],
+flatCoverage:['Авырлыгы билгеле керү урыннары','Входы с известным весом','Entrances with known weight'],
+flatCount:['Фатирлар','Квартиры','Apartments'],
+flatShare:['Керү урынының өлеше','Вес входа','Entrance weight'],
+noWeight:['Мәгълүмат җитми','Недостаточно данных','Insufficient data'],
+explainWeight:['Һәр фатирның өлеше бертигез. Мәгълүмат булмаган керү урыннарыннан башланган юллар исәпкә керми.','У каждой квартиры одинаковый вес. Пути от входов без данных пропущены.','Each apartment counts equally. Routes from entrances without data are omitted.'],
+
 city:['Казан','Казань','Kazan'],subtitle:['Киртәсез мохит','Доступность городской среды','Urban accessibility'],
 layer:['Карта катламы','Слой карты','Map layer'],foot:['Җәяү барып җитү','Связность пешком','On foot'],bus:['Җәяү һәм транспортта','Пешком и транспорт','Walking and transit'],
 walk:['Коляска / җәяү','Коляска / пешком','Wheelchair / walk'],air:['Коляска / турыдан','Коляска / прямая','Wheelchair / direct'],
@@ -1107,6 +1120,19 @@ const chapters=[
  ['Зәңгәр нокталар — яңа бәйләнешләр. Аларны аерым, яңа парлар санын K га бүлеп тезәбез. Ике граф бер урынны төзәткәнче һәм төзәткәч күрсәтә. Юл мисалы бер парга карый.',
  'Малиновые номера — первые 10, оранжевые — 11–50, жёлтые — остальные сокращения. Когда пути не было, исходного индекса нет. Синие участки ранжируем отдельно по числу новых направленных пар / K. Графы показывают один участок до и после. Пример маршрута показывает максимальное сокращение в метрах или одну новую связь. Средние в карточке относятся к улучшенным парам. Эффекты ремонтов могут перекрываться.',
  'Pink marks the top ten, orange ranks 11–50, yellow the remaining improvements. Missing routes have no original ratio. Blue repairs rank separately by new ordered pairs / K. Graphs compare the same area before and after. Example paths show the greatest distance saving or one new connection. Means cover improved pairs. Repair benefits may overlap.']
+],[
+ ['Фатирлар саны һәм төзәтү чираты','Приоритет с учётом квартир','Apartment-weighted repairs'],
+ ['Коляска белән йөрүче яки бала коляскасы кулланучы гаиләнең теләсә кайсы фатирда яшәү ихтималын бер үк дип алабыз. Кемнең кайда яшәвен белмибез. Йорттагы фатирлар санын картадагы барлык керү урыннарына тигез бүләбез.',
+ 'Считаем, что в каждой квартире с одинаковой вероятностью живут люди, которые пользуются инвалидной или детской коляской. Адреса таких семей нам неизвестны. Число квартир делим поровну между всеми отмеченными входами дома.',
+ 'We assume the same probability of wheelchair or stroller use in every apartment. We have no personal occupancy data. Divide each building’s apartments equally among all mapped entrances.'],
+ 'w(A) = F / N     ·     120 ÷ 4 = 30\nSᶠ = Σ w(A) × (C − C′) / W / K',
+ ['A → B юлы өчен A өлешен генә алабыз. B кибет тә була ала. Җәяү 400 м булса, коляска белән юл 800 метрдан 500 метрга калса, K = 5 булганда бу юл 30 × 0,75 / 5 = 4,5 балл бирә.',
+ 'Для пути A → B берём вес только входа A. В точке B может быть магазин. Допустим, пешком до него 400 м, а путь на коляске сократится с 800 до 500 м. При затратах 5 вклад этого пути составит 30 × (800 − 500) / 400 / 5 = 4,5 балла. Обратный путь считаем отдельно.',
+ 'Only the origin A counts for A → B. B may be a shop. For a 400 m walk and a wheelchair route shortened from 800 to 500 m at cost 5, this contributes 30 × (800 − 500) / 400 / 5 = 4.5 points. The reverse trip is separate.'],
+ 'S⁺ = Σ w(A) / K',
+ ['Башта юлны кыскарткан урыннар, аннары яңа юл ачканнары килә. Мәгълүмат җитмәгән урыннар исемлек ахырында. OSM building:flats яки Codificator кулланыла. Фатирлар саны билгесез булса, бу керү урыны юлның ахыры була ала.',
+ 'Сначала идут сокращения обхода, затем новые связи по сумме весов отправлений на единицу затрат. При равенстве сохраняем порядок по сети. В конце списка — участки без измеримого веса. В карточке рядом с местом указан балл. Сравнивайте места, шкалы баллов различаются. Источник указан у входа. При отсутствии числа квартир вход остаётся возможной целью. Это модель спроса, один и тот же вход участвует во многих маршрутах.',
+ 'Shorter routes rank first, then new connections by summed origin weights per cost. Ties keep network order. Sites with no measured weight appear last. Each rank is followed by its score. Compare ranks across modes because the score units differ. The entrance card gives the data source. Unknown origins remain destinations. Each entrance can contribute to multiple routes.']
 ]];
 function openGuide(){
  hideProbe();
@@ -1354,6 +1380,7 @@ function graphPane(){
  const ends=fix.flat().map(v=>{const [x,y]=xy(v);return '<circle cx="'+x+'" cy="'+y+'" r="2.1" fill="#bd5024" stroke="white" stroke-width=".5"/>'}).join('');
  const pane=el('compare');pane.hidden=false;
  pane.innerHTML='<div class="routeButtons"><button aria-pressed="true">'+t('graph')+'</button><button id="pairView">'+t('example')+'</button></div><div class="twins">'+['before','after'].map((mode,i)=>'<button data-view="'+mode+'">'+t(mode)+'<svg viewBox="0 0 128 104">'+base+(i?insert:'')+ends+'</svg></button>').join('')+'</div><div class="hint">'+t('graphKey')+'</div><div class="routeButtons"><button data-view="both">'+t('both')+'</button><button data-view="back">'+t('back')+'</button></div>';
+ pane.insertAdjacentHTML('afterbegin',summaryScores(site));
  el('pairView').onclick=()=>{chooseRepair(site,true);viewRoutes('both')};
  pane.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewGraph(b.dataset.view));
 }
@@ -1507,6 +1534,12 @@ function openObject(o){
  const m=details.transit[el('profile').value].members[o.id];
  const state=linkStatus(details.info[o.id]),tone=objectColors[state];
  const rows=[['doors',o.id.replace('node:','#')],['building',buildings.join(', ')||t('noData')],['linked',t(type)],['year',t('noData')],['snap',details.snapshot.slice(0,10)],['segment',edge<0?'—':'#'+edge],['links',ways.length?'#'+ways.join(', #'):'—'],['length',edge<0?'—':fmt(meters)+' '+t('meter')],['access',t({UNKNOWN:'unknownAccess',CONFIRMED:'confirmed',LIMITED:'limited',BLOCKED:'blocked'}[status])]];
+ if(residents){
+  const parts=buildings.map(k=>residents.houses[k]).filter(Boolean);
+  const shares=parts.map(h=>fmt(h.flats)+' ÷ '+fmt(h.doors)).join(' + ');
+  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+h.source).join(' + ')||t('noData')],
+    ['flatShare',shares?shares+' = '+fmt(residents.weights[o.id]):t('noData')]);
+ }
  if(m)rows.push(['walkingGroup','#'+m[0]+' · '+fmt(m[2])],['rideGroup','#'+m[1]+' · '+fmt(m[3])]);
  const html='<b>'+escapeText(addr||t('address')+' · '+t('noData'))+'</b><br>'+escapeText(district)+
  '<div class="networkBadge" style="--tone:'+tone+'">'+t('wheelchairLink')+'<br>'+dot(state)+'</div>'+
@@ -1616,26 +1649,49 @@ map.on('movestart zoomstart',()=>{hideProbe();resetReadout()});
 map.on('popupopen',hideProbe);
 window.addEventListener('blur',hideProbe);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideProbe();resetReadout()}});
+let residents=null, ranked=data.points;
+function updateRanking(){
+ const weighted=residents&&el('flats').checked;
+ ranked=weighted?residents.points.map((q,i)=>({...data.points[q.networkRank-1],rank:i+1})):data.points;
+ el('flatCoverage').hidden=!weighted;
+ if(weighted)el('flatCoverage').textContent=t('flatCoverage')+' · '+fmt(residents.known)+' / '+fmt(residents.doors)+' · '+t('flatCount')+' · '+fmt(residents.flats)+'. '+t('explainWeight');
+}
+function summaryScores(p){
+ if(!residents)return '';
+ const q=residents.byId.get(p.id),base=data.points[q.networkRank-1];
+ const value=(r,n)=>'№ '+r+' · '+fmt(n);
+ const network=value(base.rank,base.restored?base.restored/base.cost:base.score);
+ const weighted=q.improved||q.restored?value(q.rank,q.restored?q.restored/p.cost:q.score):t('noWeight');
+ return '<div class="scoreBox"><div>'+t('networkRank')+'<b>'+network+'</b></div><div>'+t('flatRank')+'<b>'+weighted+'</b></div></div>';
+}
+el('flats').onchange=()=>{
+ const id=ranked[Number(el('choose').value)-1]?.id;
+ map.closePopup();clearRepair();rebuildSites();
+ if(id)showSite(ranked.find(p=>p.id===id));
+};
 function showSite(p){
- if(!details){el('choose').value=p.rank;loadDetails().then(()=>{if(details&&el('priority').checked&&el('choose').value==p.rank)showSite(p)});return}
+ if(!details){el('choose').value=p.rank;loadDetails().then(()=>{if(details&&ranked[p.rank-1]===p&&el('priority').checked&&el('choose').value==p.rank)showSite(p)});return}
  if(mobile())fold(true);
  chooseRepair(p);
- const desc=p.improved?t('improved')+' · '+fmt(p.improved)+'<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b><br>'+t('gain')+' · '+fmt(p.score):t('restored')+' · '+fmt(p.restored);
- const pop=popup([p.lat,p.lon],'<h3>№ '+p.rank+' · '+t(p.kind)+'</h3>'+fmt(p.length)+' '+t('meter')+' · '+fmt(p.cost)+' '+t('unit')+'<p>'+desc+'</p><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/'+p.way+'">OSM '+p.way+'</a>'+(mobile()?'<p><button class="mobileGraph">'+t('graph')+'</button></p>':''));
+ const q=el('flats').checked&&residents?.byId.get(p.id);
+ const desc=q?(q.improved?t('flatRank')+' · <b>'+fmt(q.before)+' → '+fmt(q.after)+'</b>':q.restored?t('restored')+' × w · '+fmt(q.restored):t('noWeight')):p.improved?t('improved')+' · '+fmt(p.improved)+'<br><b>'+fmt(p.before)+' → '+fmt(p.after)+'</b><br>'+t('gain')+' · '+fmt(p.score):t('restored')+' · '+fmt(p.restored);
+ const pop=popup([p.lat,p.lon],'<h3>№ '+p.rank+' · '+t(p.kind)+'</h3>'+fmt(p.length)+' '+t('meter')+' · '+fmt(p.cost)+' '+t('unit')+'<p>'+desc+'</p>'+summaryScores(p)+'<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/'+p.way+'">OSM '+p.way+'</a>'+(mobile()?'<p><button class="mobileGraph">'+t('graph')+'</button></p>':''));
  el('choose').value=p.rank;
  if(mobile())pop.getElement().querySelector('.mobileGraph').onclick=()=>viewGraph('after');
 }
 function rebuildSites(){
- priorityPins.clearLayers();el('choose').replaceChildren(new Option(t('choose'),''));
- for(const p of data.points){
+ updateRanking();priorityPins.clearLayers();el('choose').replaceChildren(new Option(t('choose'),''));
+ for(const p of ranked){
+  const q=el('flats').checked&&residents?.byId.get(p.id);
+  const metric=q?(q.restored?'+'+fmt(q.restored):q.improved?fmt(q.score):t('noWeight')):(p.restored?'+'+p.restored:fmt(p.score));
   const r=p.rank,size=p.restored?11:r<=10?25:r<=50?16:10,color=p.restored?'#2362ce':r<=10?'#ab1252':r<=50?'#e96219':'#f8be35';
   const text='№ '+r+' · '+t(p.kind);
   const icon=L.divIcon({className:'',iconSize:[size,size],html:'<div class="pin" style="width:'+size+'px;height:'+size+'px;--pin:'+color+'">'+(r<=10?r:'')+'</div>'});
   pins[r]=L.marker([p.lat,p.lon],{icon,title:text,zIndexOffset:(data.points.length-r)*30,keyboard:r<=10}).on('click',()=>showSite(p)).addTo(priorityPins);
-  el('choose').add(new Option(text+' · '+(p.restored?'+'+p.restored:fmt(p.score)),r));
+  el('choose').add(new Option(text+' · '+metric,r));
  }
 }
-el('choose').onchange=()=>{let p=data.points[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
+el('choose').onchange=()=>{let p=ranked[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
 el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on){loadDetails();priorityPins.addTo(map);}else {clearRepair();priorityPins.remove()}};
 function translate(){
  document.documentElement.lang=lang;document.title='YOMGAQ · '+t('city');
@@ -2001,9 +2057,24 @@ function optional(load,reset){
  active++;message();
  return load().catch(e=>{console.error(e);reset();failed=true}).finally(()=>{active--;message()});
 }
+async function loadResidents(){
+ const src='./residents-93a6523e-98f5-3805-9385-170838bc2cbb.bin';
+ if(!src)return null;
+ try{
+  const r=await readJSON(src);
+  if(r.dataset!==data.dataset||r.points.length!==data.points.length||r.points.some(p=>data.points[p.networkRank-1]?.id!==p.id))throw Error('Repair data mismatch');
+  return r;
+ }catch(e){console.error(e);failed=true;return null}
+}
 function loadDetails(){
  return detailTask??=optional(async()=>{
-  details=await readJSON('./details-bff83d78-334e-334c-ac07-31a5d848d8e7.bin');
+  const [cards,weights]=await Promise.all([readJSON('./details-bff83d78-334e-334c-ac07-31a5d848d8e7.bin'),loadResidents()]);
+  details=cards;
+  if(weights){
+   residents=weights;
+   residents.byId=new Map(weights.points.map((p,i)=>[p.id,{...p,rank:i+1}]));
+   el('weightMode').hidden=false;
+  }
   refreshObjects();drawOpenExamples();
  },()=>detailTask=null);
 }
@@ -2038,7 +2109,13 @@ if(params.get('guide')==='1')openGuide();
  guideBase=groups;baseReady=true;loadZoomData();drawOpenExamples();el("priority").disabled=false;
  for(const key of ['objects','joined'])if(params.has(key))el(key).checked=params.get(key)==='1';
  refresh();paintLabels();
- const repair=data.points[Number(params.get('repair'))-1];
+ if(params.get('weight')==='flats'){
+  await loadDetails();
+  if(!residents){failed=true;message();return}
+  el('flats').checked=true;rebuildSites();
+  el('priority').checked=true;el('priority').onchange();
+ }
+ const repair=ranked[Number(params.get('repair'))-1];
  if(repair||el('objects').checked||el('joined').checked){
   await loadDetails();if(!details)return;
  }
