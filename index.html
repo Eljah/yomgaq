@@ -808,6 +808,7 @@ const words={
 byFlats:['Фатирлар санын исәпкә алу','Учитывать число квартир','Weight by apartment count'],
 networkRank:['Челтәр буенча','По сети','Network'],
 flatRank:['Фатирлар буенча','По квартирам','Apartments'],
+weightedBuildings:['Йортлар','Дома','Buildings'],
 flatCoverage:['Авырлыгы билгеле керү урыннары','Входы с известным весом','Entrances with known weight'],
 flatCount:['Фатирлар','Квартиры','Apartments'],
 flatShare:['Керү урынының өлеше','Вес входа','Entrance weight'],
@@ -1125,6 +1126,9 @@ const chapters=[
  ['Коляска белән йөрүче яки бала коляскасы кулланучы гаиләнең теләсә кайсы фатирда яшәү ихтималын бер үк дип алабыз. Кемнең кайда яшәвен белмибез. Йорттагы фатирлар санын картадагы барлык керү урыннарына тигез бүләбез.',
  'Считаем, что в каждой квартире с одинаковой вероятностью живут люди, которые пользуются инвалидной или детской коляской. Адреса таких семей нам неизвестны. Число квартир делим поровну между всеми отмеченными входами дома.',
  'We assume the same probability of wheelchair or stroller use in every apartment. We have no personal occupancy data. Divide each building’s apartments equally among all mapped entrances.'],
+ ['Башта Codificator адресын һәм йортның картадагы урынын тикшерәбез. Фатирлар саны билгесез булса яки адрес туры килмәсә, OSM building:flats мәгълүматын кулланабыз. Ике чыганактагы саннар кушылмый. Картада керү урыны булмаган йортлар исәпкә керми.',
+ 'Сверяем адрес и положение дома из Codificator с картой. Если число квартир пропущено или дом не удалось однозначно сопоставить, берём building:flats из OSM. Значения двух источников для одного дома не складываем. Дома без входов в графе не участвуют.',
+ 'We check the address and location of each Codificator building. For missing counts or uncertain matches we fall back to OSM building:flats. Counts for one building are never added across sources. Buildings without mapped entrances are excluded.'],
  'w(A) = F / N     ·     120 ÷ 4 = 30\nSᶠ = Σ w(A) × (C − C′) / W / K',
  ['A → B юлы өчен A өлешен генә алабыз. B кибет тә була ала. Җәяү 400 м булса, коляска белән юл 800 метрдан 500 метрга калса, K = 5 булганда бу юл 30 × 0,75 / 5 = 4,5 балл бирә.',
  'Для пути A → B берём вес только входа A. В точке B может быть магазин. Допустим, пешком до него 400 м, а путь на коляске сократится с 800 до 500 м. При затратах 5 вклад этого пути составит 30 × (800 − 500) / 400 / 5 = 4,5 балла. Обратный путь считаем отдельно.',
@@ -1537,7 +1541,7 @@ function openObject(o){
  if(residents){
   const parts=buildings.map(k=>residents.houses[k]).filter(Boolean);
   const shares=parts.map(h=>fmt(h.flats)+' ÷ '+fmt(h.doors)).join(' + ');
-  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+h.source).join(' + ')||t('noData')],
+  rows.push(['flatCount',parts.map(h=>fmt(h.flats)+' · '+(h.source==='codificator'?'Codificator':'OSM building:flats')).join(' + ')||t('noData')],
     ['flatShare',shares?shares+' = '+fmt(residents.weights[o.id]):t('noData')]);
  }
  if(m)rows.push(['walkingGroup','#'+m[0]+' · '+fmt(m[2])],['rideGroup','#'+m[1]+' · '+fmt(m[3])]);
@@ -1655,6 +1659,10 @@ function updateRanking(){
  ranked=weighted?residents.points.map((q,i)=>({...data.points[q.networkRank-1],rank:i+1})):data.points;
  el('flatCoverage').hidden=!weighted;
  if(weighted)el('flatCoverage').textContent=t('flatCoverage')+' · '+fmt(residents.known)+' / '+fmt(residents.doors)+' · '+t('flatCount')+' · '+fmt(residents.flats)+'. '+t('explainWeight');
+ if(weighted&&residents.codificator){
+  const c=residents.codificator;
+  el('flatCoverage').textContent+=' '+t('weightedBuildings')+' · Codificator '+fmt(c.usedBuildings)+' · OSM '+fmt(c.osmBuildings);
+ }
 }
 function summaryScores(p){
  if(!residents)return '';
@@ -2058,7 +2066,7 @@ function optional(load,reset){
  return load().catch(e=>{console.error(e);reset();failed=true}).finally(()=>{active--;message()});
 }
 async function loadResidents(){
- const src='./residents-93a6523e-98f5-3805-9385-170838bc2cbb.bin';
+ const src='./residents-8bb40f1f-48a7-3a2d-a58f-98110c62e00d.bin';
  if(!src)return null;
  try{
   const r=await readJSON(src);
