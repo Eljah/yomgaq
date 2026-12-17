@@ -90,6 +90,7 @@ nav{display:flex;gap:4px;padding:9px 14px;border-bottom:1px solid #dae5e2}nav bu
 <label id="weightMode" hidden><input type="checkbox" id="flats"><b data-t="byFlats"></b></label>
 <div class="hint" id="flatCoverage" hidden></div><div class="keys"><span style="--c:#ab1252" data-t="first"></span><span style="--c:#e96219">11–50</span><span style="--c:#e4ad20" data-t="others"></span><span style="--c:#2362ce" data-t="newlinks"></span></div>
 <select id="choose"></select><div id="compare" hidden></div><p class="hint" data-t="method"></p></div></section>
+<section><a id="walkAtlas" href="https://eljah.github.io/yomgaq/sidewalk/?walk=all&amp;metric=elbow" data-t="walkAtlas" style="font-size:13px;font-weight:650"></a></section>
 <section><small data-t="note"></small><div class="foot"><a href="https://github.com/Eljah/yomgaq/blob/main/static-map/README.md" target="_blank" rel="noopener" data-t="docs"></a><a href="https://github.com/Eljah/yomgaq" target="_blank" rel="noopener">GitHub ↗</a></div></section>
 </main></aside>
 <dialog id="guide" aria-labelledby="guideTitle"><form method="dialog"><strong id="guideTitle" data-t="guide"></strong><button data-t="close"></button></form><div id="chapters"></div></dialog><div id="status" role="status"></div>
@@ -114,6 +115,7 @@ walk:['Коляска / җәяү','Коляска / пешком','Wheelchair / 
 strict:['Расланган юллар гына','Только подтверждённые пути','Confirmed paths only'],potential:['Шартлары билгесез юлларны да кертеп','С учётом неизвестных условий','Include unknown conditions'],assisted:['Башкалар ярдәмендә','С посторонней помощью','With assistance'],plain:['Гадәти җәяүле','Обычная ходьба','Ordinary walking'],
 opacity:['Төс куелыгы','Интенсивность','Intensity'],
 guide:['Исәпләү ысуллары','Методики','Methods'],
+walkAtlas:['Җәяүлеләр картасы · 5 профиль ↗','Пешеходная карта · 5 профилей ↗','Walking map · 5 profiles ↗'],
 detours:['Коляска белән әйләнеч юл','Обход на коляске','Wheelchair detour'],
 walkBasis:['Коляска белән һәм җәяү','На коляске и пешком','Wheelchair vs walking'],
 airBasis:['Коляска белән һәм турыдан','На коляске и по прямой','Wheelchair vs direct distance'],
@@ -311,7 +313,14 @@ function rebuildSites(){
 }
 el('choose').onchange=()=>{let p=ranked[Number(el('choose').value)-1];if(!p)clearRepair();if(p){map.setView([p.lat,p.lon],17,{animate:false});showSite(p)}};
 el('priority').onchange=()=>{map.closePopup();let on=el('priority').checked;el('repairs').hidden=!on;if(on){loadDetails();priorityPins.addTo(map);}else {clearRepair();priorityPins.remove()}};
+function updateWalkAtlas(){
+ const c=map.getCenter();
+ const query=new URLSearchParams({lang,walk:'all',metric:'elbow',view:[c.lat.toFixed(6),c.lng.toFixed(6),map.getZoom()].join(',')});
+ el('walkAtlas').href='https://eljah.github.io/yomgaq/sidewalk/?'+query;
+}
+map.on('moveend',updateWalkAtlas);
 function translate(){
+ updateWalkAtlas();
  document.documentElement.lang=lang;document.title='YOMGAQ · '+t('city');
  document.querySelectorAll('[data-t]').forEach(x=>x.textContent=t(x.dataset.t));
  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x.lang===lang));

@@ -6,7 +6,9 @@
 
 **[Открыть интерактивную карту Казани](https://eljah.github.io/yomgaq/)** · [Как устроена статическая версия](static-map/README.md)
 
-На GitHub Pages интерфейс открывается на татарском. Доступны [русский](https://eljah.github.io/yomgaq/?lang=ru) и [английский](https://eljah.github.io/yomgaq/?lang=en). Тепловые карты и приоритет ремонта рассчитаны по перекрывающимся окнам радиусом 2 км от каждого входа. [Пример окна](examples/kazan/entrance-window.png). Подписи улиц и адресов рисуются поверх заливки. Локальный сервер сохраняет отдельный русскоязычный интерфейс для детального расчёта с выбором размера ячейки в пикселях.
+**[Пешеходная карта Казани](https://eljah.github.io/yomgaq/sidewalk/?walk=all&metric=elbow)** · [Сравнение пяти профилей](https://eljah.github.io/yomgaq/sidewalk/methods.html?lang=ru) · [Проверка расчёта на Декабристов и по всему городу](docs/sidewalk.md)
+
+На основной карте доступны [татарский](https://eljah.github.io/yomgaq/?lang=tt), [русский](https://eljah.github.io/yomgaq/?lang=ru) и [английский](https://eljah.github.io/yomgaq/?lang=en). Тепловые карты и приоритет ремонта рассчитаны по перекрывающимся окнам радиусом 2 км от каждого входа. [Пример окна](examples/kazan/entrance-window.png). Подписи улиц и адресов рисуются поверх заливки. Локальный сервер сохраняет отдельный русскоязычный интерфейс для детального расчёта с выбором размера ячейки в пикселях.
 
 [Сравнить графы до и после ремонта](https://eljah.github.io/yomgaq/?lang=ru&repair=1) · [Карточка входа](https://eljah.github.io/yomgaq/?lang=ru&objects=1&entrance=node:2318663951) · [Объединение транспортом](https://eljah.github.io/yomgaq/?lang=ru&joined=1&example=1)
 
