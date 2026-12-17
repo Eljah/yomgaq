@@ -45,7 +45,7 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 <select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option></select></div>
 <label id="scaleRow"><input id="logScale" type="checkbox" checked><b data-text="logScale">Логарифмик шкала</b></label>
 <div class="switch" id="saved"><button data-id="lines" data-text="lines">Сызыклар</button><button data-id="points" data-text="points">Нокталар</button></div>
-<p id="source"></p></section>
+<p id="source"></p><a id="guideLink" href="methods.html" style="display:flex;justify-content:space-between;align-items:center;padding:7px 0 0;font-size:13px;font-weight:650"><span data-text="guide">Исәпләү ысулы, күрсәткечләр һәм графлар</span><span aria-hidden="true">→</span></a></section>
 <section><div class="row"><b id="what" data-text="length">Уртача юл озынлыгы</b><span id="unit" data-text="km">км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
 <section><div class="row"><label for="alpha" data-text="alpha">Катлам куелыгы</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="100"><div class="row"><label><input id="under" type="checkbox"><span data-text="base">Нигез картасы</span></label><label><input id="labels" type="checkbox"><span data-text="labels">Язулар</span></label></div></section>
 <section><div id="cities" class="row"><button data-place="city" data-text="city">Бөтен шәһәр</button><button data-place="center" data-text="center">Үзәк</button><button data-place="north" data-text="north">Мәскәү районы</button></div>
@@ -70,5 +70,5 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 </details></section></main></aside>
 <div id="status" role="status" data-text="loading">Карта йөкләнә…</div>
 <div id="probe"><h2 id="title" data-text="nearest">Иң якын төен</h2><strong id="value">—</strong><p id="counts" data-text="hover">Курсорны картага китерегез яки картага басыгыз</p><p id="coords"></p></div>
-<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk10"></script>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk11"></script>
 </html>

@@ -83,6 +83,7 @@ const messages={
     "available": "\nБарып җитәрлек өлеш ",
     "detour": " · өстәмә юл ",
     "none": "Барып җитәрлек нокталар юк",
+    "guide": "Исәпләү ысулы, күрсәткечләр һәм графлар",
     "panel": "Карта белән идарә итү",
     "language": "Тел"
   },
@@ -168,6 +169,7 @@ const messages={
     "available": "\nДоступно ",
     "detour": " · обход ",
     "none": "Нет достижимых целей",
+    "guide": "Методика, метрики и графы",
     "panel": "Панель карты",
     "language": "Язык"
   },
@@ -253,6 +255,7 @@ const messages={
     "available": "\nReachable ",
     "detour": " · extra ",
     "none": "No reachable destinations",
+    "guide": "Methods, metrics and graphs",
     "panel": "Map controls",
     "language": "Language"
   }
@@ -305,6 +308,7 @@ const fmt=n=>n.toLocaleString(lang==='en'?'en-GB':'ru-RU',{maximumFractionDigits
 scale.addTo(map);
 function save(){
  const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
+ $('guideLink').href='methods.html'+location.search;
 }
 function status(){ $('status').textContent=failed?ui.retry:busy?ui.loading:'' }
 $('status').onclick=()=>{if(failed)location.reload()};
