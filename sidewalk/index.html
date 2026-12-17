@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Казань · Пешеходная сеть</title>
+<html lang="tt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-text="page">Казан · Җәяүлеләр челтәре</title>
 <link rel="stylesheet" href="leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
@@ -21,48 +21,54 @@ input[type=range]{width:100%;margin:10px 0}input[type=checkbox]{width:16px;heigh
 #probe{pointer-events:none}#probe strong{font-variant-numeric:tabular-nums}
 #method p{line-height:1.48}#archiveInfo[hidden],#choices[hidden],#method[hidden]{display:none}
 @media(max-width:720px){#probe{max-width:70vw}#counts{font-size:11px}#panel{max-height:56dvh}}
+header{gap:8px;padding:12px}header svg,#fold{flex:none}
+header small{letter-spacing:.8px}header h1{font-size:16px}
+#language{background:#21474b;border:1px solid #56817f;color:white;border-radius:7px;padding:5px 2px;font-size:12px;margin-left:auto;cursor:pointer}
+#fold{margin:0}#cities{flex-wrap:wrap}#choices select{font-size:12px}
+@media(max-width:720px){header svg{display:none}header{padding:9px;gap:5px}header h1{font-size:14px}header small{font-size:9px;letter-spacing:0}#fold{padding:6px 8px}}
+@media(max-width:385px){header{flex-wrap:wrap}header div{flex:1}#language{width:67px}#choices select{font-size:11px}}
 </style>
 <div id="map" class="black"></div>
-<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp">КАЗАНЬ · 13.12.2026</small><h1>Пешеходная сеть</h1></div><button id="fold" aria-label="Панель карты" aria-expanded="true">−</button></header>
-<main id="panel"><section><div id="versions"><button id="fresh">Профили · 2026</button><button id="old">Архив · 2025</button></div>
+<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp" data-text="stamp">КАЗАН · 13.12.2026</small><h1 data-text="heading">Җәяүлеләр челтәре</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
+<main id="panel"><section><div id="versions"><button id="fresh" data-text="fresh">Профильләр · 2026</button><button id="old" data-text="old">Архив · 2025</button></div>
 <div id="choices">
-<label for="walk">Как пойдёт пешеход</label>
+<label for="walk" data-text="walk">Җәяүле кайдан бара?</label>
 <select id="walk">
-<option value="all">Тротуар, край дороги и грунт</option>
-<option value="road">Тротуар и край дороги</option>
-<option value="soil">Тротуар и грунт</option>
-<option value="paved">Только тротуар</option>
-<option value="cars">Только проезжие автодороги</option>
+<option value="all" data-text="all">Тротуар, юл кырые һәм грунт</option>
+<option value="road" data-text="road">Тротуар һәм юл кырые</option>
+<option value="soil" data-text="soil">Тротуар һәм грунт юллар</option>
+<option value="paved" data-text="paved">Тротуар гына</option>
+<option value="cars" data-text="cars">Автомобиль юллары гына</option>
 </select>
 <p id="who"></p>
-<label for="metric">Что сравниваем</label>
-<select id="metric"><option value="length">Средняя длина пути</option><option value="elbow">Индекс локтя</option><option value="reach">Доля достижимой сети</option><option value="extra">Дополнительный перепробег</option></select></div>
-<label id="scaleRow"><input id="logScale" type="checkbox" checked><b>Логарифмическая шкала</b></label>
-<div class="switch" id="saved"><button data-id="lines">Линии</button><button data-id="points">Точки</button></div>
+<label for="metric" data-text="metric">Нәрсәне чагыштырабыз?</label>
+<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option></select></div>
+<label id="scaleRow"><input id="logScale" type="checkbox" checked><b data-text="logScale">Логарифмик шкала</b></label>
+<div class="switch" id="saved"><button data-id="lines" data-text="lines">Сызыклар</button><button data-id="points" data-text="points">Нокталар</button></div>
 <p id="source"></p></section>
-<section><div class="row"><b id="what">Средняя длина пути</b><span id="unit">км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
-<section><div class="row"><label for="alpha">Непрозрачность</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="100"><div class="row"><label><input id="under" type="checkbox">Подложка</label><label><input id="labels" type="checkbox">Подписи</label></div></section>
-<section><div id="cities" class="row"><button data-place="city">Весь город</button><button data-place="center">Центр</button><button data-place="north">Московский</button></div>
-<details><summary>Что показывает карта</summary>
+<section><div class="row"><b id="what" data-text="length">Уртача юл озынлыгы</b><span id="unit" data-text="km">км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><p id="note"></p></section>
+<section><div class="row"><label for="alpha" data-text="alpha">Катлам куелыгы</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="100"><div class="row"><label><input id="under" type="checkbox"><span data-text="base">Нигез картасы</span></label><label><input id="labels" type="checkbox"><span data-text="labels">Язулар</span></label></div></section>
+<section><div id="cities" class="row"><button data-place="city" data-text="city">Бөтен шәһәр</button><button data-place="center" data-text="center">Үзәк</button><button data-place="north" data-text="north">Мәскәү районы</button></div>
+<details><summary data-text="method">Карта нәрсә күрсәтә?</summary>
 <div id="method">
-<p>Для каждой точки берём всю сеть первого профиля в круге радиусом 1 км. Маршрут может выходить за круг. Каждая цель представляет участок длиной до 20 м. Вклад цели пропорционален длине участка.</p>
-<p>В пределах старой карты показана длина сети по серединам интервалов. Для поиска маршрутов используется вся выгрузка. Тротуар включает пешеходные улицы, дорожки, переходы и лестницы. При явной разметке тротуара вдоль оси дороги построена виртуальная линия в 3 м от оси. Связи между сторонами создаются на отмеченных переходах.</p>
-<p><b>Как выбирается обочина</b></p>
-<p>Обочина проходит в 1,5 м справа по направлению линии OSM. По ней можно идти в обе стороны. Направление разметки в OSM может отличаться от движения автомобилей.</p>
-<p>Вдоль той же дороги можно пройти прямо мимо бокового выезда и продолжить путь на изгибе. На стыке разных линий проверяем направление, название и класс улицы. Из правой обочины можно выйти на соседнее правое ответвление. Левый поворот через проезжую часть и переход к встречной обочине требуют обозначенного перехода. На одном перекрёстке нельзя соединить несколько поворотов подряд.</p>
-<p><b>Два профиля без обочин</b></p>
-<p>«Тротуар и грунт» и «Только тротуар» сохранены в исходной версии. Для доли достижимости и перепробега в них используется исходная сеть сравнения до изменения обочин. Остальные три профиля используют обновлённую сеть. При переключении закреплённая точка не переносится на другую улицу.</p>
-<p><b>Только проезжие автодороги</b></p>
-<p>Пешеход идёт по краю автодорог, включая разрешённые дворовые проезды. Исключены тротуары, пешеходные дорожки, тропы, пути track, грунт, unpaved и дороги с указанным запретом для пешеходов или автотранспорта. Отсутствие метки покрытия считаем допустимым. Переход соединяет стороны в общем узле и не добавляет в этот профиль пешеходный маршрут. Разрывы могут быть следствием направления линий OSM или неполной разметки.</p>
-<p>К грунту относим землю, траву, песок и грязь. Тропы path и колеи track без указанного покрытия либо с unpaved считаем предположительно грунтовыми, кроме grade1. Обычные footway без покрытия оставляем. Явно обозначенные тротуары и переходы сохраняем. Грунтовый автопроезд требует готовности идти и по грунту, и по краю дороги.</p>
-<p>Длина пути — среднее по доступным целям. Индекс локтя — среднее отношений пути к расстоянию по прямой. Значение 1,5 означает в среднем на 50% длиннее. Доля достижимой сети — процент длины контрольных участков соответствующей базовой сети в круге, до которых можно дойти. В знаменателе остаются и исключённые пути.</p>
-<p>Перепробег сравнивает маршрут с первым профилем для одних и тех же доступных пар. Потерю связи смотрите по доле достижимости. Для доли логарифмическая шкала применяется к недоступной части с добавкой 1 процентный пункт, для перепробега — с добавкой 10 м. Точки без доступных целей не окрашены. Цвет ограничен концами шкалы. Подсказка показывает значение ближайшей вершины.</p>
-<p>Источник — снимок OSM от 13.12.2026. Не все пути и ограничения описаны. Карта предназначена для сравнения моделей, не для навигации.</p></div>
-<div id="archiveInfo"><p>Архив PedestrianIntensityApp за сентябрь 2025 года. Линии сохраняют цвета исходного PNG. Точки восстановлены по журналу. В архиве возможны непешеходные пути, сложение расстояний в пикселе и ошибки единиц. Сравнивать его с новыми профилями как изменение города во времени нельзя.</p></div>
-<p>Нажмите на карту, чтобы закрепить точку и сравнить профили. Повторное нажатие снимает фиксацию.</p>
-<p>Подложка из <a href="../">YOMGAQ</a>, декабрь 2026. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
+<p data-text="radius">Һәр нокта тирәсендә 1 км радиуслы түгәрәк эченә кергән беренче профиль челтәрен тулысынча алабыз. Маршрут түгәрәктән читкә дә чыга ала. Һәр максат ноктасы озынлыгы 20 метрга кадәр булган юл өлешен күрсәтә. Бу өлеш озынрак булган саен, аның исәпкә йогынтысы да зуррак.</p>
+<p data-text="network">Архив картасы чикләрендәге челтәр озынлыгын юл өлешләренең урта нокталары буенча исәплибез. Маршрут эзләгәндә барлык мәгълүматны кулланабыз. Тротуарларга җәяүлеләр урамнары, юллары, кичүләре һәм баскычлар да керә. Тротуар юл сызыгында билгеләнсә, юл күчәреннән 3 м читтә шартлы сызык төзибез. Ике якны билгеләнгән кичүләрдә тоташтырабыз.</p>
+<p><b data-text="side">Юлның кайсы ягын сайлыйбыз?</b></p>
+<p data-text="orientation">OSM сызыгы юнәлеше буенча юл күчәреннән 1,5 м уңга күчәбез. Шул ук кырыйдан ике якка да барырга мөмкин. OSM сызыгының юнәлеше машиналар хәрәкәте юнәлешеннән аерылырга мөмкин.</p>
+<p data-text="turns">Бер үк юл буйлап барганда яннан кушылган юл турыннан үтеп китәргә һәм борылышта шул ук юлдан дәвам итәргә була. Төрле сызыклар тоташканда урамның юнәлешен, исемен һәм төрен тикшерәбез. Уң кырыйдан янәшәдәге уң тармакка борылырга мөмкин. Юл аша сулга борылу яки каршы якка чыгу өчен билгеләнгән кичү кирәк. Бер чатта берничә борылышны бер-бер артлы ясарга ярамый.</p>
+<p><b data-text="two">Юл кырыеннан бармый торган ике профиль</b></p>
+<p data-text="original">«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләре элеккечә калды. Аларда барып җитәрлек өлешне һәм өстәмә юлны исәпләү өчен юл кырыйларын үзгәрткәнче булган челтәр кулланыла. Калган өч профильдә челтәр яңартылды. Профильне алыштырганда беркетелгән нокта башка урамга күчми.</p>
+<p><b data-text="cars">Автомобиль юллары гына</b></p>
+<p data-text="carsInfo">Җәяүле автомобиль юлларының кырыеннан, шул исәптән рөхсәт ителгән ишегалды юлларыннан бара. Тротуарлар, җәяүле юллары, сукмаклар, track юллары, грунт юллар, unpaved тамгалы һәм җәяүлеләргә яисә машиналарга тыелган юллар кертелми. Өслек төре күрсәтелмәсә, юлны исәпкә алабыз. Кичү ике якны уртак төендә тоташтыра, аерым җәяүле юлы өстәми. OSM сызыкларының юнәлеше яки мәгълүмат җитмәү аркасында өзеклекләр булырга мөмкин.</p>
+<p data-text="surface">Грунтка туфрак, үлән, ком һәм пычрак керә. Өслеге күрсәтелмәгән яки unpaved дип билгеләнгән path һәм track юлларын, grade1 очрагыннан тыш, грунт дип саныйбыз. Өслеге күрсәтелмәгән гадәти footway юлларын, билгеләнгән тротуарларны һәм кичүләрне калдырабыз. Грунтлы автомобиль юлыннан бару өчен җәяүле грунттан да, юл кырыеннан да барырга әзер булырга тиеш.</p>
+<p data-text="math">Юл озынлыгы — барып җитеп булган нокталарга кадәрге юлларның уртача озынлыгы. Терсәк индексы — һәр ноктага юл озынлыгының туры арага чагыштырмасын алып исәпләнгән уртача күрсәткеч. 1,5 булса, юл уртача 50% ка озынрак. Челтәрнең барып җитәрлек өлеше түгәрәк эчендәге төп челтәр озынлыгының ничә процентына барып җитеп булганын күрсәтә. Төшереп калдырылган юллар да гомуми озынлыкка керә.</p>
+<p data-text="compare">Өстәмә юлны исәпләгәндә ике профильдә дә үтеп булган бер үк араны беренче профиль белән чагыштырабыз. Элемтә югалуын челтәрнең барып җитәрлек өлешеннән күреп була. Логарифм алыр алдыннан барып җитеп булмаган өлешкә 1 процент пункты, өстәмә юлга 10 м кушабыз. Беркая да барып җитеп булмаган нокталар буялмый. Шкала чикләреннән чыккан күрсәткечләргә читтәге төсләр бирелә. Панель иң якын төеннең күрсәткечен бирә.</p>
+<p data-text="warning">Чыганак — 13.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.</p></div>
+<div id="archiveInfo"><p data-text="archive">PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.</p></div>
+<p data-text="hint">Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Тагын бер кат баскач, нокта ычкына.</p>
+<p><span data-text="credit">Нигез картасы · </span><a href="../">YOMGAQ</a> · 12.2026 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
 </details></section></main></aside>
-<div id="status" role="status">Загрузка карты…</div>
-<div id="probe"><h2 id="title">Ближайший узел</h2><strong id="value">—</strong><p id="counts">Наведите курсор или нажмите на карту</p><p id="coords"></p></div>
-<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk9"></script>
+<div id="status" role="status" data-text="loading">Карта йөкләнә…</div>
+<div id="probe"><h2 id="title" data-text="nearest">Иң якын төен</h2><strong id="value">—</strong><p id="counts" data-text="hover">Курсорны картага китерегез яки картага басыгыз</p><p id="coords"></p></div>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk10"></script>
 </html>
