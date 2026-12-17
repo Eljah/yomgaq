@@ -33,7 +33,7 @@ const messages={
     "network": "Архив картасы чикләрендәге челтәр озынлыгын юл өлешләренең урта нокталары буенча исәплибез. Маршрут эзләгәндә барлык мәгълүматны кулланабыз. Тротуарларга җәяүлеләр урамнары, юллары, кичүләре һәм баскычлар да керә. Тротуар юл сызыгында билгеләнсә, юл күчәреннән 3 м читтә шартлы сызык төзибез. Ике якны билгеләнгән кичүләрдә тоташтырабыз.",
     "side": "Юлның кайсы ягын сайлыйбыз?",
     "orientation": "OSM сызыгы юнәлеше буенча юл күчәреннән 1,5 м уңга күчәбез. Шул ук кырыйдан ике якка да барырга мөмкин. OSM сызыгының юнәлеше машиналар хәрәкәте юнәлешеннән аерылырга мөмкин.",
-    "turns": "Бер үк юл буйлап барганда яннан кушылган юл турыннан үтеп китәргә һәм борылышта шул ук юлдан дәвам итәргә була. Төрле сызыклар тоташканда урамның юнәлешен, исемен һәм төрен тикшерәбез. Уң кырыйдан янәшәдәге уң тармакка борылырга мөмкин. Юл аша сулга борылу яки каршы якка чыгу өчен билгеләнгән кичү кирәк. Бер чатта берничә борылышны бер-бер артлы ясарга ярамый.",
+    "turns": "Бер үк юл буйлап барганда яннан кушылган юл турыннан үтеп китәргә һәм борылышта шул ук юлдан дәвам итәргә була. Төрле сызыклар тоташканда урамның юнәлешен, исемен һәм төрен тикшерәбез. Уң кырыйдан янәшәдәге уң тармакка борылырга мөмкин. Юл аша сулга борылу яки каршы якка чыгу өчен билгеләнгән кичү кирәк. Бер чатта берничә борылышны бер-бер артлы ясарга ярамый. Бер үк highway=footway, footway=sidewalk сызыгы уртак төендә 30° ка кадәр тайпылып дәвам итсә һәм мондагы барлык исәпкә алынган автомобиль юллары highway=service булса, беренче ике профильдә тротуар өзелми. crossing=no бу бәйләнешне тыя. Аерым тротуар сызыклары автомат рәвештә кушылмый. Бишенче профильдә юллар элеккечә калды, өстәмә юл яңартылган беренче профиль белән чагыштырыла.",
     "two": "Юл кырыеннан бармый торган ике профиль",
     "original": "«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләре элеккечә калды. Аларда барып җитәрлек өлешне һәм өстәмә юлны исәпләү өчен юл кырыйларын үзгәрткәнче булган челтәр кулланыла. Калган өч профильдә челтәр яңартылды. Профильне алыштырганда беркетелгән нокта башка урамга күчми.",
     "carsInfo": "Җәяүле автомобиль юлларының кырыеннан, шул исәптән рөхсәт ителгән ишегалды юлларыннан бара. Тротуарлар, җәяүле юллары, сукмаклар, track юллары, грунт юллар, unpaved тамгалы һәм җәяүлеләргә яисә машиналарга тыелган юллар кертелми. Өслек төре күрсәтелмәсә, юлны исәпкә алабыз. Кичү ике якны уртак төендә тоташтыра, аерым җәяүле юлы өстәми. OSM сызыкларының юнәлеше яки мәгълүмат җитмәү аркасында өзеклекләр булырга мөмкин.",
@@ -119,7 +119,7 @@ const messages={
     "network": "В пределах старой карты показана длина сети по серединам интервалов. Для поиска маршрутов используется вся выгрузка. Тротуар включает пешеходные улицы, дорожки, переходы и лестницы. При явной разметке тротуара вдоль оси дороги построена виртуальная линия в 3 м от оси. Связи между сторонами создаются на отмеченных переходах.",
     "side": "Как выбирается обочина",
     "orientation": "Обочина проходит в 1,5 м справа по направлению линии OSM. По ней можно идти в обе стороны. Направление разметки в OSM может отличаться от движения автомобилей.",
-    "turns": "Вдоль той же дороги можно пройти прямо мимо бокового выезда и продолжить путь на изгибе. На стыке разных линий проверяем направление, название и класс улицы. Из правой обочины можно выйти на соседнее правое ответвление. Левый поворот через проезжую часть и переход к встречной обочине требуют обозначенного перехода. На одном перекрёстке нельзя соединить несколько поворотов подряд.",
+    "turns": "Вдоль той же дороги можно пройти прямо мимо бокового выезда и продолжить путь на изгибе. На стыке разных линий проверяем направление, название и класс улицы. Из правой обочины можно выйти на соседнее правое ответвление. Левый поворот через проезжую часть и переход к встречной обочине требуют обозначенного перехода. На одном перекрёстке нельзя соединить несколько поворотов подряд. Если одна линия highway=footway с footway=sidewalk продолжается в общем узле с отклонением до 30° и все учтённые автомобильные ветви здесь имеют highway=service, проход по тротуару сохраняется в первых двух профилях. Явный crossing=no блокирует это соединение. Разные линии тротуара автоматически не склеиваются. В пятом профиле пути прежние, но перепробег сравнивается с обновлённым первым профилем.",
     "two": "Два профиля без обочин",
     "original": "«Тротуар и грунт» и «Только тротуар» сохранены в исходной версии. Для доли достижимости и перепробега в них используется исходная сеть сравнения до изменения обочин. Остальные три профиля используют обновлённую сеть. При переключении закреплённая точка не переносится на другую улицу.",
     "carsInfo": "Пешеход идёт по краю автодорог, включая разрешённые дворовые проезды. Исключены тротуары, пешеходные дорожки, тропы, пути track, грунт, unpaved и дороги с указанным запретом для пешеходов или автотранспорта. Отсутствие метки покрытия считаем допустимым. Переход соединяет стороны в общем узле и не добавляет в этот профиль пешеходный маршрут. Разрывы могут быть следствием направления линий OSM или неполной разметки.",
@@ -205,7 +205,7 @@ const messages={
     "network": "Network length within the archive bounds is based on section midpoints. Routing uses the full extract. Sidewalks include pedestrian streets, footways, crossings and stairs. A sidewalk tagged on a road is modelled 3 m from its centreline. Marked crossings connect the two sides.",
     "side": "Which side of the road?",
     "orientation": "We follow the right edge, 1.5 m to the right of the OSM line in its recorded direction. You can walk both ways along that edge. The line direction may differ from traffic flow.",
-    "turns": "You can continue past a driveway or follow a bend. Where lines meet, we check street direction, name and class. You may take the adjacent branch on the right. Turning left across the carriageway or changing sides requires a marked crossing. Turns cannot be chained at a single junction.",
+    "turns": "You can continue past a driveway or follow a bend. Where lines meet, we check street direction, name and class. You may take the adjacent branch on the right. Turning left across the carriageway or changing sides requires a marked crossing. Turns cannot be chained at a single junction. In the first two profiles the same highway=footway line tagged footway=sidewalk can continue through a shared node if the bend is at most 30° and all participating road arms are highway=service. Explicit crossing=no blocks this link. Separate sidewalk ways are never joined by this rule. Roads-only routes are unchanged, but extra distance uses the updated first profile.",
     "two": "Two profiles without roadsides",
     "original": "“Sidewalks and dirt paths” and “Sidewalks only” retain the original results. Their reachable share and extra distance use the reference network from before the roadside changes. The other three profiles use the updated network. Switching profiles keeps the pin in place.",
     "carsInfo": "Walk along road edges, including permitted courtyard drives. This excludes sidewalks, footways, trails, tracks, dirt or unpaved roads and roads closed to pedestrians or motor vehicles. Missing surface tags are accepted. A crossing links both sides at a shared node without adding a walking path. OSM line direction and missing tags can cause gaps.",
@@ -341,7 +341,7 @@ const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function pngLayer(kind){
  const m=metric(),p=profile(),old=legacy;
- const name=old?'xyz-'+kind:(preserved(p)?'w6':'w9')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
+ const name=old?'xyz-'+kind:(preserved(p)?'w6':'w10')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
  const headerId=m*2+Number(kind.endsWith('log'));
  const layer=new (L.GridLayer.extend({createTile(c,done){
    const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
@@ -356,11 +356,11 @@ function pngLayer(kind){
     if(overlay!==this){img.src=TRANSPARENT;return}
     let parts=[bytes];
     if(!old){
-     const palette=await memo(packs,'w9palette.bin',10,()=>read('w9palette.bin'));
+     const palette=await memo(packs,'w10palette.bin',10,()=>read('w10palette.bin'));
      if(overlay!==this){img.src=TRANSPARENT;return}
      const len=palette.byteLength/8;
      const header=new Uint8Array(palette,len*headerId,len);
-     parts=[p===0&&m===3?await memo(packs,'w9zero.bin',10,()=>read('w9zero.bin')):header,bytes];
+     parts=[p===0&&m===3?await memo(packs,'w10zero.bin',10,()=>read('w10zero.bin')):header,bytes];
     }
     url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));img.src=url;
    })().catch(e=>{report(e);done(e,img)});
@@ -413,7 +413,7 @@ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
 });
 $('alpha').value=params.get('alpha')||100;$('alpha').oninput=opacity;
 $('under').checked=params.get('base')==='1';$('labels').checked=params.get('names')==='1';
-const backdrop='https://eljah.github.io/yomgaq/';
+const backdrop='../';
 const asset=async name=>unpack(await read(backdrop+name+'.bin'));
 let baseTask,labelTask,pathTask,addressTask,groups;
 async function loadBase(){
@@ -473,7 +473,7 @@ const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,col
 async function nearest(ll,request,match=false){
  const z=map.getZoom(),{x,y}=map.project(ll,19),r=match?1.5:18*2**(19-z);
  const old=legacy,selected=profile(),restored=preserved(selected);
- const name=old?'hover-':restored?'w6h-':'w9h-',idx=await index(name);
+ const name=old?'hover-':restored?'w6h-':'w10h-',idx=await index(name);
  const fields=restored?[0,1,2,3]:[0,1,4],stride=8+fields.length*8;
  let best=r*r,p;const work=[];
  for(let i=Math.floor((x-r)/4096);i<=Math.floor((x+r)/4096);i++)for(let j=Math.floor((y-r)/4096);j<=Math.floor((y+r)/4096);j++){
