@@ -97,6 +97,11 @@ class BrowserSmokeTest {
             checks.add("inspectCenter opens a computed cell popup");
             cdp.evaluate("document.querySelector('.leaflet-popup-close-button')?.click();true");
 
+            // Leaflet can pan to fit the cell popup. At z16 that offset can
+            // leave both fixture entrances just outside the visible bounds.
+            cdp.click("#fitCity");
+            cdp.await("fixture view restored after cell inspection",
+                    "!document.querySelector('#map .leaflet-pan-anim, #map .leaflet-zoom-anim, #map .analysis-cell-popup')", WAIT);
             cdp.click("#tab-route");
             cdp.await("route tab", "document.querySelector('#tab-route')?.getAttribute('aria-selected')==='true' && !document.querySelector('#panel-route')?.hidden", WAIT);
             cdp.evaluate("document.querySelector('#entrancePicker').open=true;true");
