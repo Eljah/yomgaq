@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-text="page">Казан һәм тирә-ягы · Җәяү һәм автомобильдә</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJZT01HQVEiPgogIDxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTAzZjNjIi8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIxNyAzKSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxjaXJjbGUgY3g9IjI0NCIgY3k9IjI5IiByPSIxOSIgc3Ryb2tlPSIjZWZmYmRjIiBzdHJva2Utd2lkdGg9IjUiLz4KICAgIDxwYXRoIHN0cm9rZT0iI2VmZmJkYyIgc3Ryb2tlLXdpZHRoPSIzLjgiIGQ9Ik0yMjUgMjlRMjQ1IDI4IDI1MyAxMk0yMjcgMzdRMjQ5IDM2IDI1OSAxOE0yMzcgMjZRMjM1IDE5IDIzOSAxMU0yMzQgMzZRMjQwIDQ0IDI1MiA0NiIvPgogICAgPHBhdGggc3Ryb2tlPSIjZmZhZTY2IiBzdHJva2Utd2lkdGg9IjQuNSIgZD0iTTI1MCAzNUwyNjMgNDhIMjc1Ii8+CiAgPC9nPjwvZz4KPC9zdmc+Cg==">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
@@ -45,7 +46,14 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 #fadeKey i{display:block;margin-top:4px;height:8px;border-radius:6px;background:linear-gradient(90deg,transparent,#153dcc),repeating-conic-gradient(#e1e8e7 0 25%,white 0 50%) 0/8px 8px}
 </style>
 <div id="map" class="black"></div>
-<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp" data-text="stamp">КАЗАН · 17.12.2026</small><h1 data-text="heading">Җәяү һәм автомобильдә</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
+<aside><header><svg width="32" height="36" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="YOMGAQ">
+  <rect width="64" height="64" rx="14" fill="#103f3c"/>
+  <g transform="translate(-217 3)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="244" cy="29" r="19" stroke="#effbdc" stroke-width="5"/>
+    <path stroke="#effbdc" stroke-width="3.8" d="M225 29Q245 28 253 12M227 37Q249 36 259 18M237 26Q235 19 239 11M234 36Q240 44 252 46"/>
+    <path stroke="#ffae66" stroke-width="4.5" d="M250 35L263 48H275"/>
+  </g></g>
+</svg><div><small id="stamp" data-text="stamp">КАЗАН · 17.12.2026</small><h1 data-text="heading">Җәяү һәм автомобильдә</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
 <main id="panel"><section><div id="versions"><button id="fresh" data-text="fresh">Профильләр · 2026</button><button id="old" data-text="old">Архив · 2025</button></div>
 <div id="choices">
 <label for="walk" data-text="walk">Ничек барабыз?</label>
@@ -58,7 +66,7 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 </select>
 <p id="who"></p>
 <label for="metric" data-text="metric">Нәрсәне чагыштырабыз?</label>
-<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option></select>
+<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option><option value="penalty" data-text="penalty">Чикләүләр аркасында югалтулар</option></select>
 <label id="reachRow" for="reachToggle"><span id="fadeHint" hidden data-text="fadeHint">Терсәк индексын төс белән, челтәрнең барып җитәрлек өлешен катлам куелыгы белән күрсәтергә</span><input id="reachToggle" type="checkbox" aria-controls="metric map" aria-describedby="fadeHint"><span data-text="reachToggle">Челтәрнең барып җитәрлек өлешен күрсәтү</span></label></div>
 <label id="scaleRow"><input id="logScale" type="checkbox" checked><b data-text="logScale">Логарифмик шкала</b></label>
 <div class="switch" id="saved"><button data-id="lines" data-text="lines">Сызыклар</button><button data-id="points" data-text="points">Нокталар</button></div>
@@ -89,5 +97,5 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 </details></section></main></aside>
 <div id="status" role="status" data-text="loading">Карта йөкләнә…</div>
 <div id="probe"><h2 id="title" data-text="nearest">Иң якын төен</h2><strong id="value">—</strong><p id="counts" data-text="hover">Курсорны картага китерегез яки картага басыгыз</p><p id="coords"></p></div>
-<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk16"></script>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk17"></script>
 </html>

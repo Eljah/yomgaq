@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Исәпләү ысулы, күрсәткечләр һәм графлар</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJZT01HQVEiPgogIDxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTAzZjNjIi8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIxNyAzKSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxjaXJjbGUgY3g9IjI0NCIgY3k9IjI5IiByPSIxOSIgc3Ryb2tlPSIjZWZmYmRjIiBzdHJva2Utd2lkdGg9IjUiLz4KICAgIDxwYXRoIHN0cm9rZT0iI2VmZmJkYyIgc3Ryb2tlLXdpZHRoPSIzLjgiIGQ9Ik0yMjUgMjlRMjQ1IDI4IDI1MyAxMk0yMjcgMzdRMjQ5IDM2IDI1OSAxOE0yMzcgMjZRMjM1IDE5IDIzOSAxMU0yMzQgMzZRMjQwIDQ0IDI1MiA0NiIvPgogICAgPHBhdGggc3Ryb2tlPSIjZmZhZTY2IiBzdHJva2Utd2lkdGg9IjQuNSIgZD0iTTI1MCAzNUwyNjMgNDhIMjc1Ii8+CiAgPC9nPjwvZz4KPC9zdmc+Cg==">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#17373b;font:16px/1.55 system-ui,sans-serif}a{color:#006858;text-underline-offset:3px}header{background:#113439;color:white}main,.wrap{max-width:1020px;margin:auto;padding:20px 5%}header a{color:#a5efd7}header .wrap{padding-bottom:28px}
 .top,nav,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top{justify-content:space-between}nav a{font-size:14px}
@@ -116,9 +117,51 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
  #shade figure{padding:10px}
 }
 @media(max-width:400px){#net td:not(:first-child){font-size:12px}#net tr{grid-template-columns:.95fr .95fr 1.1fr}}
+
+#metrics>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#metrics>.grid>article{overflow-wrap:anywhere;padding:15px}
+#metrics>.grid h3{margin-top:0}
+#metrics>.grid .formula{font-size:17px;padding-inline:9px}
+#metrics>.grid p:last-child{margin-bottom:0}
+#extra{margin:22px 0;scroll-margin-top:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#extra h3{margin:0 0 18px;font-size:22px}
+#extra h4{font-size:17px;line-height:1.3;margin:0 0 10px}
+#extra .definition{display:flex;flex-direction:column}
+#extra .definition a{font-weight:650;margin-top:auto;align-self:flex-start}
+#extra figure{margin:20px 0;background:#f3f7f4}
+#extra figcaption{color:inherit}
+#extra figcaption p{margin:0 0 14px}
+#extra .profiles,#extra .keys,#extra .distances{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#extra .profiles button{font-weight:600}
+#extra .keys{font-size:13px;gap:4px 18px;margin:18px 0}
+#extra .keys i{display:inline-block;vertical-align:middle;margin:0 6px 2px 0;width:13px;height:10px;border-radius:2px}
+#extra .straight{background:#00715f}
+#extra .bend{background:#85c8bc}
+#extra .loss{background:#d87a29}
+#extra .distances{font-size:14px;gap:2px 14px}
+#extra .distances b{margin-right:auto}
+#extra .distances>span{white-space:nowrap}
+#extra .stack{display:flex;height:11px;margin:4px 0 14px;overflow:hidden;border-radius:3px;background:#dfe8e5}
+#extra .scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0 0}
+#extra .score{background:#fff;padding:9px 3px;text-align:center;border-radius:8px}
+#extra .score strong{font-size:19px}
+#extra .score small{display:block;font-size:14px;color:#49616a}
+#extraNote h4{margin-bottom:6px}
+#extraNote p{margin-top:0}
+@media(max-width:880px){#metrics>.grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+ #extra .grid{gap:22px}
+ #extra .profiles button{width:100%}
+ #extra .scores{grid-template-columns:1fr}
+ #extra .score{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 10px}
+ #extra .score strong{font-size:16px}
+ #extra .score small{font-size:13px}
+ #extra .distances b{width:100%}
+ #extra .distances{gap:2px 10px;font-size:13px}
+}
 </style></head><body>
 <header><div class="wrap"><div class="top"><a id="back" href="./">← <span data-k="back">Картага</span></a><select id="lang"><option lang="tt" value="tt">Татарча</option><option lang="ru" value="ru">Русский</option><option lang="en" value="en">English</option></select></div>
-<h1><span data-k="guide">Исәпләү ысулы, күрсәткечләр һәм графлар</span></h1><p><span data-k="lead">Җәяү яки машина белән юл күпмегә озыная? Якын-тирәдәге юлларның күпме өлешенә барып җитеп була? Бу ике санны бергә карагыз. Кыска юллар бер ишегалды белән генә чикләнергә мөмкин.</span></p><nav><a href="#method"><span data-k="methods">Исәпләү ысулы</span></a><a href="#w14"><span data-k="uslon">Югары Ослан</span></a><a href="#metrics"><span data-k="measures">Күрсәткечләр</span></a><a href="#shade"><span data-k="fadeLink">Индекс һәм барып җитәрлек өлеш</span></a><a href="#graphs"><span data-k="graphs">Биш граф</span></a><a href="#w13"><span data-k="w13Heading">Коры Елга һәм Химград</span></a><a href="#colour"><span data-k="colour">Төсләрнең мәгънәсе</span></a><a href="#lagernaya"><span data-k="garden">«Лагерная» бакчалары</span></a><a href="#case"><span data-k="example">Декабристлар урамы</span></a></nav></div></header>
+<h1><span data-k="guide">Исәпләү ысулы, күрсәткечләр һәм графлар</span></h1><p><span data-k="lead">Җәяү яки машина белән юл күпмегә озыная? Якын-тирәдәге юлларның күпме өлешенә барып җитеп була? Бу ике санны бергә карагыз. Кыска юллар бер ишегалды белән генә чикләнергә мөмкин.</span></p><nav><a href="#method"><span data-k="methods">Исәпләү ысулы</span></a><a href="#w14"><span data-k="uslon">Югары Ослан</span></a><a href="#metrics"><span data-k="measures">Күрсәткечләр</span></a><a href="#extra"><span data-k="extra">Өстәмә юл озынлыгы</span></a><a href="#shade"><span data-k="fadeLink">Индекс һәм барып җитәрлек өлеш</span></a><a href="#graphs"><span data-k="graphs">Биш граф</span></a><a href="#w13"><span data-k="w13Heading">Коры Елга һәм Химград</span></a><a href="#colour"><span data-k="colour">Төсләрнең мәгънәсе</span></a><a href="#lagernaya"><span data-k="garden">«Лагерная» бакчалары</span></a><a href="#case"><span data-k="example">Декабристлар урамы</span></a></nav></div></header>
 <main><section id="method"><h2><small>01 / <span data-k="methods">Исәпләү ысулы</span></small><span data-k="sampling">Нокталар каян алына?</span></h2>
 <div class="grid"><div><p><span data-k="build">OpenStreetMap сызыкларыннан граф төзибез. Түбәләр — төеннәр һәм юлдагы нокталар, кырлар — озынлыгы метрларда бирелгән юл өлешләре. Озынлыгы L булган кисемтәне N тигез өлешкә бүләбез. Һәр өлешнең уртасына авырлыгы w булган максат ноктасы куябыз. Кичүгә барып җитәр өчен өстәлгән кыска юллар маршрут озынлыгына тәэсир итә, аларда яңа максатлар куелмый.</span></p><div class="formula">N = ⌈L / 20 m⌉ &nbsp; · &nbsp; w = L / N</div><p><span data-k="sample">Мәсәлән, 45 м юл өч нокта бирә, һәркайсының авырлыгы 15 м. Урамның авырлыгы борылышлар санына түгел, озынлыгына бәйле. Кешеләр һәм фатирлар саны исәпкә алынмый.</span></p></div>
 <figure><svg viewBox="0 0 340 186" aria-hidden="true"><circle cx="125" cy="93" r="83" stroke="#7eaa9f" stroke-dasharray="4 4" fill="#edf7f1"/><path d="M125 93H252V40H177" fill="none" stroke="#006858" stroke-width="5"/><path d="M125 93L177 40" stroke="#c46624" stroke-width="2" stroke-dasharray="4 3"/><g fill="#113439"><circle cx="125" cy="93" r="6"/><circle cx="177" cy="40" r="6"/><text x="105" y="100">A</text><text x="157" y="38">B</text><text x="134" y="63">r</text><text x="263" y="72">d</text><text x="106" y="149">1 <tspan data-k="km">км</tspan></text></g></svg><figcaption><span data-k="radius">1 км радиуслы түгәрәктә төп челтәр кисемтәләрен алабыз. Дүрт җәяүле профиле өчен дә нигез уртак — тулы җәяүле челтәре. Автомобиль өчен үз челтәре бар. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы кисемтә озынлыгына тигез.</span></figcaption></figure></div><p><span data-k="route">Һәр башлангыч ноктадан иң кыска юлларны Дейкстра алгоритмы һәм алдан исәпләнгән кыскартулар ярдәмендә табабыз. Кыр озынлыгы радиусы 6 371 008,8 м булган сфера дугасы буенча, туры ара r хорда буенча исәпләнә. 0,01 ≤ r ≤ 1 000 м булган нокталарны алабыз. Мәгълүмат чикләрендә юллар өзелергә мөмкин.</span></p>
@@ -167,13 +210,47 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
 </details>
 </article>
 </section>
-<section id="metrics"><h2><small>02</small><span data-k="measures">Күрсәткечләр</span></h2><p><span data-k="sets">T — түгәрәк эчендәге төп челтәрнең барлык максатлары. A — сайланган профильдә шулардан барып җитеп булганнары. W — аларның авырлыклары суммасы. d — иң кыска юл, d₀ — чагыштыру өчен алынган челтәрдә шул ук ноктага кадәрге иң кыска юл. W = 0 булса, уртача күрсәткечләр исәпләнми.</span></p>
+<section id="metrics"><h2><small>02</small><span data-k="measures">Күрсәткечләр</span></h2><p><span data-k="sets">T — түгәрәк эчендәге төп челтәрнең барлык максатлары. A — сайланган профильдә шулардан барып җитеп булганнары. W — аларның авырлыклары суммасы. Бер үк ноктага кадәр r — туры ара, d — сайланган профильдәге иң кыска юл озынлыгы, d₀ — төп челтәрдәге иң кыска юл озынлыгы. W = 0 булса, уртача күрсәткечләр исәпләнми.</span></p>
 <div class="grid">
 <article><h3><span data-k="length">Уртача юл озынлыгы</span></h3><div class="formula">L̄ = Σ<sub>A</sub> wᵢ dᵢ / W</div><p><span data-k="mean">Барып җитәрлек нокталарга кадәр уртача озынлык. Километрда күрсәтү өчен нәтиҗәне 1 000 гә бүләбез.</span></p></article>
-<article><h3><span data-k="elbow">Терсәк индексы</span></h3><div class="formula">K = Σ<sub>A</sub> wᵢ (dᵢ / rᵢ) / W</div><p><span data-k="idx">Башта һәр юл озынлыгын туры арага бүләбез, аннары уртачасын табабыз. Тигез авырлыктагы ике ноктага турыдан 100 һәм 600 м, юлдан 300 һәм 900 м булса, индекс (3 + 1,5) / 2 = 2,25. Кыска арада озын әйләнеч нәтиҗәгә нык тәэсир итә.</span></p></article>
+<article><h3><span data-k="elbow">Терсәк индексы</span></h3><div class="formula">K = Σ<sub>A</sub> wᵢ (dᵢ / rᵢ) / W</div><p><span data-k="idx">Барып җитәрлек һәр ноктага кадәр юл озынлыгын туры арага бүләбез. Аннары нокталарның авырлыкларын исәпкә алып, уртачасын табабыз. K юлның ничә тапкыр озынрак булуын күрсәтә.</span></p></article>
 <article><h3><span data-k="reach">Челтәрнең барып җитәрлек өлеше</span></h3><div class="formula">R = 100% × W / Σ<sub>T</sub> wᵢ</div><p><span data-k="share">Барып җитәрлек кисемтәләр озынлыгы суммасын түгәрәк эчендәге төп челтәрнең тулы озынлыгына бүләбез. 10 км юлның 6 километрына барып җитеп булса, R = 60 %. Җәяүле өчен ябык сәнәгать зоналарының эчке юлларын ике суммадан да төшереп калдырабыз. Автомобиль өчен чагыштыру челтәре аерым.</span></p></article>
-<article><h3><span data-k="extra">Өстәмә юл озынлыгы</span></h3><div class="formula">Δ = Σ<sub>A</sub> wᵢ (dᵢ − d₀ᵢ) / W</div><p><span data-k="more">Һәр барып җитәрлек нокта өчен юлның ничә метрга озынаюын табабыз, аннары уртачасын исәплибез. Җәяү йөрү өчен чагыштыру нигезе — беренче профиль, анда Δ = 0. Машина өчен шул ук юлларны ике якка да йөреп һәм борылышларны чикләмичә үтәбез.</span></p><div id="extraNote"><h4><i class="deltaZero" aria-hidden="true"></i><span data-k="extraColour">Ни өчен өстәмә юл зәңгәр төстә?</span></h4><p class="muted"><span data-k="extraHelp">Беренче профильдә һәр юл үзе белән чагыштырыла. Шуңа күрә маршруты булган һәр ноктада Δ = 0 м. Грунт юллардан яки юл кырыйларыннан баш тарту юлны күпмегә озайтуын белер өчен, калган өч җәяүле профиленең берсен сайлагыз. Кечкенә аермалар логарифмик шкалада яхшырак күренә.</span></p></div></article>
 </div>
+<article id="extra" data-edition="w15">
+<h3>w15 · <span data-k="extraTitle">Урап үтү юлны ничә метрга озайта?</span></h3>
+<div class="grid">
+<div class="definition" id="extraDefinition">
+<h4><span data-k="extra">Өстәмә юл озынлыгы</span></h4><div class="formula">Δ = Σ<sub>A</sub> wᵢ (dᵢ − rᵢ) / W</div>
+<p><span data-k="more">Барып җитәрлек һәр ноктага кадәр юл озынлыгыннан туры араны алабыз. Нокталарның авырлыкларын исәпкә алып, аермаларның уртачасын табабыз. Биш профильдә дә Δ урамнарның борылмаларын да, киртәләрне урап үтүне дә исәпкә ала.</span></p>
+<a id="extraMap" href="./?walk=all&amp;metric=extra"><span data-k="extraMap">Өстәмә юл картасы</span> ↗</a></div>
+<div class="definition" id="penaltyDefinition">
+<h4><span data-k="penalty">Чикләүләр аркасында югалтулар</span></h4><div class="formula">P = Σ<sub>A</sub> wᵢ (dᵢ − d₀ᵢ) / W</div>
+<p><span data-k="penaltyHelp">Шул ук нокталарга кадәр юл чикләүләр аркасында ничә метрга озыная? Җәяүлеләр өчен d₀ ны тулы профильдән алабыз. Автомобиль өчен шул ук юлларда ике якка да йөрергә рөхсәт итәбез һәм борылышларга чикләүләрне бетерәбез.</span></p>
+<a id="penaltyMap" href="./?walk=all&amp;metric=penalty"><span data-k="penaltyMap">Югалтулар картасы</span> ↗</a></div>
+</div>
+<figure data-walk="paved">
+<figcaption><h4 id="distanceCaption"><span data-k="sampleTitle">Авырлыклары тигез ике нокта</span></h4><p><span data-k="sampleHelp">Бу мисалда ике профильдә дә ике ноктага да барып җитеп була. Маршрутларның һәм уртача күрсәткечләрнең ничек үзгәрүен күрү өчен профильне алыштырыгыз.</span></p></figcaption>
+<div class="profiles" role="group" aria-labelledby="distanceCaption">
+<button type="button" data-walk="all" aria-pressed="false"><span data-k="all">Тротуар, юл кырые һәм грунт</span></button>
+<button type="button" data-walk="paved" aria-pressed="true"><span data-k="paved">Тротуар гына</span></button>
+</div>
+<div class="keys"><span><i aria-hidden="true" class="straight"></i><span data-k="straightKey">Туры ара</span></span><span><i aria-hidden="true" class="bend"></i><span data-k="baseKey">Төп челтәрдә урап үтү</span></span><span><i aria-hidden="true" class="loss"></i><span data-k="penaltyKey">Чикләүләр аркасында</span></span></div>
+<div data-goal="1" data-r="100" data-base="200" data-paved="300">
+<div class="distances"><b><span data-k="target">Нокта</span> 1</b><span>r = 100 <span data-k="m">м</span></span><span>d₀ = 200 <span data-k="m">м</span></span><span>d = <span class="actual">300 м</span></span></div>
+<div class="stack" aria-hidden="true"><i class="straight" style="width:11.11111111111111%"></i><i class="bend" style="width:11.11111111111111%"></i><i class="loss" style="width:11.11111111111111%"></i></div>
+</div>
+<div data-goal="2" data-r="600" data-base="720" data-paved="900">
+<div class="distances"><b><span data-k="target">Нокта</span> 2</b><span>r = 600 <span data-k="m">м</span></span><span>d₀ = 720 <span data-k="m">м</span></span><span>d = <span class="actual">900 м</span></span></div>
+<div class="stack" aria-hidden="true"><i class="straight" style="width:66.66666666666667%"></i><i class="bend" style="width:13.333333333333334%"></i><i class="loss" style="width:20.0%"></i></div>
+</div>
+<div class="scores" aria-live="polite" aria-atomic="true">
+<div class="score" data-score="K"><strong>K = <output>2,25</output></strong><small>(3 + 1,5) / 2</small></div>
+<div class="score" data-score="delta"><strong>Δ = <output>250 м</output></strong><small>(200 + 300) / 2</small></div>
+<div class="score" data-score="penalty"><strong>P = <output>140 м</output></strong><small>(100 + 180) / 2</small></div>
+</div>
+</figure>
+<div id="extraNote"><h4><i class="deltaZero" aria-hidden="true"></i><span data-k="extraColour">Беренче профильдә югалтулар картасы ни өчен зәңгәр?</span></h4><p class="muted"><span data-k="extraHelp">«Тротуар, юл кырые һәм грунт» профилендә һәр маршрут төп челтәрдәге юл белән туры килә. Шуңа күрә маршрут булган һәр ноктада P = 0 м. Шул ук вакытта өстәмә юл Δ шактый озын булырга мөмкин. w14 версиясендә «Өстәмә юл озынлыгы» исеме астында нәкъ менә P күрсәтелә иде.</span></p></div>
+</article>
 
 <article id="shade">
 <h3><span data-k="fadeTitle">Индекс һәм барып җитәрлек өлешне бергә карау</span></h3>
@@ -199,7 +276,7 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
 <tr><td><a data-profile="paved" href="./?walk=paved"><span data-k="paved">Тротуар гына</span> ↗</a> · w14<p><span data-k="pavedText">Бу профильдә грунт дип билгеләнмәгән ике яклы җирле юллар һәм торак урамнары да тротуарга тиңләнә.</span></p></td><td><span data-k="vertices">Түбәләр</span><b data-stat="paved.vertices" data-n="702892">702892</b></td><td><span data-k="edges">Кырлар</span><b data-stat="paved.links" data-n="723462">723462</b></td><td><span data-k="km">км</span><b data-stat="paved.length_km" data-n="7551.842">7551,842</b></td></tr>
 <tr><td><a data-profile="cars" href="./?walk=cars"><span data-k="cars">Автомобиль юллары гына</span> ↗</a> · w14<p><span data-k="carsText">Автомобиль юл күчәре буйлап хәрәкәт юнәлешен һәм борылыш чикләүләрен исәпкә алып бара.</span></p></td><td><span data-k="vertices">Түбәләр</span><b data-stat="cars.vertices" data-n="700467">700467</b></td><td><span data-k="edges">Кырлар</span><b data-stat="cars.links" data-n="716434">716434</b></td><td><span data-k="km">км</span><b data-stat="cars.length_km" data-n="8269.35">8269,35</b></td></tr>
 </tbody></table></div>
-<aside><span data-k="versions">w14 версиясендә биш профиль дә яңадан исәпләнде. Җәяү барып җитәрлек өлешне һәм өстәмә юлны беренче профиль белән чагыштырып исәплибез. Автомобиль өчен шул ук мәйданда аерым төп челтәр төзибез.</span></aside>
+<aside><span data-k="versions">w15 версиясендә биш профиль өчен дә туры арага карата өстәмә юл озынлыгын исәпләдек. w14 графлары 2026 елның 17 декабрендәге OSM мәгълүматларына нигезләнә. Җәяүлеләр өчен R һәм P ны исәпләгәндә беренче профильне нигез итеп алабыз. Автомобильләр өчен төп челтәр аерым.</span></aside>
 <h3><span data-k="pedTitle">Җәяүлеләр челтәренә нинди юллар керә?</span></h3>
 <p><span data-k="filter">Юлның төрен (highway) һәм җәяү йөрү рөхсәтен тикшерәбез. foot тамгасы access тамгасыннан өстен. area=yes, ачык тыюлар, дивар һәм койма кебек киртәләрне төшереп калдырабыз. motorway, trunk, аларның тармаклары, cycleway, bridleway һәм motorroad=yes өчен җәяү йөрүгә ачык рөхсәт кирәк. Коляска белән йөрү мөмкинлеге бәяләнми.</span></p>
 <p><span data-k="network">Карта 2025 елгы архив чикләрендә Казанны, Югары Осланны һәм башка торак пунктларны үз эченә ала. Кырыйда кайбер юллар карта чигендә өзелә, бу исәпләүгә тәэсир итә. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.</span></p>
@@ -293,7 +370,7 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
 <article id="lagernaya"><h3><span data-k="localExample">«Лагерная» бакчалары, w11 һәм w12</span></h3>
 <p><span data-k="localCount">«Лагерная» бакчаларының ике өлешендә 52 highway=service юлы һәм 3 highway=path сукмагы бар. Берьяклы хәрәкәт һәм юл өслеге беркайда да күрсәтелмәгән. Сызыкның кимендә бер кисемтәсе уртасы бакча чикләренә эләксә, бу сызыкны бер тапкыр санадык.</span></p>
 <p><span data-k="localIntro">w11 версиясендә ике яклы юлда да җәяүлегә уң кырый гына бирелә иде. Уртак төендә бу кырыйлар төрле якта булса, бәйләнеш өзелә иде. w12 версиясендә 52 юл да җәяүлеләрнең дүрт профиленә керде. Өч сукмак грунт юлларны исәпкә алган ике профильгә генә керде. Чагыштыру өчен беренче профиль һәм бер үк OSM мәгълүматы алынды.</span></p>
-<p class="muted"><span data-k="historyLinks">Җәдвәл һәм түбәндәге аралар элекке версияләргә карый. Сылтамалар хәзерге w14 нәтиҗәләрен ача.</span></p>
+<p class="muted"><span data-k="historyLinks">Җәдвәл һәм түбәндәге аралар элекке версияләргә карый. Сылтамалар хәзерге w15 нәтиҗәләрен ача.</span></p>
 <table><thead><tr><th><span data-k="place">Урын</span></th><th>K · w11 → w12</th><th>R % · w11 → w12</th></tr></thead><tbody>
 <tr><td><a data-garden="north" href="./?walk=all&amp;metric=elbow&amp;view=55.81328085,49.00763515,17&amp;pin=55.81328085,49.00763515&amp;base=1&amp;names=1"><span data-k="north">Төньяк</span> ↗</a></td><td data-label="K · w11 → w12"><span data-n="1.006">1,006</span> → <span data-n="3.379">3,379</span></td><td data-label="R % · w11 → w12"><a data-garden="north" href="./?walk=all&amp;metric=reach&amp;view=55.81328085,49.00763515,17&amp;pin=55.81328085,49.00763515&amp;base=1&amp;names=1"><span data-n="0.71">0,71</span> → <span data-n="100.0">100,0</span> ↗</a></td></tr>
 <tr><td><a data-garden="south" href="./?walk=all&amp;metric=elbow&amp;view=55.80406340,49.02387275,17&amp;pin=55.80406340,49.02387275&amp;base=1&amp;names=1"><span data-k="south">Көньяк</span> ↗</a></td><td data-label="K · w11 → w12"><span data-n="1.247">1,247</span> → <span data-n="2.825">2,825</span></td><td data-label="R % · w11 → w12"><a data-garden="south" href="./?walk=all&amp;metric=reach&amp;view=55.80406340,49.02387275,17&amp;pin=55.80406340,49.02387275&amp;base=1&amp;names=1"><span data-n="1.03">1,03</span> → <span data-n="99.97">99,97</span> ↗</a></td></tr>
@@ -305,15 +382,16 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
 <p class="muted">OSM · <a href="https://www.openstreetmap.org/relation/17324334"><span data-k="gardenBoundary">Бакча чикләре</span> ↗</a> · <a href="https://www.openstreetmap.org/way/1217073943"><span data-k="gardenRoad">Керү юлы</span> ↗</a> · <a href="https://www.openstreetmap.org/node/11708120651"><span data-k="gardenNode">Маршрут башы</span> ↗</a> · <a href="https://www.openstreetmap.org/way/1217010514"><span data-k="gardenPath">Көнбатыш сукмагы</span> ↗</a></p></article>
 <h3><span data-k="carTitle">Машина белән кайдан узып була?</span></h3>
 <p><span data-k="carsInfo">Бишенче профильдә җиңел автомобиль юлын OSM сызыклары буйлап, юлның уртасыннан исәплибез. Керү рөхсәтен билгеләү өчен башта motorcar тамгасын карыйбыз. Ул булмаса, чиратлап motor_vehicle, vehicle һәм access тамгаларын тикшерәбез. Ябык юллар, бикле капкалар һәм узарга комачаулаган киртәләр исәпкә алына. residential яисә service юлы грунтлы булса да керә ала. highway=track юллары керми.</span></p>
-<p><span data-k="carDirections">Ике яклы юлда ике юнәлештә дә барырга була. oneway=yes сызык юнәлешендә генә, oneway=-1 кире юнәлештә генә йөрергә рөхсәт итә. Башка күрсәтмә булмаса, junction=roundabout һәм highway=motorway юлларында хәрәкәт бер яклы. Барлыгы 4 459 OSM сызыгында бер яклы хәрәкәт исәпкә алынды.</span></p><p><span data-k="carTurns">Борылышны тикшергәндә машина кайсы юлдан килгәнен истә тотабыз. Бер via төене булган стандарт OSM кагыйдәләрендә no_* күрсәтелгән борылышны тыя, only_* шул юнәлештә генә китәргә рөхсәт итә.</span></p><p><span data-k="carCount">w14 өчен алынган мәгълүматтагы 2 812 restriction бәйләнешенең 2 762 очрагы исәпкә алынды, 50 очрагы калдырылды. Чатларда керү һәм чыгу юнәлешләренең 3 631 пары төшереп калдырылды. Вакытка бәйле чикләүләрне һәм берничә юл аша борылышларны исәпләмибез.</span></p><aside><span data-k="carExample">Мәсәлән, бер яклы юлны урап үтү өчен машина 750 м бара, ике якка да йөрергә рөхсәт ителсә, 250 м җитәр иде. Бу нокта өчен өстәмә юл 500 м. Ноктага бөтенләй барып җитеп булмаса, ул R күрсәткечен киметә, Δ исәбенә керми.</span></aside>
+<p><span data-k="carDirections">Ике яклы юлда ике юнәлештә дә барырга була. oneway=yes сызык юнәлешендә генә, oneway=-1 кире юнәлештә генә йөрергә рөхсәт итә. Башка күрсәтмә булмаса, junction=roundabout һәм highway=motorway юлларында хәрәкәт бер яклы. Барлыгы 4 459 OSM сызыгында бер яклы хәрәкәт исәпкә алынды.</span></p><p><span data-k="carTurns">Борылышны тикшергәндә машина кайсы юлдан килгәнен истә тотабыз. Бер via төене булган стандарт OSM кагыйдәләрендә no_* күрсәтелгән борылышны тыя, only_* шул юнәлештә генә китәргә рөхсәт итә.</span></p><p><span data-k="carCount">w14 өчен алынган мәгълүматтагы 2 812 restriction бәйләнешенең 2 762 очрагы исәпкә алынды, 50 очрагы калдырылды. Чатларда керү һәм чыгу юнәлешләренең 3 631 пары төшереп калдырылды. Вакытка бәйле чикләүләрне һәм берничә юл аша борылышларны исәпләмибез.</span></p><aside><span data-k="carExample">Ноктага кадәр туры ара 200 м. Бер яклы хәрәкәт аркасында 750 м барабыз, ике якка да йөреп булса, 250 м җитәр иде. Бу нокта өчен өстәмә юл 750 − 200 = 550 м, шул исәптән чикләүләр аркасында 750 − 250 = 500 м. Барып җитеп булмаса, нокта R күрсәткечен киметә һәм K, Δ, P күрсәткечләренә керми.</span></aside>
 </section>
 <section id="colour"><h2><small>04</small><span data-k="colour">Төсләрнең мәгънәсе</span></h2>
 <p><span data-k="paint">Сызыкларда күрсәткечләр кыр буйлап интерполяцияләнә, нокталарда түбәләрдә кала. Бер пиксельгә туры килгән саннарның уртачасы алына. Төс шкала белән чикләнә. Панель экранда 18 пиксель эчендәге иң якын түбәне ала, шуңа сан сызык төсенә туры килмәскә мөмкин. 16 нчы дәрәҗәдән соң әзер тайллар зурайтыла.</span></p>
 <p><i aria-hidden="true" class="zoneSwatch"></i><span data-k="zoneKey">Соргылт шәмәхә мәйданнар һәркемгә ачык җәяүле челтәренә керми. Чик эчендә исәпкә алынган юлларда гадәти шкала төсләре кулланыла.</span></p><div class="box"><h3><span data-k="limits">Зәңгәрдән кызылга кадәр</span></h3><div id="bar"></div><table>
 <tr><td><span data-k="length">Уртача юл озынлыгы</span></td><td>300 → 3 000 <span data-k="m">м</span></td></tr><tr><td><span data-k="elbow">Терсәк индексы</span></td><td>1 → 5</td></tr>
-<tr><td><span data-k="reach">Челтәрнең барып җитәрлек өлеше</span></td><td>100% → 0%</td></tr><tr><td><span data-k="extra">Өстәмә юл озынлыгы</span></td><td>0 → ≥ 1 000 <span data-k="m">м</span></td></tr></table></div>
-<p><span data-k="transform">Барып җитәрлек өлеш өчен x = 100 − R, калганнары өчен x — күрсәткеч үзе. x ны [a, b] аралыгында чиклибез. Логарифмик шкала төсне генә үзгәртә, юллар һәм панельдәге саннар элеккечә кала. Озынлык һәм индекс өчен c = 0, барып җитеп булмаган өлеш өчен 1, өстәмә юл өчен 10 м.</span></p><div class="grid"><div class="formula"><span data-k="linear">Сызыкча</span> · (x − a) / (b − a)</div><div class="formula"><span data-k="log">Логарифмик</span> · ln((x+c)/(a+c)) / ln((b+c)/(a+c))</div></div>
-<h3><span data-k="old">Архив · 2025</span></h3><p><span data-k="oldMetric">Архивта элекке программа буенча барып җитәрлек төеннәргә уртача юл озынлыгы бирелә. Панельдә шул төеннәр саны күрсәтелә. Югарыдагы радиус, авырлыклар һәм дүрт формула 2026 елгы профильләргә карый.</span></p><p><span data-k="archive">PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.</span></p></section>
+<tr><td><span data-k="reach">Челтәрнең барып җитәрлек өлеше</span></td><td>100% → 0%</td></tr><tr><td><span data-k="extra">Өстәмә юл озынлыгы</span></td><td>0 → ≥ 1 000 <span data-k="m">м</span></td></tr>
+<tr><td><span data-k="penalty">Чикләүләр аркасында югалтулар</span></td><td>0 → ≥ 1 000 <span data-k="m">м</span></td></tr></table></div>
+<p><span data-k="transform">Барып җитәрлек өлеш өчен x = 100 − R, калганнары өчен x — күрсәткеч үзе. x ны [a, b] аралыгында чиклибез. Логарифмик шкала төсне генә үзгәртә. Озынлык һәм индекс өчен c = 0, барып җитеп булмаган өлеш өчен 1, өстәмә юл һәм югалтулар өчен 10 м.</span></p><div class="grid"><div class="formula"><span data-k="linear">Сызыкча</span> · (x − a) / (b − a)</div><div class="formula"><span data-k="log">Логарифмик</span> · ln((x+c)/(a+c)) / ln((b+c)/(a+c))</div></div>
+<h3><span data-k="old">Архив · 2025</span></h3><p><span data-k="oldMetric">Архивта элекке программа буенча барып җитәрлек төеннәргә уртача юл озынлыгы бирелә. Панельдә шул төеннәр саны күрсәтелә. Югарыдагы радиус, авырлыклар һәм биш формула 2026 елгы профильләргә карый.</span></p><p><span data-k="archive">PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.</span></p></section>
 <section id="case"><h2><small>05 / <span data-k="example">Декабристлар урамы</span></small><span data-k="issue">Декабристлар урамында w9 белән w10 арасында нәрсә үзгәрде?</span></h2>
 <div class="grid"><div><p><span data-k="failure">185 нче йорт янында 222887728 тротуары 154194067 ишегалды юлын кисеп үтә. w9 версиясендә аерым кичү тамгасы булмагач, тротуар уртак 1710045379 төенендә өзелә иде. w10 версиясендә аны шул урында тоташтырдык. Декабристлар урамы аша яңа кичү өстәлмәде.</span></p><p><span data-k="test">Бер ноктага туры ара 109,7 м. Ачкыч шул ноктага юлны һәм барлык барып җитәрлек нокталар буенча индексны күрсәтә. Бөтен Казан буенча ике исәпләү чагыштырыла. Аерым сынауда шушы бер төенне генә тоташтыргач, индекс 2,69 булды.</span></p>
 <a href="https://www.openstreetmap.org/node/1710045379">OSM #1710045379 ↗</a></div>
@@ -324,7 +402,7 @@ figcaption,.muted,footer{font-size:14px;color:#49616a}svg{width:100%;display:blo
 <g id="gap"><circle cx="170" cy="105" r="11" fill="#fff"/><path d="M164 99l12 12m0-12l-12 12" stroke="#bc401c" stroke-width="4"/></g>
 <g fill="#17373b" font-size="12"><text x="6" y="84"><tspan data-k="drive">Ишегалды юлы</tspan></text><text x="184" y="36"><tspan data-k="sidewalk">Тротуар</tspan></text><text x="187" y="135">#1710045379</text><path stroke="#17373b" stroke-width="2" d="M8 164h40"/><text x="8" y="182">20 <tspan data-k="m">м</tspan></text></g></svg>
 <figcaption><span data-k="diagram">Ике OSM сызыгының өлеше. Схемадагы өзеклек шартлы.</span></figcaption><div class="readout" aria-live="polite"><div><span data-k="pair">Бер ноктага юл</span><b id="dist"></b></div><div><span data-k="elbow">Терсәк индексы</span><b id="ratio"></b></div></div></figure></div>
-<p><span data-k="sensitivity">Җәдвәлдә беренче профильнең элекке версияләрендәге нәтиҗәләр сакланды. Соңгы баганада w9 һәм w10 өчен барып җитәрлек өлеш күрсәтелә. Сылтамалар шул ук урыннарны хәзерге w14 картасында ача. Анда иң якын төеннең урыны һәм күрсәткечләр аерылырга мөмкин.</span></p>
+<p><span data-k="sensitivity">Җәдвәлдә беренче профильнең элекке версияләрендәге нәтиҗәләр сакланды. Соңгы баганада w9 һәм w10 өчен барып җитәрлек өлеш күрсәтелә. Сылтамалар шул ук урыннарны хәзерге w15 картасында ача. Анда иң якын төеннең урыны һәм күрсәткечләр аерылырга мөмкин.</span></p>
 <div class="box scroll"><table><thead><tr><th><span data-k="lat">Башлангыч киңлек</span></th><th><span data-k="published">w9</span> · K</th><th><span data-k="experiment">w10</span> · K</th><th><span data-k="reach">Челтәрнең барып җитәрлек өлеше</span> · R</th></tr></thead><tbody>
 <tr><td><a data-pin="55.8324873,49.0799215">55.83249 ↗</a></td><td data-n="6.021"></td><td data-n="1.993"></td><td><span data-n="71.63"></span> → <span data-n="79.47"></span>%</td></tr>
 <tr><td><a data-pin="55.8369655,49.0808362">55.83697 ↗</a></td><td data-n="5.279"></td><td data-n="1.625"></td><td><span data-n="67.37"></span> → <span data-n="79.68"></span>%</td></tr>
@@ -342,7 +420,7 @@ const words={
   "build": "OpenStreetMap сызыкларыннан граф төзибез. Түбәләр — төеннәр һәм юлдагы нокталар, кырлар — озынлыгы метрларда бирелгән юл өлешләре. Озынлыгы L булган кисемтәне N тигез өлешкә бүләбез. Һәр өлешнең уртасына авырлыгы w булган максат ноктасы куябыз. Кичүгә барып җитәр өчен өстәлгән кыска юллар маршрут озынлыгына тәэсир итә, аларда яңа максатлар куелмый.",
   "carCount": "w14 өчен алынган мәгълүматтагы 2 812 restriction бәйләнешенең 2 762 очрагы исәпкә алынды, 50 очрагы калдырылды. Чатларда керү һәм чыгу юнәлешләренең 3 631 пары төшереп калдырылды. Вакытка бәйле чикләүләрне һәм берничә юл аша борылышларны исәпләмибез.",
   "carDirections": "Ике яклы юлда ике юнәлештә дә барырга була. oneway=yes сызык юнәлешендә генә, oneway=-1 кире юнәлештә генә йөрергә рөхсәт итә. Башка күрсәтмә булмаса, junction=roundabout һәм highway=motorway юлларында хәрәкәт бер яклы. Барлыгы 4 459 OSM сызыгында бер яклы хәрәкәт исәпкә алынды.",
-  "carExample": "Мәсәлән, бер яклы юлны урап үтү өчен машина 750 м бара, ике якка да йөрергә рөхсәт ителсә, 250 м җитәр иде. Бу нокта өчен өстәмә юл 500 м. Ноктага бөтенләй барып җитеп булмаса, ул R күрсәткечен киметә, Δ исәбенә керми.",
+  "carExample": "Ноктага кадәр туры ара 200 м. Бер яклы хәрәкәт аркасында 750 м барабыз, ике якка да йөреп булса, 250 м җитәр иде. Бу нокта өчен өстәмә юл 750 − 200 = 550 м, шул исәптән чикләүләр аркасында 750 − 250 = 500 м. Барып җитеп булмаса, нокта R күрсәткечен киметә һәм K, Δ, P күрсәткечләренә керми.",
   "carTitle": "Машина белән кайдан узып була?",
   "carTurns": "Борылышны тикшергәндә машина кайсы юлдан килгәнен истә тотабыз. Бер via төене булган стандарт OSM кагыйдәләрендә no_* күрсәтелгән борылышны тыя, only_* шул юнәлештә генә китәргә рөхсәт итә.",
   "cars": "Автомобиль юллары гына",
@@ -365,7 +443,7 @@ const words={
   "group": "Профиль һәм чагыштыру нигезе",
   "guards": "Ике яклы юл төенендә кичү тыелса яки киртә булса, төрле автомобиль юлларын үзеннән-үзе тоташтырмыйбыз. Т рәвешендәге чатта исәпкә кермәгән автомобиль тармагы булганда да өстәмә борылыш ясамыйбыз.",
   "guide": "Исәпләү ысулы, күрсәткечләр һәм графлар",
-  "idx": "Башта һәр юл озынлыгын туры арага бүләбез, аннары уртачасын табабыз. Тигез авырлыктагы ике ноктага турыдан 100 һәм 600 м, юлдан 300 һәм 900 м булса, индекс (3 + 1,5) / 2 = 2,25. Кыска арада озын әйләнеч нәтиҗәгә нык тәэсир итә.",
+  "idx": "Барып җитәрлек һәр ноктага кадәр юл озынлыгын туры арага бүләбез. Аннары нокталарның авырлыкларын исәпкә алып, уртачасын табабыз. K юлның ничә тапкыр озынрак булуын күрсәтә.",
   "issue": "Декабристлар урамында w9 белән w10 арасында нәрсә үзгәрде?",
   "km": "км",
   "language": "Тел",
@@ -379,10 +457,10 @@ const words={
   "mean": "Барып җитәрлек нокталарга кадәр уртача озынлык. Километрда күрсәтү өчен нәтиҗәне 1 000 гә бүләбез.",
   "measures": "Күрсәткечләр",
   "methods": "Исәпләү ысулы",
-  "more": "Һәр барып җитәрлек нокта өчен юлның ничә метрга озынаюын табабыз, аннары уртачасын исәплибез. Җәяү йөрү өчен чагыштыру нигезе — беренче профиль, анда Δ = 0. Машина өчен шул ук юлларны ике якка да йөреп һәм борылышларны чикләмичә үтәбез.",
+  "more": "Барып җитәрлек һәр ноктага кадәр юл озынлыгыннан туры араны алабыз. Нокталарның авырлыкларын исәпкә алып, аермаларның уртачасын табабыз. Биш профильдә дә Δ урамнарның борылмаларын да, киртәләрне урап үтүне дә исәпкә ала.",
   "network": "Карта 2025 елгы архив чикләрендә Казанны, Югары Осланны һәм башка торак пунктларны үз эченә ала. Кырыйда кайбер юллар карта чигендә өзелә, бу исәпләүгә тәэсир итә. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.",
   "old": "Архив · 2025",
-  "oldMetric": "Архивта элекке программа буенча барып җитәрлек төеннәргә уртача юл озынлыгы бирелә. Панельдә шул төеннәр саны күрсәтелә. Югарыдагы радиус, авырлыклар һәм дүрт формула 2026 елгы профильләргә карый.",
+  "oldMetric": "Архивта элекке программа буенча барып җитәрлек төеннәргә уртача юл озынлыгы бирелә. Панельдә шул төеннәр саны күрсәтелә. Югарыдагы радиус, авырлыклар һәм биш формула 2026 елгы профильләргә карый.",
   "orientation": "Ике яклы юлны OSM күчәре буенча бер сызык белән күрсәтәбез. Җәяүле ике якка да бара ала. Уртак төеннәрдә йөрергә рөхсәт ителгән юлларны OSM нокталарының тәртибенә карамастан тоташтырабыз. Күчәр юл озынлыгын һәм бәйләнешләрне исәпләү өчен кирәк. Кайдан бару имин булуын ул күрсәтми.",
   "paint": "Сызыкларда күрсәткечләр кыр буйлап интерполяцияләнә, нокталарда түбәләрдә кала. Бер пиксельгә туры килгән саннарның уртачасы алына. Төс шкала белән чикләнә. Панель экранда 18 пиксель эчендәге иң якын түбәне ала, шуңа сан сызык төсенә туры килмәскә мөмкин. 16 нчы дәрәҗәдән соң әзер тайллар зурайтыла.",
   "pair": "Бер ноктага юл",
@@ -401,8 +479,8 @@ const words={
   "rule": "Җәяүлеләрнең дүрт профилендә дә ике яклы service юлларын, residential урамнарын һәм living_street торак зоналарын җәяүле юлларына тиңлибез. Бу фараз бөтен шәһәргә, шул исәптән бакчаларга һәм бистәләргә дә кагыла. Хәтта sidewalk=no дип күрсәтелсә дә, аерым тротуарсыз урам «Тротуар гына» профиленә керә ала. Җәяү йөрүгә һәм юл өслегенә бәйле чикләүләр саклана.",
   "sample": "Мәсәлән, 45 м юл өч нокта бирә, һәркайсының авырлыгы 15 м. Урамның авырлыгы борылышлар санына түгел, озынлыгына бәйле. Кешеләр һәм фатирлар саны исәпкә алынмый.",
   "sampling": "Нокталар каян алына?",
-  "sensitivity": "Җәдвәлдә беренче профильнең элекке версияләрендәге нәтиҗәләр сакланды. Соңгы баганада w9 һәм w10 өчен барып җитәрлек өлеш күрсәтелә. Сылтамалар шул ук урыннарны хәзерге w14 картасында ача. Анда иң якын төеннең урыны һәм күрсәткечләр аерылырга мөмкин.",
-  "sets": "T — түгәрәк эчендәге төп челтәрнең барлык максатлары. A — сайланган профильдә шулардан барып җитеп булганнары. W — аларның авырлыклары суммасы. d — иң кыска юл, d₀ — чагыштыру өчен алынган челтәрдә шул ук ноктага кадәрге иң кыска юл. W = 0 булса, уртача күрсәткечләр исәпләнми.",
+  "sensitivity": "Җәдвәлдә беренче профильнең элекке версияләрендәге нәтиҗәләр сакланды. Соңгы баганада w9 һәм w10 өчен барып җитәрлек өлеш күрсәтелә. Сылтамалар шул ук урыннарны хәзерге w15 картасында ача. Анда иң якын төеннең урыны һәм күрсәткечләр аерылырга мөмкин.",
+  "sets": "T — түгәрәк эчендәге төп челтәрнең барлык максатлары. A — сайланган профильдә шулардан барып җитеп булганнары. W — аларның авырлыклары суммасы. Бер үк ноктага кадәр r — туры ара, d — сайланган профильдәге иң кыска юл озынлыгы, d₀ — төп челтәрдәге иң кыска юл озынлыгы. W = 0 булса, уртача күрсәткечләр исәпләнми.",
   "share": "Барып җитәрлек кисемтәләр озынлыгы суммасын түгәрәк эчендәге төп челтәрнең тулы озынлыгына бүләбез. 10 км юлның 6 километрына барып җитеп булса, R = 60 %. Җәяүле өчен ябык сәнәгать зоналарының эчке юлларын ике суммадан да төшереп калдырабыз. Автомобиль өчен чагыштыру челтәре аерым.",
   "side": "Модель юлның кайсы ягын исәпкә ала?",
   "sidewalk": "Тротуар",
@@ -412,9 +490,9 @@ const words={
   "surface": "Автомобиль юлында surface=unpaved, dirt, ground, earth, soil, grass, grass_paver:soil, sand яки mud тамгасы булса, аны грунт юл дип саныйбыз. Мондый ике яклы җирле юллар беренче һәм өченче профильләргә, башка грунт автомобиль юллары беренчесенә генә керә. Җирле юлның өслеге күрсәтелмәсә, аны грунтсыз профильләргә дә кертәбез.",
   "test": "Бер ноктага туры ара 109,7 м. Ачкыч шул ноктага юлны һәм барлык барып җитәрлек нокталар буенча индексны күрсәтә. Бөтен Казан буенча ике исәпләү чагыштырыла. Аерым сынауда шушы бер төенне генә тоташтыргач, индекс 2,69 булды.",
   "tjunction": "Ике яклы юл бер генә берьяклы тармак белән дәвам итсә һәм юнәлеш 30° тан артык үзгәрмәсә, күчәрне уң кырыйга тоташтырып була. Берьяклы юлларның Т рәвешендәге чатында төп юл 30° тан артык борылмаса, якындагы ян тармактан шул ук кырый буйлап ике якка да китәргә була.",
-  "transform": "Барып җитәрлек өлеш өчен x = 100 − R, калганнары өчен x — күрсәткеч үзе. x ны [a, b] аралыгында чиклибез. Логарифмик шкала төсне генә үзгәртә, юллар һәм панельдәге саннар элеккечә кала. Озынлык һәм индекс өчен c = 0, барып җитеп булмаган өлеш өчен 1, өстәмә юл өчен 10 м.",
+  "transform": "Барып җитәрлек өлеш өчен x = 100 − R, калганнары өчен x — күрсәткеч үзе. x ны [a, b] аралыгында чиклибез. Логарифмик шкала төсне генә үзгәртә. Озынлык һәм индекс өчен c = 0, барып җитеп булмаган өлеш өчен 1, өстәмә юл һәм югалтулар өчен 10 м.",
   "turns": "Беренче ике җәяүле профилендә берьяклы гадәти урамның ике кырыена да берәр сызык үткәрәбез. Җәяүле үз кырые буйлап ике юнәлештә дә бара ала. Юл чишелешләренең тармакларында, агымнар аерым юллардан барган урыннарда һәм боҗраларда машиналар хәрәкәте буенча уң кырыйны гына исәпкә алабыз. oneway=-1 булса, машиналар OSM нокталары тәртибенә каршы хәрәкәт итә. Юл чатында ике яклы юл күчәре бер-берсенә тоташмаган ике кырыйга туры килсә һәм шуларның берсе генә машиналар хәрәкәте буенча уңда булса, уң кырыйны сайлыйбыз. Кырыйларны үзара тоташтырмыйбыз. Җәяү йөрергә рөхсәтне аерым тикшерәбез.",
-  "versions": "w14 версиясендә биш профиль дә яңадан исәпләнде. Җәяү барып җитәрлек өлешне һәм өстәмә юлны беренче профиль белән чагыштырып исәплибез. Автомобиль өчен шул ук мәйданда аерым төп челтәр төзибез.",
+  "versions": "w15 версиясендә биш профиль өчен дә туры арага карата өстәмә юл озынлыгын исәпләдек. w14 графлары 2026 елның 17 декабрендәге OSM мәгълүматларына нигезләнә. Җәяүлеләр өчен R һәм P ны исәпләгәндә беренче профильне нигез итеп алабыз. Автомобильләр өчен төп челтәр аерым.",
   "vertices": "Түбәләр",
   "warning": "Чыганак — 17.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.",
   "whole": "Һәр профиль өчен 2025 елгы архив чикләрендәге түбәләр, бәйләнешләр саны һәм челтәр озынлыгы бирелгән. Картада шул ук озынлыкны километрга кадәр түгәрәклибез. Профильне картада ачу өчен исеменә басыгыз.",
@@ -442,7 +520,7 @@ const words={
   "premiseTitle": "Кайсы сәнәгать зоналарын ябык дип саныйбыз?",
   "premise": "landuse=industrial дип билгеләнгән йомык чикләрне тикшерәбез. Чиктә private, no яки permit күрсәтелсә, керү чикләнгән дип саныйбыз. foot тамгасы access тамгасыннан өстен. Коймалы мәйдан чигендә ябык юл белән уртак төен яки керү чикләнгән төен бармы икәнен дә тикшерәбез. Машиналарга гына кагылган тыю җитми.",
   "premiseBoundary": "Кисемтәнең уртасы, эчке бушлыкларны исәпкә алып, чик эчендә ятамы икәнен тикшерәбез. Чиктәге рөхсәт ителгән кисемтәләрне, service юлларыннан башка урамнарны, күперләрне, тоннельләрне һәм керү ачыктан-ачык рөхсәт ителгән урыннарны саклыйбыз. Аларга профильнең гадәти чикләүләре кагыла.",
-  "historyLinks": "Җәдвәл һәм түбәндәге аралар элекке версияләргә карый. Сылтамалар хәзерге w14 нәтиҗәләрен ача.",
+  "historyLinks": "Җәдвәл һәм түбәндәге аралар элекке версияләргә карый. Сылтамалар хәзерге w15 нәтиҗәләрен ача.",
   "w13Heading": "Коры Елга һәм Химград",
   "caseTitle": "Кызыл утраулар нигә югала?",
   "explain13": "Тулы җәяүле профилендә ике ноктаны чагыштырыйк. Коры Елгада квартал урамнарыннан күрше юлларга чыгу мөмкинлеге барлыкка килде. Химград янында исә барып җитәрлек челтәрне башка максатлар җыелмасы белән чагыштырабыз.",
@@ -498,8 +576,8 @@ const words={
   "volgaTrail": "Идел сукмагы",
   "uslonProfile": "Тулы җәяүле профиле",
   "sourceLines": "OSM сызыклары",
-  "extraColour": "Ни өчен өстәмә юл зәңгәр төстә?",
-  "extraHelp": "Беренче профильдә һәр юл үзе белән чагыштырыла. Шуңа күрә маршруты булган һәр ноктада Δ = 0 м. Грунт юллардан яки юл кырыйларыннан баш тарту юлны күпмегә озайтуын белер өчен, калган өч җәяүле профиленең берсен сайлагыз. Кечкенә аермалар логарифмик шкалада яхшырак күренә.",
+  "extraColour": "Беренче профильдә югалтулар картасы ни өчен зәңгәр?",
+  "extraHelp": "«Тротуар, юл кырые һәм грунт» профилендә һәр маршрут төп челтәрдәге юл белән туры килә. Шуңа күрә маршрут булган һәр ноктада P = 0 м. Шул ук вакытта өстәмә юл Δ шактый озын булырга мөмкин. w14 версиясендә «Өстәмә юл озынлыгы» исеме астында нәкъ менә P күрсәтелә иде.",
   "fadeTitle": "Индекс һәм барып җитәрлек өлешне бергә карау",
   "fadeExplain": "Һәр пиксельнең куелыгы R өлешен катламның гомуми куелыгына тапкырлап исәпләнә. Логарифмик шкала төсне генә үзгәртә. Индекс билгесез булса, пиксель үтә күренмәле.",
   "fadeExample": "Өч сызыкның да индексы K = 2. Слайдерны күчереп карагыз. R = 50 % һәм катлам куелыгы 80 % булса, сызык куелыгы 40 % була.",
@@ -507,7 +585,18 @@ const words={
   "lineOpacity": "Сызык куелыгы",
   "fadeLink": "Индекс һәм барып җитәрлек өлеш",
   "normalLink": "Гадәти индекс",
-  "history13": "2026 елның 13 декабрендәге мәгълүмат буенча w12 һәм w13 версияләрен чагыштыру. Схема һәм саннар шул версияләргә карый. Картага сылтамалар хәзерге w14 челтәрен ача."
+  "history13": "2026 елның 13 декабрендәге мәгълүмат буенча w12 һәм w13 версияләрен чагыштыру. Схема һәм саннар шул версияләргә карый. Картага сылтамалар хәзерге w14 челтәрен ача.",
+  "extraTitle": "Урап үтү юлны ничә метрга озайта?",
+  "penalty": "Чикләүләр аркасында югалтулар",
+  "penaltyHelp": "Шул ук нокталарга кадәр юл чикләүләр аркасында ничә метрга озыная? Җәяүлеләр өчен d₀ ны тулы профильдән алабыз. Автомобиль өчен шул ук юлларда ике якка да йөрергә рөхсәт итәбез һәм борылышларга чикләүләрне бетерәбез.",
+  "sampleTitle": "Авырлыклары тигез ике нокта",
+  "sampleHelp": "Бу мисалда ике профильдә дә ике ноктага да барып җитеп була. Маршрутларның һәм уртача күрсәткечләрнең ничек үзгәрүен күрү өчен профильне алыштырыгыз.",
+  "target": "Нокта",
+  "straightKey": "Туры ара",
+  "baseKey": "Төп челтәрдә урап үтү",
+  "penaltyKey": "Чикләүләр аркасында",
+  "extraMap": "Өстәмә юл картасы",
+  "penaltyMap": "Югалтулар картасы"
  },
  "ru": {
   "all": "Тротуар, край дороги и грунт",
@@ -518,7 +607,7 @@ const words={
   "build": "Из линий OpenStreetMap строим граф. Его вершины — узлы и точки вдоль пути, рёбра — разрешённые отрезки с длиной в метрах. Каждый отрезок длиной L делим на N равных частей. В середине каждой ставим цель с весом w. Короткие связи, добавленные для подхода к переходу, влияют на длину маршрута и не добавляют целей.",
   "carCount": "В исходной выгрузке для w14 из 2 812 отношений restriction расчёт учёл 2 762 и пропустил 50. На перекрёстках исключено 3 631 пар направлений въезда и выезда. Условные ограничения по времени и повороты через цепочку дорог не моделируем.",
   "carDirections": "На двусторонней дороге доступны оба направления. При oneway=yes можно ехать только по направлению линии, при oneway=-1 — против неё. Кольца junction=roundabout и автомагистрали highway=motorway по умолчанию считаем односторонними. Всего в этом расчёте 4 459 односторонних линий OSM.",
-  "carExample": "Допустим, из-за одностороннего движения до цели надо ехать 750 м. По той же сети в обе стороны хватило бы 250 м. Эта цель добавит в расчёт перепробега 500 м. Если до неё совсем нельзя доехать, она снижает R и не участвует в среднем Δ.",
+  "carExample": "До цели 200 м по прямой. С учётом одностороннего движения едем 750 м, без него хватило бы 250 м. Для этой цели перепробег равен 750 − 200 = 550 м, из них 750 − 250 = 500 м приходится на ограничения. Если доехать нельзя, цель снижает R и не входит в средние K, Δ и P.",
   "carTitle": "Как строится автомобильный маршрут",
   "carTurns": "На перекрёстке важно, по какой дороге приехала машина. В стандартных ограничениях OSM с одним узлом via метка no_* запрещает указанный поворот, а only_* разрешает только указанное направление.",
   "cars": "Только автомобильные дороги",
@@ -541,7 +630,7 @@ const words={
   "group": "Профиль и база сравнения",
   "guards": "В узле двусторонней дороги с запретом перехода или барьером не создаём автоматическую связь между разными проездами. На Т-образном стыке дополнительный поворот также исключаем, если есть отфильтрованная автомобильная ветвь.",
   "guide": "Методика, метрики и графы",
-  "idx": "Сначала делим длину каждого пути на прямую дистанцию, затем усредняем. Если до двух равновесных целей 100 и 600 м по прямой, а идти 300 и 900 м, индекс равен (3 + 1,5) / 2 = 2,25. Короткая прямая при длинном обходе сильно влияет на результат.",
+  "idx": "Для каждой достижимой цели делим длину маршрута на расстояние по прямой. Затем находим среднее с учётом весов. K показывает, во сколько раз приходится удлинять путь.",
   "issue": "Как менялся путь через дворовый проезд от w9 к w10",
   "km": "км",
   "language": "Язык",
@@ -555,10 +644,10 @@ const words={
   "mean": "Средняя длина по достижимым целям. На карте результат делится на 1 000 для показа в километрах.",
   "measures": "Показатели",
   "methods": "Методика",
-  "more": "Для каждой достижимой цели считаем, сколько метров прибавилось к пути, и усредняем. Пешие маршруты сравниваем с первым профилем той же версии, у него Δ = 0. Автомобильные сравниваем с проездом по тем же дорогам в обе стороны без ограничений поворотов.",
+  "more": "Из длины пути до каждой достижимой цели вычитаем расстояние по прямой и усредняем разности с учётом весов. Во всех пяти профилях в Δ входят и изгибы улиц, и обходы препятствий.",
   "network": "В прямоугольник архива 2025 года входят Казань, Верхний Услон и другие соседние поселения. У границ часть путей обрывается, поэтому результаты у края карты могут отличаться от расчёта с полным продолжением дорог. К тротуарам отнесены пешеходные улицы, дорожки, переходы и лестницы. Для тротуара, заданного тегом вдоль проезжей части, строим линию в 3 м от оси.",
   "old": "Архив · 2025",
-  "oldMetric": "В архиве доступна средняя длина пути до достижимых узлов по старой программе. Панель показывает число таких узлов. Радиус, веса и четыре формулы выше относятся к профилям 2026 года.",
+  "oldMetric": "Архив показывает среднюю длину пути до достижимых узлов по старой программе. Панель показывает число таких узлов. Радиус, веса и пять формул выше относятся к профилям 2026 года.",
   "orientation": "У двусторонней дороги в расчёте одна линия по оси OSM. По ней можно пройти в обоих направлениях. В общих узлах соединяем доступные участки независимо от порядка точек в OSM. Ось служит для расчёта длины и связности. По ней нельзя судить, где на местности идти безопасно.",
   "paint": "В режиме линий значения интерполируются вдоль рёбер, в режиме точек остаются в вершинах. В одном пикселе значения усредняются. Цвет ограничен шкалой. Панель берёт ближайшую вершину в пределах 18 экранных пикселей, поэтому её число может отличаться от цвета линии. Выше уровня 16 карта увеличивает готовые тайлы.",
   "pair": "Путь к одной цели",
@@ -577,8 +666,8 @@ const words={
   "rule": "Во всех четырёх пешеходных профилях двусторонние проезды service, жилые улицы residential и жилые зоны living_street учитываются наравне с пешеходными дорожками. Это допущение действует по всему городу, включая СНТ и посёлки, даже при sidewalk=no. Такие улицы могут попасть в «Только тротуар» и без отдельного тротуара. Ограничения доступа и покрытия сохраняются.",
   "sample": "Например, 45 м дают три цели по 15 м. Так длинная улица получает вес по длине, независимо от числа изгибов. Людей и квартир в весах нет.",
   "sampling": "Откуда берутся точки",
-  "sensitivity": "В таблице сохранены результаты прежних версий первого профиля. Последняя колонка сравнивает достижимость в w9 и w10. Ссылки открывают эти места на текущей карте w14, где положение ближайшей вершины и значения могут отличаться.",
-  "sets": "T — все цели базовой сети в круге. A — те из них, до которых можно добраться в выбранном профиле. W — сумма их весов. d — кратчайший путь к цели, d₀ — кратчайший путь к ней же в сети для сравнения. При W = 0 средние не определены.",
+  "sensitivity": "В таблице сохранены результаты прежних версий первого профиля. Последняя колонка сравнивает достижимость в w9 и w10. Ссылки открывают эти места на текущей карте w15, где положение ближайшей вершины и значения могут отличаться.",
+  "sets": "T — все цели базовой сети в круге. A — те из них, до которых можно добраться в выбранном профиле. W — сумма их весов. Для одной и той же цели r — расстояние по прямой, d — длина кратчайшего пути в выбранном профиле, d₀ — в базовой сети. При W = 0 средние не определены.",
   "share": "Сумму длин достижимых участков делим на всю длину базовой сети в круге, включая недостижимые участки. Если доступны 6 км из 10, R = 60 %. Закрытые внутренние пути промзон исключаем из обеих сумм для пешехода. У автомобиля своя база сравнения.",
   "side": "Какую сторону дороги учитывает модель?",
   "sidewalk": "Тротуар",
@@ -588,9 +677,9 @@ const words={
   "surface": "Автомобильные дороги с surface=unpaved, dirt, ground, earth, soil, grass, grass_paver:soil, sand или mud считаем грунтовыми. Двусторонние местные проезды с такой отметкой входят в первый и третий профили, прочие грунтовые автодороги — только в первый. Если покрытие местного проезда не указано, допускаем его и в профилях без грунта.",
   "test": "По прямой до одной из целей 109,7 м. Переключатель показывает путь именно к ней и индекс по всем достижимым целям. Сравниваются два расчёта по всей Казани. Восстановление только одного этого узла в отдельном тесте дало индекс 2,69.",
   "tjunction": "Там, где двусторонняя дорога продолжается одной односторонней ветвью с отклонением до 30°, ось можно соединить с правой обочиной. На Т-образном стыке односторонних дорог допускается выход с ближней боковой ветви в обе стороны по той же обочине при изгибе основной дороги до 30°.",
-  "transform": "Для достижимости x = 100 − R, для остальных показателей x — само значение. Ограничиваем x интервалом [a, b]. Логарифмическая шкала меняет палитру, все маршруты и значения в подсказках остаются прежними. Сдвиг c равен 0 для длины и индекса, 1 для недоступной доли и 10 м для перепробега.",
+  "transform": "Для достижимости x = 100 − R, для остальных показателей x — само значение. Ограничиваем x интервалом [a, b]. Логарифмическая шкала меняет только цвет. Сдвиг c равен 0 для длины и индекса, 1 для недоступной доли и 10 м для перепробега и потерь.",
   "turns": "В первых двух пешеходных профилях вдоль обычной односторонней улицы прокладываем две линии, по одной с каждой стороны. Пешеход может идти в любом направлении по своему краю. На съездах, раздельных проезжих частях и кольцах учитываем только правый край по ходу машин. При oneway=-1 машины едут против порядка точек OSM. Если ось двустороннего проезда на развилке подходит сразу к двум несовместимым краям и только один из них правый по ходу машин, выбираем правый. Сами края не соединяем. Разрешение идти пешком проверяем отдельно.",
-  "versions": "Все пять профилей пересчитаны в w14. Долю достижимой сети и перепробег пешком считаем относительно первого профиля. Для автомобиля строим отдельную базу сравнения на той же территории.",
+  "versions": "В w15 перепробег относительно прямой рассчитан для всех пяти профилей на графах w14 по данным OSM от 17 декабря 2026 года. Для пешеходов базой при расчёте R и P служит первый профиль. У автомобилей своя базовая сеть.",
   "vertices": "Вершины",
   "warning": "Источник — снимок OSM от 17.12.2026. Часть путей и ограничений может отсутствовать. Карта предназначена для сравнения моделей. Не используйте её для навигации.",
   "whole": "Для каждого профиля указаны вершины, связи и длина сети в прямоугольнике архива 2025 года. На карте эту же длину округляем до километров. Нажмите на название профиля, чтобы открыть его на карте.",
@@ -618,7 +707,7 @@ const words={
   "premiseTitle": "Какие промзоны считаем закрытыми?",
   "premise": "Проверяем замкнутые контуры landuse=industrial. Ограничение на самом контуре задают private, no или permit с приоритетом тега foot над access. У ограждённой территории также проверяем, есть ли на её границе общий узел с закрытым проездом или узел с ограничением доступа. Одного запрета для машин недостаточно.",
   "premiseBoundary": "Для внутреннего отрезка проверяем, лежит ли его середина строго внутри контура, с учётом вырезов. Сохраняем разрешённые участки на границе, улицы, кроме служебных проездов service, мосты, тоннели и явно открытые проходы. У этих участков остаются обычные ограничения профиля.",
-  "historyLinks": "Таблица и расстояния ниже относятся к прежним версиям. Ссылки открывают текущие результаты w14.",
+  "historyLinks": "Таблица и расстояния ниже относятся к прежним версиям. Ссылки открывают текущие результаты w15.",
   "w13Heading": "Сухая Река и Химград",
   "caseTitle": "Почему исчезают красные острова",
   "explain13": "Сравним две точки в полном пешеходном профиле. На Сухой Реке улицы квартала получили выход к соседним дорогам. У Химграда изменился состав целей, с которыми мы сравниваем доступную сеть.",
@@ -674,8 +763,8 @@ const words={
   "volgaTrail": "Волжская тропа",
   "uslonProfile": "Полный пешеходный профиль",
   "sourceLines": "Линии OSM",
-  "extraColour": "Почему перепробег синий?",
-  "extraHelp": "В первом профиле каждый путь сравнивается с самим собой, поэтому у всех точек с маршрутом Δ = 0 м. Чтобы увидеть, сколько добавляет отказ от грунта или обочин, выберите один из трёх других пешеходных профилей. Там малые значения легче различить на логарифмической шкале.",
+  "extraColour": "Почему карта потерь в первом профиле синяя?",
+  "extraHelp": "В профиле «Тротуар, край дороги и грунт» каждый маршрут совпадает с базовым. Поэтому P = 0 м везде, где есть маршрут. Перепробег Δ при этом может быть большим. В w14 под названием «Дополнительный перепробег» показывали именно потери P.",
   "fadeTitle": "Как совместить индекс и достижимость",
   "fadeExplain": "Непрозрачность каждого пикселя равна доле R, умноженной на общую непрозрачность слоя. Логарифмическая шкала меняет только цвет. Если индекса нет, пиксель прозрачен.",
   "fadeExample": "У трёх линий один индекс K = 2. Подвигайте ползунок. При R = 50 % и непрозрачности слоя 80 % линия видна с непрозрачностью 40 %.",
@@ -683,7 +772,18 @@ const words={
   "lineOpacity": "Непрозрачность линии",
   "fadeLink": "Индекс с достижимостью",
   "normalLink": "Обычный индекс",
-  "history13": "Историческое сравнение w12 и w13 на снимке от 13 декабря 2026 года. Схема и числа относятся к этим версиям. Ссылки на карту открывают текущую сеть w14."
+  "history13": "Историческое сравнение w12 и w13 на снимке от 13 декабря 2026 года. Схема и числа относятся к этим версиям. Ссылки на карту открывают текущую сеть w14.",
+  "extraTitle": "Сколько метров добавляет обход?",
+  "penalty": "Потери из-за ограничений",
+  "penaltyHelp": "Сколько метров прибавляют ограничения на пути к тем же достижимым целям? Для пешехода d₀ берём из полного профиля. Для автомобиля разрешаем движение по тем же дорогам в обе стороны и снимаем ограничения поворотов.",
+  "sampleTitle": "Две цели с одинаковым весом",
+  "sampleHelp": "В этом примере до обеих целей можно дойти в любом из двух профилей. Переключите профиль, чтобы увидеть, как меняются маршруты и средние значения.",
+  "target": "Цель",
+  "straightKey": "По прямой",
+  "baseKey": "Обход в полной сети",
+  "penaltyKey": "Из-за ограничений",
+  "extraMap": "Карта перепробега",
+  "penaltyMap": "Карта потерь"
  },
  "en": {
   "all": "Sidewalks, roadsides and dirt paths",
@@ -694,7 +794,7 @@ const words={
   "build": "OpenStreetMap ways form the graph. Vertices represent junctions and points along routes. Edges represent permitted sections with distances in metres. We divide each section of length L into N equal intervals and put a target of weight w at each midpoint. Inferred short approaches to crossings count towards route length without adding targets.",
   "carCount": "The w14 extract contained 2,812 restriction relations. The model applied 2,762, skipped 50 and ruled out 3,631 entry and exit combinations. It omits time-dependent restrictions and turns described by chains of roads.",
   "carDirections": "Two-way roads allow both directions. With oneway=yes travel follows the way, while oneway=-1 reverses it. Roundabouts (junction=roundabout) and motorways (highway=motorway) default to one-way travel. The model identified 4,459 one-way OSM ways.",
-  "carExample": "Suppose a one-way street makes a trip 750 m long. On the same roads with two-way travel it would take 250 m. This destination contributes 500 m of extra distance. An unreachable destination lowers R and is excluded from mean Δ.",
+  "carExample": "A destination is 200 m away in a straight line. With one-way traffic you drive 750 m. With two-way traffic the route would be 250 m. The extra distance is 750 − 200 = 550 m, of which 750 − 250 = 500 m comes from restrictions. An unreachable destination lowers R and is excluded from the averages K, Δ and P.",
   "carTitle": "How driving routes work",
   "carTurns": "At a junction, the incoming road matters. In standard OSM restrictions with one via node, no_* forbids the specified turn and only_* permits only the indicated direction.",
   "cars": "Motor roads only",
@@ -717,7 +817,7 @@ const words={
   "group": "Profile and reference",
   "guards": "At a two-way road node with a crossing ban or barrier we do not automatically connect different roads. A filtered-out road branch also prevents the extra T-junction turn.",
   "guide": "Methods, metrics and graphs",
-  "idx": "Divide each route by its straight distance before averaging. For two equally weighted destinations 100 and 600 m away with routes of 300 and 900 m, the index is (3 + 1.5) / 2 = 2.25. Long detours over short gaps can have a large effect.",
+  "idx": "For each reachable destination, divide the route length by the straight-line distance. Take the weighted mean of those ratios. K tells you how many times as far you travel.",
   "issue": "How routes on Dekabristov Street changed from w9 to w10",
   "km": "km",
   "language": "Language",
@@ -731,10 +831,10 @@ const words={
   "mean": "Mean length to reachable destinations. Divide metres by 1,000 to display kilometres.",
   "measures": "Metrics",
   "methods": "Method",
-  "more": "For each reachable destination, find the extra metres and then average them. Walking uses the first profile of the same version as its reference, so Δ = 0 in that profile. Driving uses the same roads with travel allowed in both directions and no turn restrictions.",
+  "more": "Subtract the straight-line distance from the route length for each reachable destination, then take the weighted mean. In all five profiles, Δ includes both bends in the street and detours around obstacles.",
   "network": "The 2025 archive bounds include Kazan, Verkhny Uslon and other nearby settlements. Routes stop at the boundary, which can affect results near the edges. Sidewalks include pedestrian streets, walking paths, crossings and steps. A sidewalk tagged along a carriageway is modelled 3 m from the centre line.",
   "old": "Archive · 2025",
-  "oldMetric": "The archive shows mean route length to reachable nodes under the old program. The panel gives their count. The radius, weights and four formulas above apply to the 2026 profiles.",
+  "oldMetric": "The archive shows mean route length to reachable nodes calculated by the old program. The panel gives their count. The radius, weights and five formulas above apply to the 2026 profiles.",
   "orientation": "A two-way road follows a single OSM centre line in both directions. Eligible roads and paths connect at shared nodes regardless of the order of OSM points. The centre line measures distance and connectivity. It does not identify a safe walking position.",
   "paint": "Line mode interpolates along edges. Point mode uses vertices. Values sharing a pixel are averaged and colours are clipped. The panel reads the nearest vertex within 18 screen pixels, so its number can differ from the line colour. Beyond zoom 16 the map enlarges existing tiles.",
   "pair": "One route",
@@ -753,8 +853,8 @@ const words={
   "rule": "In all four walking profiles we treat two-way service roads, residential streets and living streets (living_street) like pedestrian paths. This citywide assumption includes allotments and residential settlements, even with sidewalk=no. A road can therefore appear in “Sidewalks only” without a separate sidewalk. Access and surface filters still apply.",
   "sample": "A 45 m link gives three destinations weighted at 15 m each. This weights streets by length regardless of how many bends they have. Population and apartment counts are not used.",
   "sampling": "Where the points come from",
-  "sensitivity": "This table preserves earlier results for the first profile. The last column compares reachability in w9 and w10. Links open those locations on the current w14 map. The nearest vertex and its values can differ.",
-  "sets": "T contains all reference destinations in the circle. A contains those reachable in the selected profile. W is their total weight. d is the shortest route to a destination and d₀ is the shortest route to the same destination on the comparison network. Means are undefined when W = 0.",
+  "sensitivity": "This table preserves earlier results for the first profile. The last column compares reachability in w9 and w10. Links open those locations on the current w15 map. The nearest vertex and its values can differ.",
+  "sets": "T contains all reference destinations in the circle. A contains those reachable in the selected profile. W is their total weight. For each destination, r is the straight-line distance, d the shortest route length in this profile and d₀ the shortest route length on the reference network. Means are undefined when W = 0.",
   "share": "We divide the reachable length by the full reference length within the circle, including unreachable sections. If 6 of 10 km are reachable, R = 60%. For walkers, we exclude restricted internal industrial paths from both totals. Driving uses a separate reference network.",
   "side": "Which side of the road does the model use?",
   "sidewalk": "Sidewalk",
@@ -764,9 +864,9 @@ const words={
   "surface": "We classify roads tagged surface=unpaved, dirt, ground, earth, soil, grass, grass_paver:soil, sand or mud as dirt. Two-way local roads with these surfaces enter profiles one and three. Other dirt roads enter only profile one. Local roads without a surface tag are eligible even in profiles that exclude dirt.",
   "test": "One destination is 109.7 m away in a straight line. Toggle the diagram to see the route to that destination and the index across all reachable destinations. The comparison uses two citywide runs. Reconnecting just this node in a separate test gave an index of 2.69.",
   "tjunction": "Where a two-way road continues as a single one-way branch with a bend of at most 30°, its centre line can connect to the right verge. At a T-junction of one-way roads, a nearby side branch can lead in either direction along that same verge if the main road bends by at most 30°.",
-  "transform": "For reachability use x = 100 − R. Otherwise use the metric itself. Clip x to [a, b]. The logarithmic palette leaves routes and panel values unchanged. Offset c is 0 for length and index, 1 for unreachable share and 10 m for extra distance.",
+  "transform": "For reachability use x = 100 − R. Otherwise use the metric itself. Clip x to [a, b]. The logarithmic scale changes only the colours. Offset c is 0 for length and index, 1 for unreachable share and 10 m for both extra distance and the restriction penalty.",
   "turns": "The first two walking profiles model both sides of an ordinary one-way street. People can walk in either direction along each verge. Ramps, separate carriageways and roundabouts use only the verge on the right of motor traffic. With oneway=-1, traffic runs against the order of OSM points. At a fork where a two-way road could meet two incompatible verges and just one is a right verge, we retain the connection to that one. We keep the verges separate and check walking access independently.",
-  "versions": "All five profiles were recalculated for w14. The first profile is the reference for pedestrian reachability and extra distance. Driving uses its own reference network over the same area.",
+  "versions": "In w15, extra distance over the straight line is calculated for all five profiles on the w14 graphs using OSM data from 17 December 2026. The first profile is the reference for pedestrian R and P. Driving has its own reference network.",
   "vertices": "Vertices",
   "warning": "The map uses OSM data from 17 December 2026. Some paths and restrictions may be missing. Use it to compare models. It is unsuitable for navigation.",
   "whole": "The table counts physical vertices, links and network length within the 2025 archive bounds. The map shows the same length rounded to the nearest kilometre. Select a profile name to open its map.",
@@ -794,7 +894,7 @@ const words={
   "premiseTitle": "Which industrial areas count as restricted?",
   "premise": "We check closed landuse=industrial polygons. A site restriction can be private, no or permit, with foot taking priority over access. A fenced site also qualifies if its perimeter shares a node with a restricted road or a restricted access point. A motor vehicle ban alone is insufficient.",
   "premiseBoundary": "We check whether the midpoint of a section lies strictly inside the polygon, accounting for holes. Eligible streets other than service roads, boundary segments, bridges, tunnels and paths with explicit public access are retained. The usual profile filters still apply.",
-  "historyLinks": "The table and route lengths below describe earlier releases. Links open the current w14 results.",
+  "historyLinks": "The table and route lengths below describe earlier releases. Links open the current w15 results.",
   "w13Heading": "Sukhaya Reka and Khimgrad",
   "caseTitle": "Why red islands disappear",
   "explain13": "Compare two locations in the full walking profile. In Sukhaya Reka the local streets gained a connection to nearby roads. Around Khimgrad the set of targets used for comparison changed.",
@@ -850,8 +950,8 @@ const words={
   "volgaTrail": "Volga Trail",
   "uslonProfile": "Full walking profile",
   "sourceLines": "OSM ways",
-  "extraColour": "Why is extra distance blue?",
-  "extraHelp": "In the first profile, each route is compared with itself, so Δ is 0 m everywhere a route exists. To see the cost of excluding dirt paths or roadsides, select another walking profile. The logarithmic scale makes small differences easier to see.",
+  "extraColour": "Why is the penalty map blue in the first profile?",
+  "extraHelp": "In the full walking profile, each route matches the reference route. This makes P = 0 m wherever routes exist. Extra distance Δ can still be substantial. In w14, the “Extra distance” layer showed the restriction penalty P.",
   "fadeTitle": "Seeing the index and reachability together",
   "fadeExplain": "Each pixel’s opacity is its reachable share multiplied by the layer opacity. The logarithmic scale changes only the colour. Pixels without an index are transparent.",
   "fadeExample": "All three lines have K = 2. Move the slider to compare them. With a 50% reachable share and 80% layer opacity, the line has 40% opacity.",
@@ -859,7 +959,18 @@ const words={
   "lineOpacity": "Line opacity",
   "fadeLink": "Index with reachability",
   "normalLink": "Ordinary index",
-  "history13": "Historical comparison of w12 and w13 using the 13 December 2026 snapshot. The diagram and figures describe those versions. Map links open the current w14 network."
+  "history13": "Historical comparison of w12 and w13 using the 13 December 2026 snapshot. The diagram and figures describe those versions. Map links open the current w14 network.",
+  "extraTitle": "How many metres does a detour add?",
+  "penalty": "Restriction penalty",
+  "penaltyHelp": "How many metres do restrictions add to routes to the same reachable destinations? For walking, d₀ comes from the full walking profile. For driving, we allow both directions on the same roads and remove turn restrictions.",
+  "sampleTitle": "Two equally weighted destinations",
+  "sampleHelp": "In this example, both destinations are reachable in either profile. Switch profiles to see how the routes and the averages change.",
+  "target": "Destination",
+  "straightKey": "Straight line",
+  "baseKey": "Detour on the full network",
+  "penaltyKey": "Due to restrictions",
+  "extraMap": "Extra distance map",
+  "penaltyMap": "Restriction penalty map"
  }
 };
 const params=new URLSearchParams(location.search),select=document.querySelector('#lang'),key='sidewalk.language';
@@ -907,7 +1018,39 @@ function showOpacity(){
  }
 }
 demo.oninput=showOpacity;
+
+const distanceExample=document.querySelector('#extra figure');
+function showDistances(profile){
+ distanceExample.dataset.walk=profile;
+ for(const button of distanceExample.querySelectorAll('button[data-walk]')){
+  button.setAttribute('aria-pressed',String(button.dataset.walk===profile));
+ }
+ const routes=[];
+ const unit=' '+words[select.value].m;
+ for(const row of distanceExample.querySelectorAll('[data-goal]')){
+  const r=Number(row.dataset.r),base=Number(row.dataset.base);
+  const d=profile==='all'?base:Number(row.dataset.paved);
+  routes.push({r,base,d});
+  row.querySelector('.actual').textContent=number(d)+unit;
+  for(const [name,len] of [['straight',r],['bend',base-r],['loss',d-base]]){
+   row.querySelector('.'+name).style.width=(100*len/900)+'%';
+  }
+ }
+ function result(id,value){
+  const terms=routes.map(value);
+  const score=distanceExample.querySelector('[data-score="'+id+'"]');
+  score.querySelector('output').textContent=number((terms[0]+terms[1])/2)+(id==='K'?'':unit);
+  score.querySelector('small').textContent='('+terms.map(number).join(' + ')+') / 2';
+ }
+ result('K',p=>p.d/p.r);
+ result('delta',p=>p.d-p.r);
+ result('penalty',p=>p.d-p.base);
+}
+for(const button of distanceExample.querySelectorAll('button[data-walk]')){
+ button.onclick=()=>showDistances(button.dataset.walk);
+}
 function render(){
+ showDistances(distanceExample.dataset.walk);
  showUslon(uslonPanel.dataset.edition);
  showOpacity();
  showVersion(panel13.dataset.show);
@@ -925,6 +1068,10 @@ function render(){
  reach.set('metric','elbow');
  document.querySelector('#plainMap').href='./?'+reach;
  document.querySelector('#fadeMap').href='./?'+reach+'&fade=1';
+ for(const metric of ['extra','penalty']){
+  reach.set('metric',metric);
+  document.querySelector('#'+metric+'Map').href='./?'+reach;
+ }
  reach.set('metric','reach');
  document.querySelector('#reachMap').href='./?'+reach;
  for(const a of document.querySelectorAll('[data-garden],[data-example],[data-place]')){
