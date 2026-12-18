@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="tt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title data-text="page">Казан · Җәяүлеләр челтәре</title>
+<title data-text="page">Казан · Җәяү һәм автомобильдә</title>
 <link rel="stylesheet" href="leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
@@ -12,11 +12,16 @@ input[type=range]{width:100%;margin:10px 0}input[type=checkbox]{width:16px;heigh
 #probe{right:18px;bottom:32px;width:264px;padding:13px 16px;pointer-events:none}#probe strong{font-size:23px;letter-spacing:-.6px}#probe p{margin:3px 0}#status{top:16px;left:55%;transform:translateX(-50%);padding:9px 15px;font-size:12px;background:#113439;color:white;max-width:50vw}#status:empty{display:none}
 .leaflet-control-zoom{border:0!important;box-shadow:0 1px 7px #10232338;border-radius:10px!important;overflow:hidden;margin:18px!important}.leaflet-control-zoom a{width:36px!important;height:36px!important;line-height:36px!important}
 @media(max-width:720px){aside{top:9px;left:9px;width:min(320px,calc(100vw - 74px))}header{padding:9px 12px;gap:8px}h1{font-size:16px}main{padding:12px;max-height:56dvh}#probe{right:9px;bottom:28px;width:225px;padding:9px 12px}#probe strong{font-size:16px}#probe p{font-size:11px}#status{top:auto;bottom:148px;left:50%;max-width:82vw}.leaflet-control-attribution{font-size:9px!important}}
-#scaleRow{padding:11px 10px;background:#e9f4ef;border-radius:9px;margin:6px 0 9px}#scaleRow input{width:19px;height:19px}#saved button{text-align:center}#map .atlas{image-rendering:pixelated}#map{background:black}#map:not(.black){background:#eef0ec}
+#saved button{text-align:center}#map .atlas{image-rendering:pixelated}#map{background:black}#map:not(.black){background:#eef0ec}
 
 #versions{display:flex;gap:4px;margin-bottom:12px}#versions button{flex:1;font-size:12px;padding:8px 4px}
 #choices select{width:100%;padding:8px 6px;border:1px solid #c8dcd9;background:white;border-radius:8px;font-size:13px;font-weight:600}
 #choices label{font-size:11px;color:#547074;font-weight:650;letter-spacing:.6px;text-transform:uppercase;margin:10px 0 5px}
+#choices #reachRow,#scaleRow{padding:9px 10px;background:#e9f4ef;border-radius:9px;margin:6px 0 9px;color:#153d39;font-size:13px;font-weight:650;letter-spacing:normal;text-transform:none}
+#choices #reachRow{border-radius:9px 9px 0 0;margin-bottom:0}
+#choices:not([hidden])+#scaleRow{border-radius:0 0 9px 9px;margin-top:0;border-top:1px solid #d0e5de}
+#reachRow input,#scaleRow input{flex:none;width:19px;height:19px}
+#choices #reachRow:has(:checked){background:#d7eee4;color:#004f41}
 #who{margin:5px 2px 12px;line-height:1.4}#what{font-size:13px}#counts{white-space:pre-line}
 #probe{pointer-events:none}#probe strong{font-variant-numeric:tabular-nums}
 #method p{line-height:1.48}#archiveInfo[hidden],#choices[hidden],#method[hidden]{display:none}
@@ -26,13 +31,13 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 #language{background:#21474b;border:1px solid #56817f;color:white;border-radius:7px;padding:5px 2px;font-size:12px;margin-left:auto;cursor:pointer}
 #fold{margin:0}#cities{flex-wrap:wrap}#choices select{font-size:12px}
 @media(max-width:720px){header svg{display:none}header{padding:9px;gap:5px}header h1{font-size:14px}header small{font-size:9px;letter-spacing:0}#fold{padding:6px 8px}}
-@media(max-width:385px){header{flex-wrap:wrap}header div{flex:1}#language{width:67px}#choices select{font-size:11px}}
+@media(max-width:385px){header{flex-wrap:wrap}header div{flex:1}#choices select{font-size:11px}}
 </style>
 <div id="map" class="black"></div>
-<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp" data-text="stamp">КАЗАН · 13.12.2026</small><h1 data-text="heading">Җәяүлеләр челтәре</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
+<aside><header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke-width="3" stroke="#8de0c5"><path d="M5 30V16L25 6V20L5 30"/><circle cx="5" cy="30" r="4" fill="#113439"/><circle cx="25" cy="6" r="4" fill="#113439"/><path d="M5 16L25 20" stroke="#ffb369"/></svg><div><small id="stamp" data-text="stamp">КАЗАН · 13.12.2026</small><h1 data-text="heading">Җәяү һәм автомобильдә</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
 <main id="panel"><section><div id="versions"><button id="fresh" data-text="fresh">Профильләр · 2026</button><button id="old" data-text="old">Архив · 2025</button></div>
 <div id="choices">
-<label for="walk" data-text="walk">Җәяүле кайдан бара?</label>
+<label for="walk" data-text="walk">Ничек барабыз?</label>
 <select id="walk">
 <option value="all" data-text="all">Тротуар, юл кырые һәм грунт</option>
 <option value="road" data-text="road">Тротуар һәм юл кырые</option>
@@ -42,7 +47,8 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 </select>
 <p id="who"></p>
 <label for="metric" data-text="metric">Нәрсәне чагыштырабыз?</label>
-<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option></select></div>
+<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option></select>
+<label id="reachRow" for="reachToggle"><input id="reachToggle" type="checkbox" aria-controls="metric map"><span data-text="reachToggle">Челтәрнең барып җитәрлек өлешен күрсәтү</span></label></div>
 <label id="scaleRow"><input id="logScale" type="checkbox" checked><b data-text="logScale">Логарифмик шкала</b></label>
 <div class="switch" id="saved"><button data-id="lines" data-text="lines">Сызыклар</button><button data-id="points" data-text="points">Нокталар</button></div>
 <p id="source"></p><a id="guideLink" href="methods.html" style="display:flex;justify-content:space-between;align-items:center;padding:7px 0 0;font-size:13px;font-weight:650"><span data-text="guide">Исәпләү ысулы, күрсәткечләр һәм графлар</span><span aria-hidden="true">→</span></a></section>
@@ -51,18 +57,18 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 <section><div id="cities" class="row"><button data-place="city" data-text="city">Бөтен шәһәр</button><button data-place="center" data-text="center">Үзәк</button><button data-place="north" data-text="north">Мәскәү районы</button></div>
 <details><summary data-text="method">Карта нәрсә күрсәтә?</summary>
 <div id="method">
-<p data-text="radius">Һәр нокта тирәсендә 1 км радиуслы түгәрәк эченә кергән беренче профиль челтәрен тулысынча алабыз. Маршрут түгәрәктән читкә дә чыга ала. Һәр максат ноктасы озынлыгы 20 метрга кадәр булган юл өлешен күрсәтә. Бу өлеш озынрак булган саен, аның исәпкә йогынтысы да зуррак.</p>
+<p data-text="radius">1 км радиуслы түгәрәктә төп челтәрнең барлык кисемтәләрен алабыз. Җәяүлеләр өчен бу — үз версияләрендәге тулы җәяүле челтәре, автомобильләр өчен — автомобиль юллары. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы шул кисемтә озынлыгына тигез.</p>
 <p data-text="network">Архив картасы чикләрендәге челтәр озынлыгын юл өлешләренең урта нокталары буенча исәплибез. Маршрут эзләгәндә барлык мәгълүматны кулланабыз. Тротуарларга җәяүлеләр урамнары, юллары, кичүләре һәм баскычлар да керә. Тротуар юл сызыгында билгеләнсә, юл күчәреннән 3 м читтә шартлы сызык төзибез. Ике якны билгеләнгән кичүләрдә тоташтырабыз.</p>
 <p><b data-text="side">Юлның кайсы ягын сайлыйбыз?</b></p>
 <p data-text="orientation">OSM сызыгы юнәлеше буенча юл күчәреннән 1,5 м уңга күчәбез. Шул ук кырыйдан ике якка да барырга мөмкин. OSM сызыгының юнәлеше машиналар хәрәкәте юнәлешеннән аерылырга мөмкин.</p>
-<p data-text="turns">Бер үк юл буйлап барганда яннан кушылган юл турыннан үтеп китәргә һәм борылышта шул ук юлдан дәвам итәргә була. Төрле сызыклар тоташканда урамның юнәлешен, исемен һәм төрен тикшерәбез. Уң кырыйдан янәшәдәге уң тармакка борылырга мөмкин. Юл аша сулга борылу яки каршы якка чыгу өчен билгеләнгән кичү кирәк. Бер чатта берничә борылышны бер-бер артлы ясарга ярамый. Бер үк highway=footway, footway=sidewalk сызыгы уртак төендә 30° ка кадәр тайпылып дәвам итсә һәм мондагы барлык исәпкә алынган автомобиль юллары highway=service булса, беренче ике профильдә тротуар өзелми. crossing=no бу бәйләнешне тыя. Аерым тротуар сызыклары автомат рәвештә кушылмый. Бишенче профильдә юллар элеккечә калды, өстәмә юл яңартылган беренче профиль белән чагыштырыла.</p>
+<p data-text="turns">Т рәвешендәге чатта төп урамның бер үк юл кырыеннан ике яктан да ян юлның якындагы уң кырыена борылырга мөмкин. Икенче якка чыгу өчен билгеләнгән кичү кирәк. Беренче ике профильдә бер footway юлы service аша 30° ка кадәр тайпылып дәвам итә ала. Киртәләр һәм кичү тыелган урыннарда мондый яңа бәйләнешләр төзелми.</p>
 <p><b data-text="two">Юл кырыеннан бармый торган ике профиль</b></p>
-<p data-text="original">«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләре элеккечә калды. Аларда барып җитәрлек өлешне һәм өстәмә юлны исәпләү өчен юл кырыйларын үзгәрткәнче булган челтәр кулланыла. Калган өч профильдә челтәр яңартылды. Профильне алыштырганда беркетелгән нокта башка урамга күчми.</p>
+<p data-text="original">«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләрендә баштагы чагыштыру челтәре сакланды. Профильне алыштырганда беркетелгән ноктага туры килгән төен булмаска мөмкин.</p>
 <p><b data-text="cars">Автомобиль юллары гына</b></p>
-<p data-text="carsInfo">Җәяүле автомобиль юлларының кырыеннан, шул исәптән рөхсәт ителгән ишегалды юлларыннан бара. Тротуарлар, җәяүле юллары, сукмаклар, track юллары, грунт юллар, unpaved тамгалы һәм җәяүлеләргә яисә машиналарга тыелган юллар кертелми. Өслек төре күрсәтелмәсә, юлны исәпкә алабыз. Кичү ике якны уртак төендә тоташтыра, аерым җәяүле юлы өстәми. OSM сызыкларының юнәлеше яки мәгълүмат җитмәү аркасында өзеклекләр булырга мөмкин.</p>
+<p data-text="carsInfo">Маршрут автомобиль юлларының, шул исәптән керергә рөхсәт ителгән ишегалды юлларының күчәре буйлап уза. Гадәти урамда ике якка да йөреп була. Берьяклы хәрәкәт, боҗралар һәм бер арадаш төенле борылыш чикләүләре исәпкә алына. Юл кырые һәм җәяүле кичүе маршрутка тәэсир итми. Вакытка бәйле һәм берничә төен аша узган чикләүләр модельгә керми.</p>
 <p data-text="surface">Грунтка туфрак, үлән, ком һәм пычрак керә. Өслеге күрсәтелмәгән яки unpaved дип билгеләнгән path һәм track юлларын, grade1 очрагыннан тыш, грунт дип саныйбыз. Өслеге күрсәтелмәгән гадәти footway юлларын, билгеләнгән тротуарларны һәм кичүләрне калдырабыз. Грунтлы автомобиль юлыннан бару өчен җәяүле грунттан да, юл кырыеннан да барырга әзер булырга тиеш.</p>
-<p data-text="math">Юл озынлыгы — барып җитеп булган нокталарга кадәрге юлларның уртача озынлыгы. Терсәк индексы — һәр ноктага юл озынлыгының туры арага чагыштырмасын алып исәпләнгән уртача күрсәткеч. 1,5 булса, юл уртача 50% ка озынрак. Челтәрнең барып җитәрлек өлеше түгәрәк эчендәге төп челтәр озынлыгының ничә процентына барып җитеп булганын күрсәтә. Төшереп калдырылган юллар да гомуми озынлыкка керә.</p>
-<p data-text="compare">Өстәмә юлны исәпләгәндә ике профильдә дә үтеп булган бер үк араны беренче профиль белән чагыштырабыз. Элемтә югалуын челтәрнең барып җитәрлек өлешеннән күреп була. Логарифм алыр алдыннан барып җитеп булмаган өлешкә 1 процент пункты, өстәмә юлга 10 м кушабыз. Беркая да барып җитеп булмаган нокталар буялмый. Шкала чикләреннән чыккан күрсәткечләргә читтәге төсләр бирелә. Панель иң якын төеннең күрсәткечен бирә.</p>
+<p data-text="math">Юл озынлыгы — барып җитеп булган максатларга кадәр уртача юл. Терсәк индексы — юл озынлыгының туры арага чагыштырмаларының уртачасы. 1,5 булса, юл уртача 50 % ка озынрак. Барып җитәрлек өлеш төп челтәр озынлыгыннан процентларда бирелә. Барып җитеп булмый торган кисемтәләр дә гомуми озынлыкка керә.</p>
+<p data-text="compare">Өстәмә юл шул ук барып җитәрлек максатларга төп челтәрдәге юл белән чагыштырыла. Автомобиль өчен төп челтәрдә берьяклы хәрәкәт һәм борылыш чикләүләре юк. Тамганы куйсагыз, барып җитәрлек өлеш картасы ачыла, алсагыз, алдагы күрсәткеч кайта. Түгәрәктә максатлар юк икән, өлеш билгеләнми. Яңадан исәпләнгән профильләрдә 0 % кызыл белән күрсәтелә.</p>
 <p data-text="warning">Чыганак — 13.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.</p></div>
 <div id="archiveInfo"><p data-text="archive">PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.</p></div>
 <p data-text="hint">Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Тагын бер кат баскач, нокта ычкына.</p>
@@ -70,5 +76,5 @@ header small{letter-spacing:.8px}header h1{font-size:16px}
 </details></section></main></aside>
 <div id="status" role="status" data-text="loading">Карта йөкләнә…</div>
 <div id="probe"><h2 id="title" data-text="nearest">Иң якын төен</h2><strong id="value">—</strong><p id="counts" data-text="hover">Курсорны картага китерегез яки картага басыгыз</p><p id="coords"></p></div>
-<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk12"></script>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk13"></script>
 </html>

@@ -2,12 +2,12 @@
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),decoder=new TextDecoder();
 const messages={
   "tt": {
-    "page": "Казан · Җәяүлеләр челтәре",
+    "page": "Казан · Җәяү һәм автомобильдә",
     "stamp": "КАЗАН · 13.12.2026",
-    "heading": "Җәяүлеләр челтәре",
+    "heading": "Җәяү һәм автомобильдә",
     "fresh": "Профильләр · 2026",
     "old": "Архив · 2025",
-    "walk": "Җәяүле кайдан бара?",
+    "walk": "Ничек барабыз?",
     "all": "Тротуар, юл кырые һәм грунт",
     "road": "Тротуар һәм юл кырые",
     "soil": "Тротуар һәм грунт юллар",
@@ -29,17 +29,17 @@ const messages={
     "center": "Үзәк",
     "north": "Мәскәү районы",
     "method": "Карта нәрсә күрсәтә?",
-    "radius": "Һәр нокта тирәсендә 1 км радиуслы түгәрәк эченә кергән беренче профиль челтәрен тулысынча алабыз. Маршрут түгәрәктән читкә дә чыга ала. Һәр максат ноктасы озынлыгы 20 метрга кадәр булган юл өлешен күрсәтә. Бу өлеш озынрак булган саен, аның исәпкә йогынтысы да зуррак.",
+    "radius": "1 км радиуслы түгәрәктә төп челтәрнең барлык кисемтәләрен алабыз. Җәяүлеләр өчен бу — үз версияләрендәге тулы җәяүле челтәре, автомобильләр өчен — автомобиль юллары. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы шул кисемтә озынлыгына тигез.",
     "network": "Архив картасы чикләрендәге челтәр озынлыгын юл өлешләренең урта нокталары буенча исәплибез. Маршрут эзләгәндә барлык мәгълүматны кулланабыз. Тротуарларга җәяүлеләр урамнары, юллары, кичүләре һәм баскычлар да керә. Тротуар юл сызыгында билгеләнсә, юл күчәреннән 3 м читтә шартлы сызык төзибез. Ике якны билгеләнгән кичүләрдә тоташтырабыз.",
     "side": "Юлның кайсы ягын сайлыйбыз?",
     "orientation": "OSM сызыгы юнәлеше буенча юл күчәреннән 1,5 м уңга күчәбез. Шул ук кырыйдан ике якка да барырга мөмкин. OSM сызыгының юнәлеше машиналар хәрәкәте юнәлешеннән аерылырга мөмкин.",
-    "turns": "Бер үк юл буйлап барганда яннан кушылган юл турыннан үтеп китәргә һәм борылышта шул ук юлдан дәвам итәргә була. Төрле сызыклар тоташканда урамның юнәлешен, исемен һәм төрен тикшерәбез. Уң кырыйдан янәшәдәге уң тармакка борылырга мөмкин. Юл аша сулга борылу яки каршы якка чыгу өчен билгеләнгән кичү кирәк. Бер чатта берничә борылышны бер-бер артлы ясарга ярамый. Бер үк highway=footway, footway=sidewalk сызыгы уртак төендә 30° ка кадәр тайпылып дәвам итсә һәм мондагы барлык исәпкә алынган автомобиль юллары highway=service булса, беренче ике профильдә тротуар өзелми. crossing=no бу бәйләнешне тыя. Аерым тротуар сызыклары автомат рәвештә кушылмый. Бишенче профильдә юллар элеккечә калды, өстәмә юл яңартылган беренче профиль белән чагыштырыла.",
+    "turns": "Т рәвешендәге чатта төп урамның бер үк юл кырыеннан ике яктан да ян юлның якындагы уң кырыена борылырга мөмкин. Икенче якка чыгу өчен билгеләнгән кичү кирәк. Беренче ике профильдә бер footway юлы service аша 30° ка кадәр тайпылып дәвам итә ала. Киртәләр һәм кичү тыелган урыннарда мондый яңа бәйләнешләр төзелми.",
     "two": "Юл кырыеннан бармый торган ике профиль",
-    "original": "«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләре элеккечә калды. Аларда барып җитәрлек өлешне һәм өстәмә юлны исәпләү өчен юл кырыйларын үзгәрткәнче булган челтәр кулланыла. Калган өч профильдә челтәр яңартылды. Профильне алыштырганда беркетелгән нокта башка урамга күчми.",
-    "carsInfo": "Җәяүле автомобиль юлларының кырыеннан, шул исәптән рөхсәт ителгән ишегалды юлларыннан бара. Тротуарлар, җәяүле юллары, сукмаклар, track юллары, грунт юллар, unpaved тамгалы һәм җәяүлеләргә яисә машиналарга тыелган юллар кертелми. Өслек төре күрсәтелмәсә, юлны исәпкә алабыз. Кичү ике якны уртак төендә тоташтыра, аерым җәяүле юлы өстәми. OSM сызыкларының юнәлеше яки мәгълүмат җитмәү аркасында өзеклекләр булырга мөмкин.",
+    "original": "«Тротуар һәм грунт юллар» һәм «Тротуар гына» профильләрендә баштагы чагыштыру челтәре сакланды. Профильне алыштырганда беркетелгән ноктага туры килгән төен булмаска мөмкин.",
+    "carsInfo": "Маршрут автомобиль юлларының, шул исәптән керергә рөхсәт ителгән ишегалды юлларының күчәре буйлап уза. Гадәти урамда ике якка да йөреп була. Берьяклы хәрәкәт, боҗралар һәм бер арадаш төенле борылыш чикләүләре исәпкә алына. Юл кырые һәм җәяүле кичүе маршрутка тәэсир итми. Вакытка бәйле һәм берничә төен аша узган чикләүләр модельгә керми.",
     "surface": "Грунтка туфрак, үлән, ком һәм пычрак керә. Өслеге күрсәтелмәгән яки unpaved дип билгеләнгән path һәм track юлларын, grade1 очрагыннан тыш, грунт дип саныйбыз. Өслеге күрсәтелмәгән гадәти footway юлларын, билгеләнгән тротуарларны һәм кичүләрне калдырабыз. Грунтлы автомобиль юлыннан бару өчен җәяүле грунттан да, юл кырыеннан да барырга әзер булырга тиеш.",
-    "math": "Юл озынлыгы — барып җитеп булган нокталарга кадәрге юлларның уртача озынлыгы. Терсәк индексы — һәр ноктага юл озынлыгының туры арага чагыштырмасын алып исәпләнгән уртача күрсәткеч. 1,5 булса, юл уртача 50% ка озынрак. Челтәрнең барып җитәрлек өлеше түгәрәк эчендәге төп челтәр озынлыгының ничә процентына барып җитеп булганын күрсәтә. Төшереп калдырылган юллар да гомуми озынлыкка керә.",
-    "compare": "Өстәмә юлны исәпләгәндә ике профильдә дә үтеп булган бер үк араны беренче профиль белән чагыштырабыз. Элемтә югалуын челтәрнең барып җитәрлек өлешеннән күреп була. Логарифм алыр алдыннан барып җитеп булмаган өлешкә 1 процент пункты, өстәмә юлга 10 м кушабыз. Беркая да барып җитеп булмаган нокталар буялмый. Шкала чикләреннән чыккан күрсәткечләргә читтәге төсләр бирелә. Панель иң якын төеннең күрсәткечен бирә.",
+    "math": "Юл озынлыгы — барып җитеп булган максатларга кадәр уртача юл. Терсәк индексы — юл озынлыгының туры арага чагыштырмаларының уртачасы. 1,5 булса, юл уртача 50 % ка озынрак. Барып җитәрлек өлеш төп челтәр озынлыгыннан процентларда бирелә. Барып җитеп булмый торган кисемтәләр дә гомуми озынлыкка керә.",
+    "compare": "Өстәмә юл шул ук барып җитәрлек максатларга төп челтәрдәге юл белән чагыштырыла. Автомобиль өчен төп челтәрдә берьяклы хәрәкәт һәм борылыш чикләүләре юк. Тамганы куйсагыз, барып җитәрлек өлеш картасы ачыла, алсагыз, алдагы күрсәткеч кайта. Түгәрәктә максатлар юк икән, өлеш билгеләнми. Яңадан исәпләнгән профильләрдә 0 % кызыл белән күрсәтелә.",
     "warning": "Чыганак — 13.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.",
     "archive": "PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.",
     "hint": "Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Тагын бер кат баскач, нокта ычкына.",
@@ -53,7 +53,7 @@ const messages={
     "roadText": "Җәяүле тротуардан һәм юлның уң кырыеннан бара, грунт юлларга керми.",
     "soilText": "Җәяүле тротуардан һәм грунт юллардан бара, автомобиль юлы кырыена чыкмый.",
     "pavedText": "Җәяүле тротуардан һәм башка җәяүле юлларыннан гына бара.",
-    "carsText": "OSM сызыгы юнәлеше буенча автомобиль юлының уң кырыеннан гына барабыз. Тротуарлар, сукмаклар һәм аерым җәяүле юллары керми.",
+    "carsText": "Автомобиль юл күчәре буйлап хәрәкәт юнәлешен һәм борылыш чикләүләрен исәпкә алып бара.",
     "retry": "Мәгълүматның бер өлеше йөкләнмәде · кабатлау",
     "png": "Баштагы PNG · 20 000 × 20 000",
     "journal": "Журнал · 250 285 төен",
@@ -66,7 +66,7 @@ const messages={
     "circle": " км · радиус 1 км",
     "lengthNote": "Барып җитәрлек нокталарга кадәрге уртача юл. Кызыл төс озынрак юлны күрсәтә.",
     "elbowNote": "Юл озынлыгын туры арага бүләбез. Төс кызылрак булган саен, әйләнеч юл озынрак.",
-    "reachNote": "Беренче профиль челтәренең барып җитәрлек өлеше. Кызыл төс бу өлешнең азрак булуын күрсәтә.",
+    "reachNote": "1 км радиуслы түгәрәктәге төп челтәрнең барып җитәрлек өлеше. Кызыл төс өлешнең азрак булуын күрсәтә.",
     "extraNote": "Уртак нокталарга барганда беренче профильгә караганда күпмегә озынрак юл үтәбез.",
     "originalNote": " Юл кырыйлары үзгәргәнче булган челтәр белән чагыштырабыз.",
     "carsNote": "Уртача озынлык барып җитәрлек нокталар өчен генә исәпләнә. Юл кыска булса, бу урынның челтәрдән өзелгән булуы мөмкин. Барып җитәрлек өлешне тикшерегез.",
@@ -85,20 +85,23 @@ const messages={
     "none": "Барып җитәрлек нокталар юк",
     "guide": "Исәпләү ысулы, күрсәткечләр һәм графлар",
     "panel": "Карта белән идарә итү",
-    "language": "Тел"
+    "language": "Тел",
+    "reachToggle": "Челтәрнең барып җитәрлек өлешен күрсәтү",
+    "carsExtra": "Шул ук юлларда берьяклы хәрәкәт һәм борылыш чикләүләре аркасында өстәлгән метрлар.",
+    "carsElbow": "Автомобиль юлы озынлыгының туры арага уртача чагыштырмасы. Кызылрак төс озынрак әйләнечне күрсәтә."
   },
   "ru": {
-    "page": "Казань · Пешеходная сеть",
+    "page": "Казань · Пешком и на автомобиле",
     "stamp": "КАЗАНЬ · 13.12.2026",
-    "heading": "Пешеходная сеть",
+    "heading": "Пешком и на автомобиле",
     "fresh": "Профили · 2026",
     "old": "Архив · 2025",
-    "walk": "Как пойдёт пешеход",
+    "walk": "Как передвигаемся",
     "all": "Тротуар, край дороги и грунт",
     "road": "Тротуар и край дороги",
     "soil": "Тротуар и грунт",
     "paved": "Только тротуар",
-    "cars": "Только проезжие автодороги",
+    "cars": "Только автомобильные дороги",
     "metric": "Что сравниваем",
     "length": "Средняя длина пути",
     "elbow": "Индекс локтя",
@@ -115,17 +118,17 @@ const messages={
     "center": "Центр",
     "north": "Московский",
     "method": "Что показывает карта",
-    "radius": "Для каждой точки берём всю сеть первого профиля в круге радиусом 1 км. Маршрут может выходить за круг. Каждая цель представляет участок длиной до 20 м. Вклад цели пропорционален длине участка.",
+    "radius": "В круге радиусом 1 км берём все участки базовой сети. У пешеходов это полный пешеходный граф своей версии, у автомобилей — сеть автодорог. Маршрут может выходить за круг. Каждая цель представляет до 20 м пути, её вес равен длине участка.",
     "network": "В пределах старой карты показана длина сети по серединам интервалов. Для поиска маршрутов используется вся выгрузка. Тротуар включает пешеходные улицы, дорожки, переходы и лестницы. При явной разметке тротуара вдоль оси дороги построена виртуальная линия в 3 м от оси. Связи между сторонами создаются на отмеченных переходах.",
     "side": "Как выбирается обочина",
     "orientation": "Обочина проходит в 1,5 м справа по направлению линии OSM. По ней можно идти в обе стороны. Направление разметки в OSM может отличаться от движения автомобилей.",
-    "turns": "Вдоль той же дороги можно пройти прямо мимо бокового выезда и продолжить путь на изгибе. На стыке разных линий проверяем направление, название и класс улицы. Из правой обочины можно выйти на соседнее правое ответвление. Левый поворот через проезжую часть и переход к встречной обочине требуют обозначенного перехода. На одном перекрёстке нельзя соединить несколько поворотов подряд. Если одна линия highway=footway с footway=sidewalk продолжается в общем узле с отклонением до 30° и все учтённые автомобильные ветви здесь имеют highway=service, проход по тротуару сохраняется в первых двух профилях. Явный crossing=no блокирует это соединение. Разные линии тротуара автоматически не склеиваются. В пятом профиле пути прежние, но перепробег сравнивается с обновлённым первым профилем.",
+    "turns": "На Т-образном примыкании можно повернуть на ближнюю правую обочину с обеих сторон по той же обочине главной улицы. Для смены стороны нужен обозначенный переход. В первых двух профилях сохраняется продолжение одной дорожки footway через служебный проезд service при отклонении до 30°. Запрет перехода и барьеры блокируют такие новые соединения.",
     "two": "Два профиля без обочин",
-    "original": "«Тротуар и грунт» и «Только тротуар» сохранены в исходной версии. Для доли достижимости и перепробега в них используется исходная сеть сравнения до изменения обочин. Остальные три профиля используют обновлённую сеть. При переключении закреплённая точка не переносится на другую улицу.",
-    "carsInfo": "Пешеход идёт по краю автодорог, включая разрешённые дворовые проезды. Исключены тротуары, пешеходные дорожки, тропы, пути track, грунт, unpaved и дороги с указанным запретом для пешеходов или автотранспорта. Отсутствие метки покрытия считаем допустимым. Переход соединяет стороны в общем узле и не добавляет в этот профиль пешеходный маршрут. Разрывы могут быть следствием направления линий OSM или неполной разметки.",
+    "original": "«Тротуар и грунт» и «Только тротуар» сохранены с исходной пешеходной сетью сравнения. При смене профиля у закреплённой точки может не оказаться соответствующего узла.",
+    "carsInfo": "Маршрут проходит по осям автодорог, включая разрешённые дворовые проезды. Обычная улица двусторонняя. Учитываем одностороннее движение, кольца и ограничения поворота с одним промежуточным узлом. Сторона обочины и наличие зебры не влияют на маршрут. Условия по времени и сложные ограничения через несколько узлов не моделируются.",
     "surface": "К грунту относим землю, траву, песок и грязь. Тропы path и колеи track без указанного покрытия либо с unpaved считаем предположительно грунтовыми, кроме grade1. Обычные footway без покрытия оставляем. Явно обозначенные тротуары и переходы сохраняем. Грунтовый автопроезд требует готовности идти и по грунту, и по краю дороги.",
-    "math": "Длина пути — среднее по доступным целям. Индекс локтя — среднее отношений пути к расстоянию по прямой. Значение 1,5 означает в среднем на 50% длиннее. Доля достижимой сети — процент длины контрольных участков соответствующей базовой сети в круге, до которых можно дойти. В знаменателе остаются и исключённые пути.",
-    "compare": "Перепробег сравнивает маршрут с первым профилем для одних и тех же доступных пар. Потерю связи смотрите по доле достижимости. Для доли логарифмическая шкала применяется к недоступной части с добавкой 1 процентный пункт, для перепробега — с добавкой 10 м. Точки без доступных целей не окрашены. Цвет ограничен концами шкалы. Подсказка показывает значение ближайшей вершины.",
+    "math": "Длина пути — среднее по достижимым целям. Индекс локтя — среднее отношений пути к расстоянию по прямой. При 1,5 путь в среднем на 50 % длиннее. Доля достижимой сети показывает процент длины базовой сети, до которого можно добраться. Недостижимые цели остаются в знаменателе.",
+    "compare": "Перепробег сравнивает пути к тем же достижимым целям с базовой сетью. Для автомобиля в базе сняты односторонность и запреты поворотов. Галочка включает отдельную карту доли достижимой сети. Снимите её, чтобы вернуться к предыдущему показателю. Если целей в круге нет, доля не определена. В пересчитанных профилях 0 % показаны красным.",
     "warning": "Источник — снимок OSM от 13.12.2026. Не все пути и ограничения описаны. Карта предназначена для сравнения моделей, не для навигации.",
     "archive": "Архив PedestrianIntensityApp за сентябрь 2025 года. Линии сохраняют цвета исходного PNG. Точки восстановлены по журналу. В архиве возможны непешеходные пути, сложение расстояний в пикселе и ошибки единиц. Сравнивать его с новыми профилями как изменение города во времени нельзя.",
     "hint": "Нажмите на карту, чтобы закрепить точку и сравнить профили. Повторное нажатие снимает фиксацию.",
@@ -139,7 +142,7 @@ const messages={
     "roadText": "Пешеход пойдёт по тротуару и по правому краю автодорог, избегая грунта.",
     "soilText": "Пешеход пойдёт по тротуару и по грунту, избегая края автодорог.",
     "pavedText": "Пешеход пойдёт только по тротуару и другим пешеходным дорожкам.",
-    "carsText": "Только правый край проезжих автодорог по направлению линии OSM. Без тротуаров, троп и отдельных пешеходных дорожек.",
+    "carsText": "Автомобиль едет по оси дороги с учётом направления движения и ограничений поворотов.",
     "retry": "Часть данных недоступна · повторить",
     "png": "Исходные PNG · 20 000 × 20 000",
     "journal": "Журнал · 250 285 узлов",
@@ -152,7 +155,7 @@ const messages={
     "circle": " км · круг 1 км",
     "lengthNote": "Среднее по доступным целям. Красный — длиннее путь.",
     "elbowNote": "Путь по сети / по прямой. Чем краснее, тем больше обход.",
-    "reachNote": "Доля сети первого профиля, до которой можно дойти. Красный — ниже доступность.",
+    "reachNote": "Процент длины базовой сети в круге 1 км, до которой можно добраться. Красный — ниже доля.",
     "extraNote": "Лишний путь к общим целям относительно первого профиля.",
     "originalNote": " Сохранена исходная база сравнения до изменения обочин.",
     "carsNote": "Среднее только по доступным целям. Короткий путь может означать, что участок изолирован. Проверьте долю достижимой сети.",
@@ -171,20 +174,23 @@ const messages={
     "none": "Нет достижимых целей",
     "guide": "Методика, метрики и графы",
     "panel": "Панель карты",
-    "language": "Язык"
+    "language": "Язык",
+    "reachToggle": "Показать долю достижимой сети",
+    "carsExtra": "Лишние метры из-за одностороннего движения и ограничений поворота на тех же дорогах.",
+    "carsElbow": "Среднее отношение пути на автомобиле к расстоянию по прямой. Красный — больше объезд."
   },
   "en": {
-    "page": "Kazan · Walking network",
+    "page": "Kazan · Walking and driving",
     "stamp": "KAZAN · 13.12.2026",
-    "heading": "Walking network",
+    "heading": "Walking and driving",
     "fresh": "Profiles · 2026",
     "old": "Archive · 2025",
-    "walk": "Where will you walk?",
+    "walk": "Travel profile",
     "all": "Sidewalks, roadsides and dirt paths",
     "road": "Sidewalks and roadsides",
     "soil": "Sidewalks and dirt paths",
     "paved": "Sidewalks only",
-    "cars": "Roads only",
+    "cars": "Motor roads only",
     "metric": "What to compare",
     "length": "Mean route length",
     "elbow": "Detour index",
@@ -201,17 +207,17 @@ const messages={
     "center": "Centre",
     "north": "Moskovsky",
     "method": "What does the map show?",
-    "radius": "For each point we take the first profile’s network within a 1 km radius. Routes may leave the circle. Each destination represents a section up to 20 m long and is weighted by its length.",
+    "radius": "Targets cover the reference network within a 1 km radius. This is the full walking network of the corresponding version for pedestrians and the motor road network for cars. Routes may leave the circle. Each target represents up to 20 m, weighted by its length.",
     "network": "Network length within the archive bounds is based on section midpoints. Routing uses the full extract. Sidewalks include pedestrian streets, footways, crossings and stairs. A sidewalk tagged on a road is modelled 3 m from its centreline. Marked crossings connect the two sides.",
     "side": "Which side of the road?",
     "orientation": "We follow the right edge, 1.5 m to the right of the OSM line in its recorded direction. You can walk both ways along that edge. The line direction may differ from traffic flow.",
-    "turns": "You can continue past a driveway or follow a bend. Where lines meet, we check street direction, name and class. You may take the adjacent branch on the right. Turning left across the carriageway or changing sides requires a marked crossing. Turns cannot be chained at a single junction. In the first two profiles the same highway=footway line tagged footway=sidewalk can continue through a shared node if the bend is at most 30° and all participating road arms are highway=service. Explicit crossing=no blocks this link. Separate sidewalk ways are never joined by this rule. Roads-only routes are unchanged, but extra distance uses the updated first profile.",
+    "turns": "At a T-junction, walkers can turn from either direction on the same verge onto the adjacent right verge. Changing sides requires a mapped crossing. In the first two profiles a continuous footway may cross a service road with a deviation up to 30°. Barriers and crossing prohibitions prevent these new links.",
     "two": "Two profiles without roadsides",
-    "original": "“Sidewalks and dirt paths” and “Sidewalks only” retain the original results. Their reachable share and extra distance use the reference network from before the roadside changes. The other three profiles use the updated network. Switching profiles keeps the pin in place.",
-    "carsInfo": "Walk along road edges, including permitted courtyard drives. This excludes sidewalks, footways, trails, tracks, dirt or unpaved roads and roads closed to pedestrians or motor vehicles. Missing surface tags are accepted. A crossing links both sides at a shared node without adding a walking path. OSM line direction and missing tags can cause gaps.",
+    "original": "Sidewalks with ground paths and sidewalks only retain their original walking reference. A pinned point may have no corresponding node in another profile.",
+    "carsInfo": "Cars travel on road centre lines, including permitted service roads. Ordinary streets are two-way. We model one-way roads, roundabouts and turn restrictions via one node. Verges and pedestrian crossings do not constrain driving. Time conditions and multi-node restrictions are outside the model.",
     "surface": "Dirt includes earth, grass, sand and mud. We treat path and track ways with no surface tag or with unpaved as dirt, except grade1. We keep ordinary footways without surface tags, marked sidewalks and crossings. Dirt roads require a willingness to walk both on dirt and along roadsides.",
-    "math": "Mean length covers reachable destinations. The detour index averages the ratio of route length to straight-line distance for each destination. An index of 1.5 means routes are 50% longer on average. Reachable share measures the percentage of reference network length you can reach within the circle. The denominator includes excluded paths.",
-    "compare": "Extra distance compares the same reachable pairs with the first profile. Check reachable share for lost connections. The logarithmic scale adds one percentage point to the unreachable share or 10 m to extra distance before taking the logarithm. Points without reachable destinations are uncoloured. Colours stop at the scale limits. The panel shows the nearest node’s value.",
+    "math": "Mean length averages routes to reachable targets. The elbow index averages the ratio of route length to straight-line distance for each target. A value of 1.5 means 50% longer on average. Reach is the percentage of reference network length accessible from the origin. Unreachable targets stay in the denominator.",
+    "compare": "Extra distance compares the same reachable targets with the reference routes. The driving reference removes one-way and turn restrictions. Check the box to see the separate reachability map and uncheck to restore the previous metric. A circle with no targets has no share. In recalculated profiles, 0% is red.",
     "warning": "Source: OSM extract dated 13 December 2026. Some paths and restrictions are missing. Use this map to compare models. It is unsuitable for navigation.",
     "archive": "PedestrianIntensityApp archive, September 2025. Lines retain the original PNG colours. Points were recovered from logs. The archive may include non-pedestrian routes, distances summed in a pixel and unit errors. Differences from the new profiles cannot be interpreted as changes in the city over time.",
     "hint": "Click the map to pin a point and compare profiles. Click again to release it.",
@@ -225,7 +231,7 @@ const messages={
     "roadText": "Walk on sidewalks and along the right edge of roads, avoiding dirt paths.",
     "soilText": "Walk on sidewalks and unpaved paths, avoiding roadsides.",
     "pavedText": "Walk only on sidewalks and other pedestrian paths.",
-    "carsText": "Follow only the right edge of roads in the direction of the OSM line. Sidewalks, trails and separate footways are excluded.",
+    "carsText": "Driving follows road centre lines, one-way directions and turn restrictions.",
     "retry": "Some data could not load · retry",
     "png": "Original PNG · 20,000 × 20,000",
     "journal": "Log · 250,285 nodes",
@@ -238,7 +244,7 @@ const messages={
     "circle": " km · 1 km radius",
     "lengthNote": "Average for reachable destinations. Red indicates longer routes.",
     "elbowNote": "Route length divided by straight-line distance. Redder means a larger detour.",
-    "reachNote": "Share of the first profile’s network you can reach. Red indicates lower reachability.",
+    "reachNote": "Percentage of reference network length reachable in the 1 km circle. Red means a smaller share.",
     "extraNote": "Extra distance to shared destinations compared with the first profile.",
     "originalNote": " Uses the reference network from before the roadside changes.",
     "carsNote": "Only reachable destinations count. A short route can indicate an isolated section. Check the reachable share.",
@@ -257,7 +263,10 @@ const messages={
     "none": "No reachable destinations",
     "guide": "Methods, metrics and graphs",
     "panel": "Map controls",
-    "language": "Language"
+    "language": "Language",
+    "reachToggle": "Show reachable network share",
+    "carsExtra": "Extra metres due to one-way roads and turn restrictions on the same network.",
+    "carsElbow": "Mean ratio of driving distance to straight-line distance. Red means a longer detour."
   }
 };
 const languageKey='sidewalk.language';
@@ -299,15 +308,23 @@ const preserved=p=>p===2||p===3;
 const profiles=['all','road','soil','paved','cars'],metrics=['length','elbow','reach','extra'];
 const descriptions=()=>[ui.allText,ui.roadText,ui.soilText,ui.pavedText,ui.carsText];
 let legacy=params.get('walk')==='archive'||!params.has('walk')&&params.has('mode');
-if(params.get('walk')==='cars'&&!params.has('metric'))$('metric').value='reach';
+if(params.get('walk')==='cars'&&!params.has('metric'))$('metric').value='elbow';
 if(profiles.includes(params.get('walk')))$('walk').value=params.get('walk');
 if(metrics.includes(params.get('metric')))$('metric').value=params.get('metric');
 const profile=()=>$('walk').selectedIndex,metric=()=>$('metric').selectedIndex;
+const family=p=>preserved(p)?'w6h-':p===4?'w11c-':'w11h-';
+let previous=metrics.includes(params.get('prev'))&&params.get('prev')!=='reach'?params.get('prev'):'elbow';
+function syncReach(){
+ const show=metric()===2;
+ if(!show)previous=$('metric').value;
+ $('reachToggle').checked=show;
+}
+syncReach();
 let fixed=false,serial=0,timer,current;
 const fmt=n=>n.toLocaleString(lang==='en'?'en-GB':'ru-RU',{maximumFractionDigits:3});
 scale.addTo(map);
 function save(){
- const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
+ const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+(metric()===2?'&prev='+previous:'')+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
  $('guideLink').href='methods.html'+location.search;
 }
 function status(){ $('status').textContent=failed?ui.retry:busy?ui.loading:'' }
@@ -341,7 +358,7 @@ const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function pngLayer(kind){
  const m=metric(),p=profile(),old=legacy;
- const name=old?'xyz-'+kind:(preserved(p)?'w6':'w10')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
+ const name=old?'xyz-'+kind:(preserved(p)?'w6':'w11')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
  const headerId=m*2+Number(kind.endsWith('log'));
  const layer=new (L.GridLayer.extend({createTile(c,done){
    const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
@@ -356,11 +373,11 @@ function pngLayer(kind){
     if(overlay!==this){img.src=TRANSPARENT;return}
     let parts=[bytes];
     if(!old){
-     const palette=await memo(packs,'w10palette.bin',10,()=>read('w10palette.bin'));
+     const palette=await memo(packs,'w11palette.bin',10,()=>read('w11palette.bin'));
      if(overlay!==this){img.src=TRANSPARENT;return}
      const len=palette.byteLength/8;
      const header=new Uint8Array(palette,len*headerId,len);
-     parts=[p===0&&m===3?await memo(packs,'w10zero.bin',10,()=>read('w10zero.bin')):header,bytes];
+     parts=[p===0&&m===3?await memo(packs,'w11zero.bin',10,()=>read('w11zero.bin')):header,bytes];
     }
     url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));img.src=url;
    })().catch(e=>{report(e);done(e,img)});
@@ -392,7 +409,7 @@ function legend(log,tab){
  if(!legacy){
   const p=profile(),m=metric();
   $('who').textContent=descriptions()[p];
-  $('source').textContent=ui.extent+fmt([7714,6190,2910,1450,4550][p])+ui.circle;
+  $('source').textContent=ui.extent+fmt([7714,6190,2910,1450,5182][p])+ui.circle;
   const lo=[.3,1,0,0][m],hi=[3,5,100,1000][m],offset=[0,0,1,10][m];
   const ticks=Array.from({length:5},(_,i)=>{
    const a=i/4,v=log?(lo+offset)*((hi+offset)/(lo+offset))**a-offset:lo+(hi-lo)*a;
@@ -401,7 +418,7 @@ function legend(log,tab){
   $('ticks').innerHTML=ticks.map(n=>'<span>'+n+'</span>').join('');
   $('note').textContent=[ui.lengthNote,ui.elbowNote,ui.reachNote,ui.extraNote][m];
   if(preserved(p)&&(m===2||m===3))$('note').textContent+=ui.originalNote;
-  if(p===4&&m===0)$('note').textContent=ui.carsNote;
+  if(p===4)$('note').textContent=[ui.carsNote,ui.carsElbow,ui.reachNote,ui.carsExtra][m];
   if(p===0&&m===3)$('note').textContent=ui.zero;
  }
 }
@@ -456,25 +473,31 @@ function refresh(reset=false){
  if(reset){fixed=false;current=null}
  
  select(mode);probe(current);
- if(!legacy&&current&&current.restored!==preserved(profile())){
+ if(!legacy&&current&&current.family!==family(profile())){
    const prev=current,ticket=serial;
-   nearest(L.latLng(prev.lat,prev.lon),ticket,true).then(hit=>{
-    if(ticket!==serial)return;
-    if(hit){prev.vals=prev.vals.map((v,i)=>preserved(i)===hit.restored?hit.vals[i]:v);probe(prev)}
+   // Driving samples lie on the centre line, 1.5 m from the modelled verge.
+   const radius=prev.family==='w11c-'||profile()===4?12:1.5;
+   nearest(L.latLng(prev.lat,prev.lon),ticket,radius).then(hit=>{
+    if(ticket!==serial||!hit)return;
+    probe(hit);save();
    }).catch(report)
  }
 }
 $('old').onclick=()=>{legacy=true;refresh(true)};
 $('fresh').onclick=()=>{legacy=false;refresh(true)};
 $('walk').onchange=()=>refresh();
-$('metric').onchange=()=>refresh();
+$('metric').onchange=()=>{syncReach();refresh()};
+$('reachToggle').onchange=()=>{
+ $('metric').value=$('reachToggle').checked?'reach':previous;
+ syncReach();refresh();
+};
 
 const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,color:'#112930',weight:2,interactive:false});
-async function nearest(ll,request,match=false){
- const z=map.getZoom(),{x,y}=map.project(ll,19),r=match?1.5:18*2**(19-z);
+async function nearest(ll,request,match=0){
+ const z=map.getZoom(),{x,y}=map.project(ll,19),r=match||18*2**(19-z);
  const old=legacy,selected=profile(),restored=preserved(selected);
- const name=old?'hover-':restored?'w6h-':'w10h-',idx=await index(name);
- const fields=restored?[0,1,2,3]:[0,1,4],stride=8+fields.length*8;
+ const name=old?'hover-':family(selected),idx=await index(name);
+ const fields=restored?[0,1,2,3]:selected===4?[4]:[0,1],stride=8+fields.length*8;
  let best=r*r,p;const work=[];
  for(let i=Math.floor((x-r)/4096);i<=Math.floor((x+r)/4096);i++)for(let j=Math.floor((y-r)/4096);j<=Math.floor((y+r)/4096);j++){
   const entry=idx[i+'/'+j];if(!entry)continue;
@@ -492,11 +515,11 @@ async function nearest(ll,request,match=false){
     if(d>=best||v.getUint16(k+8+8*fields.indexOf(selected))===65535)continue;
     best=d;
     const vals=profiles.map((_,q)=>{
-     if(restored!==preserved(q))return null;
+     if(family(q)!==name)return null;
      const h=k+8+fields.indexOf(q)*8,c=v.getUint16(h);
      return c===65535?null:[v.getUint16(h+2)/1000,ratio(v.getUint16(h+4)),c===65534?null:c/100,v.getUint16(h+6)];
     });
-    p={px,py,vals,restored,total:v.getUint32(k+4)};
+    p={px,py,vals,family:name,total:v.getUint32(k+4)};
    }
    continue;
   }
@@ -521,8 +544,8 @@ function probe(p){
   if(vals){
    const [km,k,c,extra]=vals;
    const labels=[fmt(km)+ui.kmSuffix,fmt(k)+' ×',c==null?'—':fmt(c)+' %','+'+fmt(extra)+ui.mSuffix];
-   $('value').textContent=km||m===2?labels[m]:'—';
-   $('counts').textContent=km?ui.path+labels[0]+ui.index+fmt(k)+ui.available+labels[2]+ui.detour+labels[3]:ui.none;
+   $('value').textContent=k||m===2?labels[m]:'—';
+   $('counts').textContent=k?ui.path+labels[0]+ui.index+fmt(k)+ui.available+labels[2]+ui.detour+labels[3]:ui.none;
   }
  }
  $('coords').textContent=p?p.lat.toFixed(6)+', '+p.lon.toFixed(6):'';
