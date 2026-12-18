@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),decoder=new TextDecoder();
 const messages={
   "tt": {
-    "page": "Казан · Җәяү һәм автомобильдә",
-    "stamp": "КАЗАН · 13.12.2026",
+    "page": "Казан һәм тирә-ягы · Җәяү һәм автомобильдә",
+    "stamp": "КАЗАН · 17.12.2026",
     "heading": "Җәяү һәм автомобильдә",
     "fresh": "Профильләр · 2026",
     "old": "Архив · 2025",
@@ -25,12 +25,12 @@ const messages={
     "alpha": "Катлам куелыгы",
     "base": "Нигез картасы",
     "labels": "Язулар",
-    "city": "Бөтен шәһәр",
+    "city": "Бөтен карта",
     "center": "Үзәк",
     "north": "Мәскәү районы",
     "method": "Карта нәрсә күрсәтә?",
     "radius": "1 км радиуслы түгәрәктә төп челтәр кисемтәләрен алабыз. Дүрт җәяүле профиле өчен дә нигез уртак — тулы җәяүле челтәре. Автомобиль өчен үз челтәре бар. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы кисемтә озынлыгына тигез.",
-    "network": "Панельдәге озынлык архив чикләрендә исәпләнә. Маршрутлар өчен барлык мәгълүмат кулланыла. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.",
+    "network": "Карта 2025 елгы архив чикләрендә Казанны, Югары Осланны һәм башка торак пунктларны үз эченә ала. Кырыйда кайбер юллар карта чигендә өзелә, бу исәпләүгә тәэсир итә. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.",
     "side": "Маршрут кайдан уза?",
     "orientation": "Ике яклы юлда маршрут күчәр буйлап уза. Гадәти берьяклы урамда күчәрдән ике якка да 1,5 м чигенәбез. Төп юлдан төшү урыннарында, боҗраларда, тиз йөрешле һәм хәрәкәт юнәлешләре аерылган юлларда машиналар барган якка карап уң кырыйны гына алабыз. oneway=-1 булса, юнәлеш кирегә үзгәрә. Һәр кырыйдан ике якка да җәяү йөреп була.",
     "turns": "Берьяклы юлның бер кырыеннан икенчесенә билгеләнгән кичү аша чыгарга мөмкин. Мәгълүматта киртәләр күрсәтелмәсә, модель картада булган кичүгә 15 метрга кадәр юл өсти ала. Мондый юлларны урында тикшерергә кирәк.",
@@ -39,8 +39,8 @@ const messages={
     "carsInfo": "Маршрут автомобиль юлларының, шул исәптән керергә рөхсәт ителгән ишегалды юлларының күчәре буйлап уза. Гадәти урамда ике якка да йөреп була. Берьяклы хәрәкәт, боҗралар һәм бер арадаш төенле борылыш чикләүләре исәпкә алына. Юл кырые һәм җәяүле кичүе маршрутка тәэсир итми. Вакытка бәйле һәм берничә төен аша узган чикләүләр модельгә керми.",
     "surface": "Грунт яки unpaved дип билгеләнгән юллар грунтлы профильләргә керә. Өслеге билгесез җирле юлны гадәти җәяүле юлы кебек исәплибез. Өслеге билгесез path һәм track юлларын, grade1 булмаса, грунт дип саныйбыз. Калган автомобиль юллары юл кырые булган профильләргә керә.",
     "math": "Юл озынлыгы — барып җитеп булган максатларга кадәр уртача юл. Терсәк индексы — юл озынлыгының туры арага чагыштырмаларының уртачасы. 1,5 булса, юл уртача 50 % ка озынрак. Барып җитәрлек өлеш төп челтәр озынлыгыннан процентларда бирелә. Барып җитеп булмый торган кисемтәләр дә гомуми озынлыкка керә.",
-    "compare": "Өстәмә юл шул ук барып җитәрлек максатларга төп челтәрдәге юл белән чагыштырыла. Автомобиль өчен төп челтәрдә берьяклы хәрәкәт һәм борылыш чикләүләре юк. Тамганы куйсагыз, барып җитәрлек өлеш картасы ачыла, алсагыз, алдагы күрсәткеч кайта. Түгәрәктә максатлар юк икән, өлеш билгеләнми. Яңадан исәпләнгән профильләрдә 0 % кызыл белән күрсәтелә.",
-    "warning": "Чыганак — 13.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.",
+    "compare": "Өстәмә юлны исәпләү өчен бер үк максатларга кадәрге юл озынлыгын төп челтәрдәге юл озынлыгы белән чагыштырабыз. Автомобиль өчен төп челтәрдә берьяклы хәрәкәт һәм борылыш чикләүләре юк. Тамганы куйсагыз, терсәк индексы картасында катлам куелыгы челтәрнең барып җитәрлек өлешенә бәйле була. «Нәрсәне чагыштырабыз?» исемлегеннән бу өлешнең аерым картасын да сайлап була. Анда 0 % кызыл төс белән күрсәтелә. Түгәрәктә максатлар булмаса, өлеш исәпләнми.",
+    "warning": "Чыганак — 17.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.",
     "archive": "PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.",
     "hint": "Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Тагын бер кат баскач, нокта ычкына.",
     "credit": "Нигез картасы · ",
@@ -69,7 +69,7 @@ const messages={
     "reachNote": "1 км радиуслы түгәрәктәге төп челтәрнең барып җитәрлек өлеше. Кызыл төс өлешнең азрак булуын күрсәтә.",
     "extraNote": "Уртак нокталарга барганда беренче профильгә караганда күпмегә озынрак юл үтәбез.",
     "carsNote": "Уртача озынлык барып җитәрлек нокталар өчен генә исәпләнә. Юл кыска булса, бу урынның челтәрдән өзелгән булуы мөмкин. Барып җитәрлек өлешне тикшерегез.",
-    "zero": "Бу беренче профиль. Өстәмә юл нульгә тигез.",
+    "zero": "Бу профильдә һәр юлны үзе белән чагыштырабыз. Шуңа күрә өстәмә юл һәрвакыт 0 м. Аерманы күрер өчен башка профиль сайлагыз.",
     "unsupported": "Браузерда DecompressionStream булырга тиеш",
     "pinned": "Төен беркетелде",
     "kmSuffix": " км",
@@ -95,11 +95,14 @@ const messages={
     "explicitAccess": "OSM мәгълүматы буенча керү чикләнгән.",
     "fencedAccess": "OSM картасында койма һәм керү чикләве күрсәтелгән.",
     "restrictedNote": "Барып җитәрлек өлешне исәпләгәндә эчке юлларны исәпкә алмыйбыз.",
-    "restrictedInfo": "Соргылт шәмәхә белән модель буенча керү чикләнгән сәнәгать зоналары күрсәтелә. Ябык юллар маршрутларга да, түгәрәктәге челтәрнең гомуми озынлыгына да керми. Һәркем үтә алган юллар саклана. Тамга фәкать буяуны күрсәтә яки яшерә."
+    "restrictedInfo": "Соргылт шәмәхә белән модель буенча керү чикләнгән сәнәгать зоналары күрсәтелә. Ябык юллар маршрутларга да, түгәрәктәге челтәрнең гомуми озынлыгына да керми. Һәркем үтә алган юллар саклана. Тамга фәкать буяуны күрсәтә яки яшерә.",
+    "uslon": "Югары Ослан",
+    "fadeNote": "Төс терсәк индексын күрсәтә. Челтәрнең барып җитәрлек өлеше кимегән саен, катлам үтә күренмәлерәк була.",
+    "fadeHint": "Терсәк индексын төс белән, челтәрнең барып җитәрлек өлешен катлам куелыгы белән күрсәтергә"
   },
   "ru": {
-    "page": "Казань · Пешком и на автомобиле",
-    "stamp": "КАЗАНЬ · 13.12.2026",
+    "page": "Казань и окрестности · Пешком и на автомобиле",
+    "stamp": "КАЗАНЬ · 17.12.2026",
     "heading": "Пешком и на автомобиле",
     "fresh": "Профили · 2026",
     "old": "Архив · 2025",
@@ -121,12 +124,12 @@ const messages={
     "alpha": "Непрозрачность",
     "base": "Подложка",
     "labels": "Подписи",
-    "city": "Весь город",
+    "city": "Вся карта",
     "center": "Центр",
     "north": "Московский",
     "method": "Что показывает карта",
     "radius": "В круге радиусом 1 км берём участки базовой сети. У четырёх пешеходных профилей общая база — полный пешеходный граф. У автомобиля своя сеть. Маршрут может выходить за круг. Каждая цель представляет до 20 м пути, её вес равен длине участка.",
-    "network": "Длина в панели относится к границам архива. Для маршрутов используется вся выгрузка. К тротуарам отнесены пешеходные улицы, дорожки, переходы и лестницы. Для тротуара, заданного тегом вдоль проезжей части, строим линию в 3 м от оси.",
+    "network": "В прямоугольник архива 2025 года входят Казань, Верхний Услон и другие соседние поселения. У границ часть путей обрывается, поэтому результаты у края карты могут отличаться от расчёта с полным продолжением дорог. К тротуарам отнесены пешеходные улицы, дорожки, переходы и лестницы. Для тротуара, заданного тегом вдоль проезжей части, строим линию в 3 м от оси.",
     "side": "Где проходит маршрут",
     "orientation": "На двусторонней дороге маршрут идёт по оси. Для обычной односторонней улицы моделируем два края в 1,5 м от оси. На съездах, кольцах, скоростных и разделённых дорогах берём только правый край по ходу машин, включая обратное направление при oneway=-1. По каждому краю пешком можно идти в обе стороны.",
     "turns": "Перейти с одного края односторонней дороги на другой можно по отмеченному переходу. К уже нанесённому переходу модель может достроить подход до 15 м, если в данных нет препятствий. Такие подходы требуют проверки на месте.",
@@ -135,8 +138,8 @@ const messages={
     "carsInfo": "Маршрут проходит по осям автодорог, включая разрешённые дворовые проезды. Обычная улица двусторонняя. Учитываем одностороннее движение, кольца и ограничения поворота с одним промежуточным узлом. Сторона обочины и наличие зебры не влияют на маршрут. Условия по времени и сложные ограничения через несколько узлов не моделируются.",
     "surface": "Грунт и unpaved на проездах учитываются в профилях с грунтом. Без сведений о покрытии местный проезд считаем проходимым как обычную дорожку. Для path и track без покрытия предполагаем грунт, кроме grade1. У остальных автодорог действуют профили с обочинами.",
     "math": "Длина пути — среднее по достижимым целям. Индекс локтя — среднее отношений пути к расстоянию по прямой. При 1,5 путь в среднем на 50 % длиннее. Доля достижимой сети показывает процент длины базовой сети, до которого можно добраться. Недостижимые цели остаются в знаменателе.",
-    "compare": "Перепробег сравнивает пути к тем же достижимым целям с базовой сетью. Для автомобиля в базе сняты односторонность и запреты поворотов. Галочка включает отдельную карту доли достижимой сети. Снимите её, чтобы вернуться к предыдущему показателю. Если целей в круге нет, доля не определена. В пересчитанных профилях 0 % показаны красным.",
-    "warning": "Источник — снимок OSM от 13.12.2026. Не все пути и ограничения описаны. Карта предназначена для сравнения моделей, не для навигации.",
+    "compare": "Для расчёта перепробега сравниваем пути к одним и тем же достижимым целям с путями по базовой сети. В автомобильной базе сняты односторонность и запреты поворотов. Галочка включает индекс локтя с непрозрачностью по доле достижимой сети. Для отдельной карты этой доли выберите её в списке «Что сравниваем». На ней 0 % обозначены красным. Если целей в круге нет, доля не определена.",
+    "warning": "Источник — снимок OSM от 17.12.2026. Часть путей и ограничений может отсутствовать. Карта предназначена для сравнения моделей. Не используйте её для навигации.",
     "archive": "Архив PedestrianIntensityApp за сентябрь 2025 года. Линии сохраняют цвета исходного PNG. Точки восстановлены по журналу. В архиве возможны непешеходные пути, сложение расстояний в пикселе и ошибки единиц. Сравнивать его с новыми профилями как изменение города во времени нельзя.",
     "hint": "Нажмите на карту, чтобы закрепить точку и сравнить профили. Повторное нажатие снимает фиксацию.",
     "credit": "Подложка · ",
@@ -165,7 +168,7 @@ const messages={
     "reachNote": "Процент длины базовой сети в круге 1 км, до которой можно добраться. Красный — ниже доля.",
     "extraNote": "Лишний путь к общим целям относительно первого профиля.",
     "carsNote": "Среднее только по доступным целям. Короткий путь может означать, что участок изолирован. Проверьте долю достижимой сети.",
-    "zero": "Это исходный профиль. Дополнительный путь равен нулю.",
+    "zero": "Это базовый профиль. Каждый путь сравнивается с самим собой, поэтому перепробег равен 0 м. Для сравнения выберите другой профиль.",
     "unsupported": "Нужна поддержка DecompressionStream",
     "pinned": "Узел закреплён",
     "kmSuffix": " км",
@@ -191,11 +194,14 @@ const messages={
     "explicitAccess": "В OSM отмечен ограниченный доступ.",
     "fencedAccess": "В OSM есть ограда и ограничение на входе.",
     "restrictedNote": "Внутренние пути исключены из расчёта достижимости.",
-    "restrictedInfo": "Серо-фиолетовая заливка обозначает промзоны, где модель предполагает ограниченный доступ. Закрытые пути исключены из маршрутов и общей длины сети в круге. Общедоступные сквозные пути сохранены. Переключатель меняет только видимость заливки."
+    "restrictedInfo": "Серо-фиолетовая заливка обозначает промзоны, где модель предполагает ограниченный доступ. Закрытые пути исключены из маршрутов и общей длины сети в круге. Общедоступные сквозные пути сохранены. Переключатель меняет только видимость заливки.",
+    "uslon": "Верхний Услон",
+    "fadeNote": "Цвет показывает индекс локтя. Чем меньше доля достижимой сети, тем прозрачнее слой.",
+    "fadeHint": "Показать индекс локтя цветом, а долю достижимой сети — непрозрачностью"
   },
   "en": {
-    "page": "Kazan · Walking and driving",
-    "stamp": "KAZAN · 13.12.2026",
+    "page": "Kazan and surroundings · Walking and driving",
+    "stamp": "KAZAN · 17.12.2026",
     "heading": "Walking and driving",
     "fresh": "Profiles · 2026",
     "old": "Archive · 2025",
@@ -217,12 +223,12 @@ const messages={
     "alpha": "Opacity",
     "base": "Base map",
     "labels": "Labels",
-    "city": "Whole city",
+    "city": "Whole map",
     "center": "Centre",
     "north": "Moskovsky",
     "method": "What does the map show?",
     "radius": "Targets cover the reference network within 1 km. All four pedestrian profiles share the full walking network as a reference. Driving has its own network. Routes may leave the circle. Targets represent up to 20 m each and are weighted by section length.",
-    "network": "The panel shows length inside the archive bounds. Routing uses the whole extract. Sidewalks include pedestrian streets, walking paths, crossings and steps. A sidewalk tagged along a carriageway is modelled 3 m from the centre line.",
+    "network": "The 2025 archive bounds include Kazan, Verkhny Uslon and other nearby settlements. Routes stop at the boundary, which can affect results near the edges. Sidewalks include pedestrian streets, walking paths, crossings and steps. A sidewalk tagged along a carriageway is modelled 3 m from the centre line.",
     "side": "Where does the route run?",
     "orientation": "Two-way streets follow their centre line. On ordinary one-way streets we model both verges, 1.5 m from the centre line. Ramps, roundabouts, expressways and divided carriageways use only the right verge in the direction of traffic, reversed for oneway=-1. Each verge is walkable both ways.",
     "turns": "Switching sides of a one-way street requires a mapped crossing. Where the data show no obstacles, the model may infer a link of up to 15 m to an existing crossing. These links need field verification.",
@@ -231,8 +237,8 @@ const messages={
     "carsInfo": "Cars travel on road centre lines, including permitted service roads. Ordinary streets are two-way. We model one-way roads, roundabouts and turn restrictions via one node. Verges and pedestrian crossings do not constrain driving. Time conditions and multi-node restrictions are outside the model.",
     "surface": "Soft or unpaved access roads require a profile with ground paths. A local street with unknown surface is treated like an ordinary footway. Untagged paths and tracks count as unpaved unless grade1. Other motor roads require a profile with roadsides.",
     "math": "Mean length averages routes to reachable targets. The elbow index averages the ratio of route length to straight-line distance for each target. A value of 1.5 means 50% longer on average. Reach is the percentage of reference network length accessible from the origin. Unreachable targets stay in the denominator.",
-    "compare": "Extra distance compares the same reachable targets with the reference routes. The driving reference removes one-way and turn restrictions. Check the box to see the separate reachability map and uncheck to restore the previous metric. A circle with no targets has no share. In recalculated profiles, 0% is red.",
-    "warning": "Source: OSM extract dated 13 December 2026. Some paths and restrictions are missing. Use this map to compare models. It is unsuitable for navigation.",
+    "compare": "Extra distance compares routes to the same reachable destinations with the reference routes. The driving reference removes one-way and turn restrictions. Check the box to show the detour index with opacity proportional to the reachable share. Select the reachable share under “What to compare” for its separate map, where red marks 0%. A circle with no targets has no share.",
+    "warning": "The map uses OSM data from 17 December 2026. Some paths and restrictions may be missing. Use it to compare models. It is unsuitable for navigation.",
     "archive": "PedestrianIntensityApp archive, September 2025. Lines retain the original PNG colours. Points were recovered from logs. The archive may include non-pedestrian routes, distances summed in a pixel and unit errors. Differences from the new profiles cannot be interpreted as changes in the city over time.",
     "hint": "Click the map to pin a point and compare profiles. Click again to release it.",
     "credit": "Base map · ",
@@ -261,7 +267,7 @@ const messages={
     "reachNote": "Percentage of reference network length reachable in the 1 km circle. Red means a smaller share.",
     "extraNote": "Extra distance to shared destinations compared with the first profile.",
     "carsNote": "Only reachable destinations count. A short route can indicate an isolated section. Check the reachable share.",
-    "zero": "This is the reference profile. Extra distance is zero.",
+    "zero": "This is the reference profile. Each route is compared with itself, so extra distance is always 0 m. Choose another profile to compare routes.",
     "unsupported": "Requires DecompressionStream support",
     "pinned": "Pinned node",
     "kmSuffix": " km",
@@ -287,7 +293,10 @@ const messages={
     "explicitAccess": "OSM marks this site as restricted.",
     "fencedAccess": "OSM shows a fence and an access restriction at the perimeter.",
     "restrictedNote": "Internal paths are excluded from the reachable share.",
-    "restrictedInfo": "Grey-purple shading marks industrial sites that the model treats as restricted. Restricted paths are excluded from routes and total network length within the circle. Public through routes remain available. The checkbox only changes the visibility of the shading."
+    "restrictedInfo": "Grey-purple shading marks industrial sites that the model treats as restricted. Restricted paths are excluded from routes and total network length within the circle. Public through routes remain available. The checkbox only changes the visibility of the shading.",
+    "uslon": "Verkhny Uslon",
+    "fadeNote": "Colour shows the detour index. The smaller the reachable share, the more transparent the layer.",
+    "fadeHint": "Show the detour index by colour and the reachable share by opacity"
   }
 };
 const languageKey='sidewalk.language';
@@ -300,6 +309,7 @@ function translate(){
  $('language').value=lang;
  $('language').setAttribute('aria-label',ui.language);
  $('fold').setAttribute('aria-label',ui.panel);
+ $('reachRow').title=ui.fadeHint;
  document.querySelectorAll('[data-text]').forEach(el=>el.textContent=ui[el.dataset.text]);
 }
 translate();
@@ -313,7 +323,7 @@ scale._updateMetric=function(max){
  const m=this._getRoundNum(max);
  this._updateScale(this._mScale,m<1000?fmt(m)+ui.mSuffix:fmt(m/1000)+ui.kmSuffix,m/max);
 };
-const mobile=()=>innerWidth<=720,locations={archive:[55.792,49.13,innerWidth<=720?10:11],center:[55.791,49.12,15],north:[55.827,49.081,15]};
+const mobile=()=>innerWidth<=720,locations={archive:[55.792,49.13,innerWidth<=720?10:11],center:[55.791,49.12,15],north:[55.827,49.081,15],uslon:[55.7724121,48.988711,15]};
 function go(k){
  if(k==='city')map.fitBounds([[S,W],[N,E]],{paddingTopLeft:mobile()?[12,80]:[350,30],paddingBottomRight:[15,35],animate:false});
  else {const [lat,lon,z]=locations[k];map.setView([lat,lon],z,{animate:false});if(!mobile())map.panBy([-145,0],{animate:false})}
@@ -332,19 +342,14 @@ if(params.get('walk')==='cars'&&!params.has('metric'))$('metric').value='elbow';
 if(profiles.includes(params.get('walk')))$('walk').value=params.get('walk');
 if(metrics.includes(params.get('metric')))$('metric').value=params.get('metric');
 const profile=()=>$('walk').selectedIndex,metric=()=>$('metric').selectedIndex;
-const family=p=>p===4?'w11c-':'w13h-';
-let previous=metrics.includes(params.get('prev'))&&params.get('prev')!=='reach'?params.get('prev'):'elbow';
-function syncReach(){
- const show=metric()===2;
- if(!show)previous=$('metric').value;
- $('reachToggle').checked=show;
-}
-syncReach();
+const family=p=>p===4?'w14c-':'w14h-';
+const faded=()=>!legacy&&metric()===1&&$('reachToggle').checked;
+$('reachToggle').checked=metric()===1&&params.get('fade')==='1';
 let fixed=false,serial=0,timer,current;
 const fmt=n=>n.toLocaleString(lang==='en'?'en-GB':'ru-RU',{maximumFractionDigits:3});
 scale.addTo(map);
 function save(){
- const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+(metric()===2?'&prev='+previous:'')+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+($('restrictedToggle').checked?'':'&restricted=0')+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
+ const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+(faded()?'&fade=1':'')+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+($('restrictedToggle').checked?'':'&restricted=0')+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
  $('guideLink').href='methods.html'+location.search;
 }
 function status(){ $('status').textContent=failed?ui.retry:busy?ui.loading:'' }
@@ -389,7 +394,7 @@ function showRestricted(){
  }
 }
 function loadRestricted(){
- if(!restrictedTask)restrictedTask=index('restricted13').then(data=>{
+ if(!restrictedTask)restrictedTask=index('restricted14').then(data=>{
   restrictedLayer=L.geoJSON(data,{
    pane:'restricted',interactive:false,
    style:{color:'#9382ac',opacity:.95,weight:1.25,fillColor:'#9687ab',fillOpacity:.5}
@@ -422,33 +427,63 @@ $('restrictedToggle').onchange=()=>{showRestricted();save()};
 function tile(n=256){let c=document.createElement('canvas');c.width=c.height=n;return c}
 const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+// The reachability raster is shared by two separately generated PNG headers.
+// Its colour palette shows reach alone. Its alpha palette masks the index,
+// independent of the colour scale and the user's layer opacity slider.
+async function pngImage(parts){
+ const img=new Image(),url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));
+ try{img.src=url;await img.decode();return img}
+ finally{URL.revokeObjectURL(url)}
+}
 function pngLayer(kind){
- const m=metric(),p=profile(),old=legacy;
- const name=old?'xyz-'+kind:(p===4?'w11':'w13')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
- const headerId=m*2+Number(kind.endsWith('log'));
+ const m=metric(),p=profile(),old=legacy,fade=faded();
+ const group='w14'+p+(kind.startsWith('dots')?'p':'l');
+ const name=old?'xyz-'+kind:group+(p===0&&m===3?0:m)+'-';
+ const maskName=group+'2-',headerId=m*2+Number(kind.endsWith('log'));
+ const header=file=>memo(packs,file,10,()=>read(file));
+ async function colour(){
+  if(p===0&&m===3)return header('w14zero.bin');
+  const palette=await header('w14palette.bin'),len=palette.byteLength/8;
+  return new Uint8Array(palette,len*headerId,len);
+ }
  const layer=new (L.GridLayer.extend({createTile(c,done){
-   const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
-   let url;
-   function release(){if(url){URL.revokeObjectURL(url);url=null}}
-   img.onload=()=>{release();done(null,img)};
-   img.onerror=()=>{release();const e=Error('PNG '+name);report(e);done(e,img)};
+   const el=fade?tile(512):document.createElement('img');
+   el.className='atlas';
+   if(!fade){
+    el.alt='';el.decoding='async';
+    el.onload=()=>{URL.revokeObjectURL(el.src);done(null,el)};
+    el.onerror=()=>{URL.revokeObjectURL(el.src);const e=Error('PNG '+name);report(e);done(e,el)};
+   }
+   function blank(){if(fade)done(null,el);else el.src=TRANSPARENT}
    (async()=>{
-    const idx=await index(name),entry=idx[c.z+'/'+c.x+'/'+c.y];
-    if(!entry||overlay!==this){img.src=TRANSPARENT;return}
-    const bytes=await block(name,entry,packs,10);
-    if(overlay!==this){img.src=TRANSPARENT;return}
-    let parts=[bytes];
-    if(!old){
-     const palette=await memo(packs,'w11palette.bin',10,()=>read('w11palette.bin'));
-     if(overlay!==this){img.src=TRANSPARENT;return}
-     const len=palette.byteLength/8;
-     const header=new Uint8Array(palette,len*headerId,len);
-     parts=[p===0&&m===3?await memo(packs,'w11zero.bin',10,()=>read('w11zero.bin')):header,bytes];
+    const key=c.z+'/'+c.x+'/'+c.y;
+    const entry=(await index(name))[key];
+    if(!entry||overlay!==this){blank();return}
+    if(fade){
+     const mask=(await index(maskName))[key];
+     if(overlay!==this){blank();return}
+     if(!mask)throw Error('Missing reachability tile '+maskName+key);
+     const [rgb,alpha]=await Promise.all([
+      Promise.all([colour(),block(name,entry,packs,10)]).then(pngImage),
+      Promise.all([header('w14opacity.bin'),block(maskName,mask,packs,10)]).then(pngImage)
+     ]);
+     if(overlay===this){
+      const ctx=el.getContext('2d');
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(rgb,0,0);
+      ctx.globalCompositeOperation='destination-in';
+      ctx.drawImage(alpha,0,0);
+     }
+     done(null,el);
+    }else{
+     const bytes=await block(name,entry,packs,10);
+     if(overlay!==this){blank();return}
+     const parts=old?[bytes]:[await colour(),bytes];
+     el.src=URL.createObjectURL(new Blob(parts,{type:'image/png'}));
     }
-    url=URL.createObjectURL(new Blob(parts,{type:'image/png'}));img.src=url;
-   })().catch(e=>{report(e);done(e,img)});
-   return img;
- }}))({...opts,tileSize:512,maxNativeZoom:16,zIndex:320,bounds:old?[[S,W],[N,E]]:[[55.39,48.38],[56.18,49.82]]});
+   })().catch(e=>{report(e);done(e,el)});
+   return el;
+ }}))({...opts,tileSize:512,maxNativeZoom:16,zIndex:320,bounds:[[S,W],[N,E]]});
  return layer;
 }
 function opacity(){const a=$('alpha').value;$('pct').textContent=a+'%';overlay?.setOpacity(a/100);restrictedPane.style.opacity=a/100;save()}
@@ -467,6 +502,8 @@ function legend(log,tab){
  $('source').textContent=tab==='lines'?ui.png:ui.journal;
  $('ticks').innerHTML=(log?['0,3','0,53','0,95','1,69','3']:['0,3','0,98','1,65','2,33','3']).map(n=>'<span>'+fmt(Number(n.replace(',','.')))+'</span>').join('');
  $('note').textContent=(log?ui.log:ui.linear)+ui.legend;
+ $('fadeKey').hidden=!faded();
+ $('bar').classList.toggle('zero',!legacy&&profile()===0&&metric()===3);
  $('fresh').setAttribute('aria-pressed',String(!legacy));$('old').setAttribute('aria-pressed',String(legacy));
  $('choices').hidden=$('method').hidden=legacy;$('archiveInfo').hidden=!legacy;
  $('stamp').textContent=legacy?ui.oldStamp:ui.stamp;
@@ -475,16 +512,21 @@ function legend(log,tab){
  if(!legacy){
   const p=profile(),m=metric();
   $('who').textContent=descriptions()[p];
-  $('source').textContent=ui.extent+fmt([7834,6171,6763,5117,5182][p])+ui.circle;
+  $('source').textContent=ui.extent+fmt([12946,9126,11332,7552,8269][p])+ui.circle;
   const lo=[.3,1,0,0][m],hi=[3,5,100,1000][m],offset=[0,0,1,10][m];
   const ticks=Array.from({length:5},(_,i)=>{
    const a=i/4,v=log?(lo+offset)*((hi+offset)/(lo+offset))**a-offset:lo+(hi-lo)*a;
-   return fmt(Number((m===2?100-v:v).toFixed(m===3?0:m===2?1:2)));
+   return (m===3&&i===4?'≥':'')+fmt(Number((m===2?100-v:v).toFixed(m===3?0:m===2?1:2)));
   });
   $('ticks').innerHTML=ticks.map(n=>'<span>'+n+'</span>').join('');
   $('note').textContent=[ui.lengthNote,ui.elbowNote,ui.reachNote,ui.extraNote][m];
   if(p===4)$('note').textContent=[ui.carsNote,ui.carsElbow,ui.reachNote,ui.carsExtra][m];
-  if(p===0&&m===3)$('note').textContent=ui.zero;
+  if(p===0&&m===3){
+   $('unit').textContent='0'+ui.mSuffix;
+   $('ticks').replaceChildren();
+   $('note').textContent=ui.zero;
+  }
+  if(faded())$('note').textContent=ui.fadeNote;
  }
 }
 let lastLog=true;
@@ -498,25 +540,94 @@ $('under').checked=params.get('base')==='1';$('labels').checked=params.get('name
 const backdrop='../';
 const asset=async name=>unpack(await read(backdrop+name+'.bin'));
 let baseTask,labelTask,pathTask,addressTask,groups;
+let oldRoads=[],oldHouses=[],boxRoads=[],boxHouses=[],boxGroups,activeArchive=legacy;
+const extensions=new Map();
+let contextFiles,contextRequest;
+function contextInView(){
+ if(legacy)return false;
+ if(!contextFiles){
+  contextRequest??=index('context14').then(files=>{contextFiles=files;details()}).catch(report);
+  return false;
+ }
+ // A cell intersecting the extension is included even when only partly visible.
+ const b=map.getBounds().pad(.03);
+ const i=Math.max(0,Math.floor((b.getWest()-W)*50)),j=Math.floor((b.getEast()-W)*50);
+ if(i>j)return false;
+ for(let r=Math.max(0,Math.floor((b.getSouth()-S)*100));r<contextFiles.cells.length&&r<=(b.getNorth()-S)*100;r++)
+  if(contextFiles.cells[r].slice(i,j+1).includes('1'))return true;
+ return false;
+}
+// The supplemental geometry is clipped to the archive rectangle minus the old city.
+// Each set is an independent gzip stream split into short, ordered chunks.
+async function extension(key){
+ const chunks=await Promise.all(Array.from({length:contextFiles[key]},(_,i)=>read('context14-'+key+'-'+i+'.bin')));
+ return unpack(await new Blob(chunks).arrayBuffer());
+}
+function addContext(key,apply){
+ if(extensions.has(key)||!contextInView())return;
+ extensions.set(key,extension(key).then(bytes=>{
+  apply(bytes);
+  if(!legacy){
+   if(key==='names'||key==='numbers')showContext(false);
+   else if(base&&map.hasLayer(base))base.redraw();
+  }
+ }).catch(report));
+}
+function showContext(redraw=true){
+ activeArchive=legacy;
+ roads=legacy?oldRoads:boxRoads;
+ addresses=legacy?oldHouses:boxHouses;
+ if(redraw&&base&&map.hasLayer(base))base.redraw();
+ if(canvasLabels&&$('labels').checked)paintLabels();
+}
 async function loadBase(){
  groups=baseFeatures(await asset('base-51ebb071-92e9-3ead-abe0-7ef3da04fcaf'));
- base=new (L.GridLayer.extend({createTile(c){const t=tile();paintBase(t,c,groups);return t}}))({...opts,zIndex:1});
+ boxGroups=groups.slice();
+ base=new (L.GridLayer.extend({createTile(c){const t=tile();paintBase(t,c,legacy?groups:boxGroups);return t}}))({...opts,zIndex:1});
  if($('under').checked)base.addTo(map);
  details();
 }
 async function loadLabels(){
  const extra=JSON.parse(decoder.decode(await asset('metrics-b7b9c6f6-a646-3152-8fe3-341b949c753c')));
- roads=extra.streets.map(decorate).sort((a,b)=>a.rank-b.rank);
+ roads=oldRoads=boxRoads=extra.streets.map(decorate).sort((a,b)=>a.rank-b.rank);
  const pane=map.createPane('letters');pane.style.zIndex=430;pane.style.pointerEvents='none';
  canvasLabels=L.DomUtil.create('canvas','leaflet-zoom-hide',pane);canvasLabels.hidden=!$('labels').checked;
  details();
 }
+function addFeatures(key){
+ addContext(key,bytes=>{
+  baseFeatures(bytes).forEach((features,i)=>{
+   if(features.length)boxGroups[i]=groups[i].concat(features);
+  });
+ });
+}
 function details(){
+ if(legacy!==activeArchive)showContext();
  const zoom=map.getZoom();
- if(base&&$('under').checked&&zoom>=15&&!pathTask)pathTask=asset('paths-027ee3f8-d61c-35fa-8304-d042265fbec5').then(b=>{groups[5]=baseFeatures(b)[5];if(map.hasLayer(base))base.redraw()}).catch(report);
+ if(base&&$('under').checked){
+  addFeatures('map');
+  if(zoom>=13)addFeatures('buildings');
+  if(zoom>=15){
+   pathTask??=asset('paths-027ee3f8-d61c-35fa-8304-d042265fbec5').then(bytes=>{
+    groups[5]=baseFeatures(bytes)[5];boxGroups[5]=groups[5].concat(boxGroups[5]);
+    if(map.hasLayer(base))base.redraw();
+   }).catch(report);
+   addFeatures('fine');
+  }
+ }
  if(canvasLabels&&$('labels').checked){
+  addContext('names',bytes=>{
+   boxRoads=oldRoads.concat(JSON.parse(decoder.decode(bytes)).map(decorate)).sort((a,b)=>a.rank-b.rank);
+  });
   paintLabels();
-  if(zoom>=16&&!addressTask)addressTask=asset('addresses-721930c3-4c46-330a-80d4-c772ffc7f055').then(b=>{addresses=JSON.parse(decoder.decode(b));paintLabels()}).catch(report)
+  if(zoom>=16){
+   addressTask??=asset('addresses-721930c3-4c46-330a-80d4-c772ffc7f055').then(bytes=>{
+    oldHouses=JSON.parse(decoder.decode(bytes));boxHouses=oldHouses.concat(boxHouses);
+    addresses=legacy?oldHouses:boxHouses;
+    if($('labels').checked)paintLabels();
+   }).catch(report);
+   addContext('numbers',bytes=>{boxHouses=oldHouses.concat(JSON.parse(decoder.decode(bytes)))});
+  }
  }
 }
 function toggles(){
@@ -535,7 +646,7 @@ $('under').onchange=$('labels').onchange=toggles;
 map.on('moveend resize',()=>{details();save()});
 function refresh(reset=false){
  serial++;clearTimeout(timer);
- if(reset){fixed=false;current=null}
+ if(reset){fixed=false;current=null;details()}
  
  showRestricted();
  if(walking())loadRestricted().catch(report);
@@ -553,16 +664,17 @@ function refresh(reset=false){
 $('old').onclick=()=>{legacy=true;refresh(true)};
 $('fresh').onclick=()=>{legacy=false;refresh(true)};
 $('walk').onchange=()=>refresh();
-$('metric').onchange=()=>{syncReach();refresh()};
+$('metric').onchange=()=>{$('reachToggle').checked=false;refresh()};
 $('reachToggle').onchange=()=>{
- $('metric').value=$('reachToggle').checked?'reach':previous;
- syncReach();refresh();
+ $('metric').value='elbow';
+ refresh();
 };
 
 const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,color:'#112930',weight:2,interactive:false});
 async function nearest(ll,request,match=0){
  const z=map.getZoom(),{x,y}=map.project(ll,19),r=match||18*2**(19-z);
  const old=legacy,selected=profile();
+ if(!old&&(ll.lat<S||ll.lat>N||ll.lng<W||ll.lng>E))return;
  let zone;
  if(!old&&selected!==4){
   await loadRestricted();
@@ -605,7 +717,12 @@ async function nearest(ll,request,match=0){
   }
  }
  if(zone&&!p)return {lat:ll.lat,lon:ll.lng,zone:zone.feature.properties||{},family:family(selected)};
- if(p){const at=map.unproject([p.px,p.py],19);p.lat=at.lat;p.lon=at.lng}
+ if(p){
+  // A boundary node can quantise a fraction of a pixel outside the frame.
+  const at=map.unproject([p.px,p.py],19);
+  p.lat=old?at.lat:Math.max(S,Math.min(N,at.lat));
+  p.lon=old?at.lng:Math.max(W,Math.min(E,at.lng));
+ }
  return p;
 }
 function ratio(code){return code<60000?code/1000:60+(code-60000)/10}
@@ -620,7 +737,7 @@ function probe(p){
   $('counts').textContent=p?ui.outside:ui.hover;
   if(vals){
    const [km,k,c,extra]=vals;
-   const labels=[fmt(km)+ui.kmSuffix,fmt(k)+' ×',c==null?'—':fmt(c)+' %','+'+fmt(extra)+ui.mSuffix];
+   const labels=[fmt(km)+ui.kmSuffix,fmt(k)+' ×',c==null?'—':fmt(c)+' %',(extra===65535?'≥':'+')+fmt(extra)+ui.mSuffix];
    $('value').textContent=k||m===2?labels[m]:'—';
    $('counts').textContent=k?ui.path+labels[0]+ui.index+fmt(k)+ui.available+labels[2]+ui.detour+labels[3]:ui.none;
   }
