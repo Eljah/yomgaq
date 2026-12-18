@@ -32,8 +32,8 @@ const messages={
     "radius": "1 км радиуслы түгәрәктә төп челтәр кисемтәләрен алабыз. Дүрт җәяүле профиле өчен дә нигез уртак — тулы җәяүле челтәре. Автомобиль өчен үз челтәре бар. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы кисемтә озынлыгына тигез.",
     "network": "Панельдәге озынлык архив чикләрендә исәпләнә. Маршрутлар өчен барлык мәгълүмат кулланыла. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.",
     "side": "Маршрут кайдан уза?",
-    "orientation": "Ике яклы юлда маршрут күчәр буйлап уза. OSM сызыгының юнәлеше уртак төендәге бәйләнешкә тәэсир итми. Берьяклы юлда автомобильләр йөргән юнәлеш буенча күчәрдән уңга 1,5 м чигенәбез. oneway=-1 булса, юнәлеш кирегә үзгәрә. Бу кырыйдан ике якка да җәяү йөреп була.",
-    "turns": "Берьяклы юлга кушылганда якындагы кырыйга чыгалар. Юл аша билгеләнгән кичүдән үтәргә була. Уртак төен булмаса, сызыклар кисешкән урында бәйләнеш барлыкка килми.",
+    "orientation": "Ике яклы юлда маршрут күчәр буйлап уза. Гадәти берьяклы урамда күчәрдән ике якка да 1,5 м чигенәбез. Төп юлдан төшү урыннарында, боҗраларда, тиз йөрешле һәм хәрәкәт юнәлешләре аерылган юлларда машиналар барган якка карап уң кырыйны гына алабыз. oneway=-1 булса, юнәлеш кирегә үзгәрә. Һәр кырыйдан ике якка да җәяү йөреп була.",
+    "turns": "Берьяклы юлның бер кырыеннан икенчесенә билгеләнгән кичү аша чыгарга мөмкин. Мәгълүматта киртәләр күрсәтелмәсә, модель картада булган кичүгә 15 метрга кадәр юл өсти ала. Мондый юлларны урында тикшерергә кирәк.",
     "two": "Җирле урамнар һәм юллар",
     "original": "Җәяүлеләрнең дүрт профилендә дә ике яклы service, residential һәм living_street юллары җәяүлеләр һәм автомобильләр өчен уртак урын дип санала. Бу — модель фаразы. «Тротуар гына» режимында да урында аерым тротуар булмаска мөмкин. Керү чикләүләре саклана.",
     "carsInfo": "Маршрут автомобиль юлларының, шул исәптән керергә рөхсәт ителгән ишегалды юлларының күчәре буйлап уза. Гадәти урамда ике якка да йөреп була. Берьяклы хәрәкәт, боҗралар һәм бер арадаш төенле борылыш чикләүләре исәпкә алына. Юл кырые һәм җәяүле кичүе маршрутка тәэсир итми. Вакытка бәйле һәм берничә төен аша узган чикләүләр модельгә керми.",
@@ -49,8 +49,8 @@ const messages={
     "hover": "Курсорны картага китерегез яки картага басыгыз",
     "zoomIn": "Якынайту",
     "zoomOut": "Ерагайту",
-    "allText": "Тротуарлар, җирле юллар, грунт юллар һәм юл кырыйлары буйлап җәяү. Берьяклы юлда уң як кына исәпкә алына.",
-    "roadText": "Тротуарлар, җирле юллар һәм юл кырыйлары буйлап, грунт юлларсыз. Берьяклы юлда уң як кына исәпкә алына.",
+    "allText": "Тротуарлар, җирле юллар, грунт юллар һәм юл кырыйлары. Гадәти берьяклы урамның ике ягыннан да җәяү йөреп була.",
+    "roadText": "Тротуарлар, җирле юллар һәм юл кырыйлары, грунт юлларсыз. Гадәти берьяклы урамның ике ягын да исәпкә алабыз.",
     "soilText": "Тротуарлар, грунт юллар һәм ике яклы җирле юллар. Башка юлларның кырыйлары исәпкә алынмый.",
     "pavedText": "Бу профильдә грунт дип билгеләнмәгән ике яклы җирле юллар һәм торак урамнары да тротуарга тиңләнә.",
     "carsText": "Автомобиль юл күчәре буйлап хәрәкәт юнәлешен һәм борылыш чикләүләрен исәпкә алып бара.",
@@ -87,7 +87,15 @@ const messages={
     "language": "Тел",
     "reachToggle": "Челтәрнең барып җитәрлек өлешен күрсәтү",
     "carsExtra": "Шул ук юлларда берьяклы хәрәкәт һәм борылыш чикләүләре аркасында өстәлгән метрлар.",
-    "carsElbow": "Автомобиль юлы озынлыгының туры арага уртача чагыштырмасы. Кызылрак төс озынрак әйләнечне күрсәтә."
+    "carsElbow": "Автомобиль юлы озынлыгының туры арага уртача чагыштырмасы. Кызылрак төс озынрак әйләнечне күрсәтә.",
+    "restricted": "Ябык сәнәгать зоналары",
+    "restrictedTitle": "Керү чикләнгән",
+    "restrictedPin": "Беркетелде · керү чикләнгән",
+    "restrictedName": "Сәнәгать зонасы",
+    "explicitAccess": "OSM мәгълүматы буенча керү чикләнгән.",
+    "fencedAccess": "OSM картасында койма һәм керү чикләве күрсәтелгән.",
+    "restrictedNote": "Барып җитәрлек өлешне исәпләгәндә эчке юлларны исәпкә алмыйбыз.",
+    "restrictedInfo": "Соргылт шәмәхә белән модель буенча керү чикләнгән сәнәгать зоналары күрсәтелә. Ябык юллар маршрутларга да, түгәрәктәге челтәрнең гомуми озынлыгына да керми. Һәркем үтә алган юллар саклана. Тамга фәкать буяуны күрсәтә яки яшерә."
   },
   "ru": {
     "page": "Казань · Пешком и на автомобиле",
@@ -120,8 +128,8 @@ const messages={
     "radius": "В круге радиусом 1 км берём участки базовой сети. У четырёх пешеходных профилей общая база — полный пешеходный граф. У автомобиля своя сеть. Маршрут может выходить за круг. Каждая цель представляет до 20 м пути, её вес равен длине участка.",
     "network": "Длина в панели относится к границам архива. Для маршрутов используется вся выгрузка. К тротуарам отнесены пешеходные улицы, дорожки, переходы и лестницы. Для тротуара, заданного тегом вдоль проезжей части, строим линию в 3 м от оси.",
     "side": "Где проходит маршрут",
-    "orientation": "У двусторонней дороги маршрут идёт по оси. Направление линии OSM не влияет на соединение в общем узле. На односторонних участках обочина проходит в 1,5 м справа по ходу автомобилей. При oneway=-1 направление обратное. Пешком по этому краю можно идти в обе стороны.",
-    "turns": "На примыкании к односторонней дороге доступна ближняя сторона. Перейти через неё можно по отмеченному переходу. Геометрическое пересечение линий без общего узла связи не создаёт.",
+    "orientation": "На двусторонней дороге маршрут идёт по оси. Для обычной односторонней улицы моделируем два края в 1,5 м от оси. На съездах, кольцах, скоростных и разделённых дорогах берём только правый край по ходу машин, включая обратное направление при oneway=-1. По каждому краю пешком можно идти в обе стороны.",
+    "turns": "Перейти с одного края односторонней дороги на другой можно по отмеченному переходу. К уже нанесённому переходу модель может достроить подход до 15 м, если в данных нет препятствий. Такие подходы требуют проверки на месте.",
     "two": "Местные улицы и проезды",
     "original": "Во всех четырёх пешеходных профилях двусторонние service, residential и living_street считаем общим пространством для пешехода и автомобиля. Это допущение модели. Даже в режиме «Только тротуар» отдельного тротуара на месте может не быть. Ограничения доступа сохраняются.",
     "carsInfo": "Маршрут проходит по осям автодорог, включая разрешённые дворовые проезды. Обычная улица двусторонняя. Учитываем одностороннее движение, кольца и ограничения поворота с одним промежуточным узлом. Сторона обочины и наличие зебры не влияют на маршрут. Условия по времени и сложные ограничения через несколько узлов не моделируются.",
@@ -137,8 +145,8 @@ const messages={
     "hover": "Наведите курсор или нажмите на карту",
     "zoomIn": "Приблизить",
     "zoomOut": "Отдалить",
-    "allText": "Пешком по тротуарам, местным проездам, грунту и вдоль дорог. Правая обочина только у односторонних дорог.",
-    "roadText": "Тротуары, местные проезды и пути вдоль дорог без грунта. У односторонних дорог берём правый край.",
+    "allText": "Тротуары, местные проезды, грунт и обочины. На обычных односторонних улицах можно идти по обеим сторонам.",
+    "roadText": "Тротуары, местные проезды и обочины без грунта. На обычных односторонних улицах учитываем обе стороны.",
     "soilText": "Тротуары, грунтовые пути и двусторонние местные проезды. Без обочин остальных дорог.",
     "pavedText": "Здесь к тротуару приравнены двусторонние местные проезды и жилые улицы без явной отметки грунта.",
     "carsText": "Автомобиль едет по оси дороги с учётом направления движения и ограничений поворотов.",
@@ -175,7 +183,15 @@ const messages={
     "language": "Язык",
     "reachToggle": "Показать долю достижимой сети",
     "carsExtra": "Лишние метры из-за одностороннего движения и ограничений поворота на тех же дорогах.",
-    "carsElbow": "Среднее отношение пути на автомобиле к расстоянию по прямой. Красный — больше объезд."
+    "carsElbow": "Среднее отношение пути на автомобиле к расстоянию по прямой. Красный — больше объезд.",
+    "restricted": "Закрытые промзоны",
+    "restrictedTitle": "Доступ ограничен",
+    "restrictedPin": "Закреплено · доступ ограничен",
+    "restrictedName": "Промышленная зона",
+    "explicitAccess": "В OSM отмечен ограниченный доступ.",
+    "fencedAccess": "В OSM есть ограда и ограничение на входе.",
+    "restrictedNote": "Внутренние пути исключены из расчёта достижимости.",
+    "restrictedInfo": "Серо-фиолетовая заливка обозначает промзоны, где модель предполагает ограниченный доступ. Закрытые пути исключены из маршрутов и общей длины сети в круге. Общедоступные сквозные пути сохранены. Переключатель меняет только видимость заливки."
   },
   "en": {
     "page": "Kazan · Walking and driving",
@@ -208,8 +224,8 @@ const messages={
     "radius": "Targets cover the reference network within 1 km. All four pedestrian profiles share the full walking network as a reference. Driving has its own network. Routes may leave the circle. Targets represent up to 20 m each and are weighted by section length.",
     "network": "The panel shows length inside the archive bounds. Routing uses the whole extract. Sidewalks include pedestrian streets, walking paths, crossings and steps. A sidewalk tagged along a carriageway is modelled 3 m from the centre line.",
     "side": "Where does the route run?",
-    "orientation": "Two-way roads follow their centre line. OSM drawing order does not determine connectivity there. On a one-way road, the verge is 1.5 m to the right of motor traffic, reversing for oneway=-1. Pedestrians can walk both ways along that verge.",
-    "turns": "At a one-way junction, adjoining paths use the near side. Changing sides requires a mapped crossing. A geometric intersection without a shared node creates no link.",
+    "orientation": "Two-way streets follow their centre line. On ordinary one-way streets we model both verges, 1.5 m from the centre line. Ramps, roundabouts, expressways and divided carriageways use only the right verge in the direction of traffic, reversed for oneway=-1. Each verge is walkable both ways.",
+    "turns": "Switching sides of a one-way street requires a mapped crossing. Where the data show no obstacles, the model may infer a link of up to 15 m to an existing crossing. These links need field verification.",
     "two": "Local streets and access roads",
     "original": "All four walking profiles treat two-way service, residential and living_street roads as shared space. This is a modelling assumption. A separate sidewalk may be absent even in the sidewalks-only profile. Access restrictions still apply.",
     "carsInfo": "Cars travel on road centre lines, including permitted service roads. Ordinary streets are two-way. We model one-way roads, roundabouts and turn restrictions via one node. Verges and pedestrian crossings do not constrain driving. Time conditions and multi-node restrictions are outside the model.",
@@ -225,8 +241,8 @@ const messages={
     "hover": "Hover over the map or tap it",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "allText": "Walk on sidewalks, local streets, unpaved paths and roadsides. Only one-way roads use the right verge.",
-    "roadText": "Sidewalks, local streets and roadsides, excluding dirt paths. One-way roads use the right verge.",
+    "allText": "Sidewalks, local streets, unpaved paths and roadsides. Both sides of ordinary one-way streets are included.",
+    "roadText": "Sidewalks, local streets and roadsides without dirt paths. Both sides of ordinary one-way streets are included.",
     "soilText": "Sidewalks, unpaved paths and two-way local streets. Other roadsides are excluded.",
     "pavedText": "This profile also counts two-way local access roads and residential streets unless marked unpaved or soft.",
     "carsText": "Driving follows road centre lines, one-way directions and turn restrictions.",
@@ -263,7 +279,15 @@ const messages={
     "language": "Language",
     "reachToggle": "Show reachable network share",
     "carsExtra": "Extra metres due to one-way roads and turn restrictions on the same network.",
-    "carsElbow": "Mean ratio of driving distance to straight-line distance. Red means a longer detour."
+    "carsElbow": "Mean ratio of driving distance to straight-line distance. Red means a longer detour.",
+    "restricted": "Restricted industrial sites",
+    "restrictedTitle": "Restricted access",
+    "restrictedPin": "Pinned · restricted access",
+    "restrictedName": "Industrial site",
+    "explicitAccess": "OSM marks this site as restricted.",
+    "fencedAccess": "OSM shows a fence and an access restriction at the perimeter.",
+    "restrictedNote": "Internal paths are excluded from the reachable share.",
+    "restrictedInfo": "Grey-purple shading marks industrial sites that the model treats as restricted. Restricted paths are excluded from routes and total network length within the circle. Public through routes remain available. The checkbox only changes the visibility of the shading."
   }
 };
 const languageKey='sidewalk.language';
@@ -308,7 +332,7 @@ if(params.get('walk')==='cars'&&!params.has('metric'))$('metric').value='elbow';
 if(profiles.includes(params.get('walk')))$('walk').value=params.get('walk');
 if(metrics.includes(params.get('metric')))$('metric').value=params.get('metric');
 const profile=()=>$('walk').selectedIndex,metric=()=>$('metric').selectedIndex;
-const family=p=>p===4?'w11c-':'w12h-';
+const family=p=>p===4?'w11c-':'w13h-';
 let previous=metrics.includes(params.get('prev'))&&params.get('prev')!=='reach'?params.get('prev'):'elbow';
 function syncReach(){
  const show=metric()===2;
@@ -320,7 +344,7 @@ let fixed=false,serial=0,timer,current;
 const fmt=n=>n.toLocaleString(lang==='en'?'en-GB':'ru-RU',{maximumFractionDigits:3});
 scale.addTo(map);
 function save(){
- const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+(metric()===2?'&prev='+previous:'')+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
+ const p=map.getCenter();history.replaceState(null,'','?lang='+lang+'&walk='+(legacy?'archive':$('walk').value)+'&metric='+$('metric').value+(metric()===2?'&prev='+previous:'')+'&mode='+mode+'&view='+p.lat.toFixed(6)+','+p.lng.toFixed(6)+','+map.getZoom()+'&alpha='+$('alpha').value+'&base='+Number($('under').checked)+'&names='+Number($('labels').checked)+($('restrictedToggle').checked?'':'&restricted=0')+(fixed&&current?'&pin='+current.lat.toFixed(7)+','+current.lon.toFixed(7):''));
  $('guideLink').href='methods.html'+location.search;
 }
 function status(){ $('status').textContent=failed?ui.retry:busy?ui.loading:'' }
@@ -349,12 +373,58 @@ async function block(name,entry,cache,limit){
  const bytes=await memo(cache,url,limit,()=>read(url));
  return new Uint8Array(bytes,start,size);
 }
+// Load the public access mask only for walking profiles. Hiding the fill
+// never changes the mask used for values, including a pin from a shared URL.
+const walking=()=>!legacy&&profile()!==4;
+const restrictedPane=map.createPane('restricted',map.getPane('tilePane'));
+restrictedPane.style.zIndex=210; // Above the base (1), below public routes (320).
+restrictedPane.style.pointerEvents='none';
+let restrictedTask,restrictedLayer;
+$('restrictedToggle').checked=params.get('restricted')!=='0';
+function showRestricted(){
+ const show=walking()&&$('restrictedToggle').checked;
+ $('restrictedRow').hidden=!walking();
+ if(restrictedLayer){
+  if(show)restrictedLayer.addTo(map);else restrictedLayer.remove();
+ }
+}
+function loadRestricted(){
+ if(!restrictedTask)restrictedTask=index('restricted13').then(data=>{
+  restrictedLayer=L.geoJSON(data,{
+   pane:'restricted',interactive:false,
+   style:{color:'#9382ac',opacity:.95,weight:1.25,fillColor:'#9687ab',fillOpacity:.5}
+  });
+  showRestricted();
+ });
+ return restrictedTask;
+}
+function inRing([x,y],ring){
+ let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [ax,ay]=ring[i],[bx,by]=ring[j];
+  if((ay>y)!==(by>y)&&x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside;
+ }
+ return inside;
+}
+function restrictedAt(ll){
+ const point=[ll.lng,ll.lat];
+ for(const layer of restrictedLayer.getLayers()){
+  if(!layer.getBounds().contains(ll))continue;
+  const {geometry}=layer.feature;
+  const polygons=geometry.type==='Polygon'?[geometry.coordinates]:geometry.coordinates;
+  for(const [outer,...holes] of polygons){
+   if(inRing(point,outer)&&!holes.some(h=>inRing(point,h)))return layer;
+  }
+ }
+ return null;
+}
+$('restrictedToggle').onchange=()=>{showRestricted();save()};
 function tile(n=256){let c=document.createElement('canvas');c.width=c.height=n;return c}
 const opts={minZoom:9,maxZoom:19,noWrap:true,updateWhenIdle:true,keepBuffer:1};
 const TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 function pngLayer(kind){
  const m=metric(),p=profile(),old=legacy;
- const name=old?'xyz-'+kind:(p===4?'w11':'w12')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
+ const name=old?'xyz-'+kind:(p===4?'w11':'w13')+p+(kind.startsWith('dots')?'p':'l')+(p===0&&m===3?0:m)+'-';
  const headerId=m*2+Number(kind.endsWith('log'));
  const layer=new (L.GridLayer.extend({createTile(c,done){
    const img=document.createElement('img');img.alt='';img.decoding='async';img.className='atlas';
@@ -381,7 +451,7 @@ function pngLayer(kind){
  }}))({...opts,tileSize:512,maxNativeZoom:16,zIndex:320,bounds:old?[[S,W],[N,E]]:[[55.39,48.38],[56.18,49.82]]});
  return layer;
 }
-function opacity(){const a=$('alpha').value;$('pct').textContent=a+'%';overlay?.setOpacity(a/100);save()}
+function opacity(){const a=$('alpha').value;$('pct').textContent=a+'%';overlay?.setOpacity(a/100);restrictedPane.style.opacity=a/100;save()}
 function select(kind){
  if(overlay)overlay.remove();mode=kind;
  const log=kind==='log'||kind==='dotslog';
@@ -405,7 +475,7 @@ function legend(log,tab){
  if(!legacy){
   const p=profile(),m=metric();
   $('who').textContent=descriptions()[p];
-  $('source').textContent=ui.extent+fmt([7722,6062,6785,5139,5182][p])+ui.circle;
+  $('source').textContent=ui.extent+fmt([7834,6171,6763,5117,5182][p])+ui.circle;
   const lo=[.3,1,0,0][m],hi=[3,5,100,1000][m],offset=[0,0,1,10][m];
   const ticks=Array.from({length:5},(_,i)=>{
    const a=i/4,v=log?(lo+offset)*((hi+offset)/(lo+offset))**a-offset:lo+(hi-lo)*a;
@@ -467,6 +537,8 @@ function refresh(reset=false){
  serial++;clearTimeout(timer);
  if(reset){fixed=false;current=null}
  
+ showRestricted();
+ if(walking())loadRestricted().catch(report);
  select(mode);probe(current);
  if(!legacy&&current&&current.family!==family(profile())){
    const prev=current,ticket=serial;
@@ -491,9 +563,17 @@ const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,col
 async function nearest(ll,request,match=0){
  const z=map.getZoom(),{x,y}=map.project(ll,19),r=match||18*2**(19-z);
  const old=legacy,selected=profile();
+ let zone;
+ if(!old&&selected!==4){
+  await loadRestricted();
+  if(request!==serial)return;
+  zone=restrictedAt(ll);
+ }
  const name=old?'hover-':family(selected),idx=await index(name);
  const fields=selected===4?[4]:[0,1,2,3],stride=8+fields.length*8;
- let best=r*r,p;const work=[];
+ // A public street or overpass may cross a site. Only allow samples within
+ // about 2 m (12 pixels at z19) inside the same polygon. Never snap across its fence.
+ let best=zone?Math.min(r*r,144):r*r,p;const work=[];
  for(let i=Math.floor((x-r)/4096);i<=Math.floor((x+r)/4096);i++)for(let j=Math.floor((y-r)/4096);j<=Math.floor((y+r)/4096);j++){
   const entry=idx[i+'/'+j];if(!entry)continue;
   const dx=Math.max(0,Math.abs(x-(i+.5)*4096)-2048),dy=Math.max(0,Math.abs(y-(j+.5)*4096)-2048);
@@ -508,6 +588,7 @@ async function nearest(ll,request,match=0){
    for(let k=0;k<v.byteLength;k+=stride){
     const px=i*4096+v.getUint16(k),py=j*4096+v.getUint16(k+2),d=(px-x)**2+(py-y)**2;
     if(d>=best||v.getUint16(k+8+8*fields.indexOf(selected))===65535)continue;
+    if(zone&&restrictedAt(map.unproject([px,py],19))!==zone)continue;
     best=d;
     const vals=profiles.map((_,q)=>{
      if(family(q)!==name)return null;
@@ -523,6 +604,7 @@ async function nearest(ll,request,match=0){
    if(d<best){best=d;p={px,py,count:v.getInt32(k+8),value:v.getInt32(k+12)/1000}}
   }
  }
+ if(zone&&!p)return {lat:ll.lat,lon:ll.lng,zone:zone.feature.properties||{},family:family(selected)};
  if(p){const at=map.unproject([p.px,p.py],19);p.lat=at.lat;p.lon=at.lng}
  return p;
 }
@@ -533,7 +615,7 @@ function probe(p){
  $('value').textContent=p&&p.count?fmt(p.value)+ui.kmSuffix:'—';
  $('counts').textContent=legacy&&p?ui.nodes+fmt(p.count):ui.empty;
  if(!legacy){
-  const vals=p?.vals[profile()],m=metric();
+  const vals=p?.vals?.[profile()],m=metric();
   $('value').textContent='—';
   $('counts').textContent=p?ui.outside:ui.hover;
   if(vals){
@@ -542,6 +624,14 @@ function probe(p){
    $('value').textContent=k||m===2?labels[m]:'—';
    $('counts').textContent=k?ui.path+labels[0]+ui.index+fmt(k)+ui.available+labels[2]+ui.detour+labels[3]:ui.none;
   }
+ }
+ const restricted=walking()&&!!p?.zone;
+ $('probe').classList.toggle('restricted',restricted);
+ if(restricted){
+  $('title').textContent=fixed?ui.restrictedPin:ui.restrictedTitle;
+  $('value').textContent=p.zone['name:'+lang]||p.zone.name||ui.restrictedName;
+  const reason=p.zone.evidence==='access'?ui.explicitAccess:p.zone.evidence==='perimeter'?ui.fencedAccess:'';
+  $('counts').textContent=[reason,ui.restrictedNote].filter(Boolean).join(' ');
  }
  $('coords').textContent=p?p.lat.toFixed(6)+', '+p.lon.toFixed(6):'';
  if(p)marker.setLatLng([p.lat,p.lon]).addTo(map);else marker.remove();
