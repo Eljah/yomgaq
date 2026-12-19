@@ -35,7 +35,7 @@ public final class CrossingGaps {
         boolean restricted(){return Set.of("no","private").contains(tag("foot"))||(!tag("foot").matches("yes|designated|permissive")&&Set.of("no","private").contains(tag("access")));}
         boolean gradeOnly(){return klass().matches("motorway(_link)?")||tag("motorroad").equals("yes");}
         boolean major(){
-            if(!MOTOR.contains(klass())||tag("area").equals("yes"))return false;
+            if(!MOTOR.contains(klass())||tag("area").equals("yes")||stationInterior())return false;
             // Reuse the sidewalk model: ordinary two-way local roads are shared space.
             // Do not discard public roads merely because walking is prohibited.
             String motorAccess=tag("motorcar");if(motorAccess.isEmpty())motorAccess=tag("motor_vehicle");if(motorAccess.isEmpty())motorAccess=tag("vehicle");if(motorAccess.isEmpty())motorAccess=tag("access");
@@ -44,7 +44,8 @@ public final class CrossingGaps {
             return !SHARED_LOCAL.contains(klass())||one()||tag("junction").matches("roundabout|circular")||explicitlyRestricted;
         }
         String chainKey(){return !name().isEmpty()?"name:"+name():!tag("ref").isBlank()?"ref:"+tag("ref"):"class:"+klass();}
-        boolean foot(){return PED.contains(klass())&&!restricted();}
+        boolean stationInterior(){return tag("railway").matches("subway|platform|station|halt")||tag("public_transport").matches("platform|station|stop_position")||tag("indoor").matches("yes|corridor|room|area")||tag("subway").equals("yes");}
+        boolean foot(){return PED.contains(klass())&&!restricted()&&!stationInterior();}
         boolean grade(){return (!tag("bridge").isEmpty()&&!tag("bridge").equals("no"))||(!tag("tunnel").isEmpty()&&!Set.of("no","building_passage","culvert").contains(tag("tunnel")));}
         boolean explicit(){return !Set.of("no","informal").contains(tag("crossing"))&&(tag("footway").equals("crossing")||(!tag("crossing").isEmpty()));}
         boolean side(){for(String k:List.of("sidewalk","sidewalk:left","sidewalk:right","sidewalk:both"))if(tag(k).matches("yes|left|right|both|separate"))return true;return false;}
@@ -198,7 +199,7 @@ public final class CrossingGaps {
     static List<P> subline(List<PathPoint> points,double a,double b){List<P> out=new ArrayList<>();out.add(point(points,a));for(PathPoint p:points)if(p.at>a+0.001&&p.at<b-0.001)out.add(p.p);out.add(point(points,b));return out;}
     static boolean nearBoundary(P p){return Math.min(Math.min(p.x,(MAX_LON-MIN_LON)*X-p.x),Math.min(p.y,(MAX_LAT-MIN_LAT)*Y-p.y))<=25;}
     static final class Gap {
-        int id,group;String name,tt,klass,begin,end,chainKey,fromKind,toKind;double length,side,oneway,traffic;int junctions;double routeLength;boolean boundary,gradeOnly,searchLimited;Route route;List<P> line;Set<Long> ways;boolean closed(){return route==null?!begin.equals("unknown")&&!end.equals("unknown"):isCrossingKind(begin)&&isCrossingKind(end);}
+        int id,group,component;String name,tt,klass,begin,end,chainKey,fromKind,toKind;double length,side,oneway,traffic;int junctions;double routeLength;boolean boundary,gradeOnly,searchLimited;Route route;List<P> line;Set<Long> ways;boolean closed(){return route==null?!begin.equals("unknown")&&!end.equals("unknown"):isCrossingKind(begin)&&isCrossingKind(end)&&!route.sameCrossing;}
         boolean supported(){return side>=0.5;} boolean priority(){return closed()&&supported()&&!boundary&&!gradeOnly;} 
     }
     static List<Gap> calculate(Data d,boolean grade){
@@ -231,7 +232,7 @@ public final class CrossingGaps {
     // A crossing is a terminal port: a path can arrive there, never pass through it.
     static boolean isCrossingKind(String kind){return Set.of("node","snap","marked_way","grade_candidate").contains(kind);}
     static final class GNode {
-        final int id; final String key; final P p; String kind="junction"; final List<GEdge> edges=new ArrayList<>();
+        final int id; final String key; final P p; String kind="junction"; long osmCrossingId; final List<GEdge> edges=new ArrayList<>();
         GNode(int id,String key,P p){this.id=id;this.key=key;this.p=p;}
         boolean terminal(){return !kind.equals("junction");}
         boolean crossing(){return isCrossingKind(kind);}
@@ -243,10 +244,10 @@ public final class CrossingGaps {
         void replace(GNode old,GNode fresh){if(a==old)a=fresh;if(b==old)b=fresh;fresh.edges.add(this);}
     }
     static final class Route {
-        int id; final double length;final int[] edges;final String begin,end;final boolean boundary,limited;
+        int id; final double length;final int[] edges;final String begin,end;final boolean boundary,limited,sameCrossing; final long beginOsmId,endOsmId;
         Route(double length,List<GEdge> path,GNode start,GNode end,boolean limited){
             this.length=length;this.edges=path.stream().mapToInt(e->e.g.id).toArray();this.begin=start.kind;this.end=end.kind;
-            this.boundary=start.kind.equals("boundary")||end.kind.equals("boundary");this.limited=limited;
+            this.boundary=start.kind.equals("boundary")||end.kind.equals("boundary");this.limited=limited;this.sameCrossing=start.crossing()&&end.crossing()&&start.key.equals(end.key);this.beginOsmId=start.osmCrossingId;this.endOsmId=end.osmCrossingId;
         }
     }
     record Cut(double at,GNode node){}
@@ -274,20 +275,26 @@ public final class CrossingGaps {
             for(Event e:unique){double at=Math.max(0,Math.min(w.len(),e.at));Map.Entry<Double,GNode> lo=cuts.floorEntry(at),hi=cuts.ceilingEntry(at);GNode v=null;
                 if(lo!=null&&at-lo.getKey()<0.02)v=lo.getValue();else if(hi!=null&&hi.getKey()-at<0.02)v=hi.getValue();
                 if(v==null){v=graphNode(nodes,"event:"+roadId+":"+at,point(points,at));cuts.put(at,v);}
-                if(!v.crossing()||rank(e.kind)<rank(v.kind))v.kind=e.kind;
+                if(!v.crossing()||rank(e.kind)<rank(v.kind)){v.kind=e.kind;v.osmCrossingId=e.id;}
             }
             // A closed way without intermediate cuts still needs two physical edges.
             if(cuts.size()==2&&cuts.firstEntry().getValue()==cuts.lastEntry().getValue()){
                 double at=w.len()/2;cuts.put(at,graphNode(nodes,"loop:"+roadId,point(points,at)));
             }
             Map.Entry<Double,GNode> prev=null;
-            for(var cut:cuts.entrySet()){if(prev!=null&&cut.getKey()-prev.getKey()>=0.01){Gap g=edgeGap(r,prev.getKey(),cut.getKey(),points);g.id=edges.size()+1;edges.add(new GEdge(prev.getValue(),cut.getValue(),g));}prev=cut;}
+            for(var cut:cuts.entrySet()){if(prev!=null&&cut.getKey()-prev.getKey()>=0.01){double from=prev.getKey(),to=cut.getKey();
+                if(prev.getValue()==cut.getValue()){
+                    double mid=(from+to)/2;
+                    GNode loop=graphNode(nodes,"self-loop:"+roadId+":"+mid,point(points,mid));
+                    Gap left=edgeGap(r,from,mid,points);left.id=edges.size()+1;edges.add(new GEdge(prev.getValue(),loop,left));
+                    Gap right=edgeGap(r,mid,to,points);right.id=edges.size()+1;edges.add(new GEdge(loop,cut.getValue(),right));
+                }else{Gap g=edgeGap(r,from,to,points);g.id=edges.size()+1;edges.add(new GEdge(prev.getValue(),cut.getValue(),g));}}prev=cut;}
         }
         // Boundary nodes and real crossing nodes are never transit vertices.
         for(GNode n:new ArrayList<>(nodes.values())){
             if(!n.crossing()){if(onBoundary(n.p))n.kind="boundary";else if(n.edges.size()==1)n.kind="network_end";}
             if(n.terminal()&&n.edges.size()>1){int i=0;for(GEdge e:new ArrayList<>(n.edges)){
-                GNode port=new GNode(nodes.size()+i++,n.key,n.p);port.kind=n.kind;e.replace(n,port);
+                GNode port=new GNode(nodes.size()+i++,n.key,n.p);port.kind=n.kind;port.osmCrossingId=n.osmCrossingId;e.replace(n,port);
             }n.edges.clear();}
         }
         return edges;
@@ -299,23 +306,22 @@ public final class CrossingGaps {
             all.add(new Component(ns,new ArrayList<>(es)));}
         return all;
     }
-    static final int SEARCH_STATES=150000, MAX_DEPTH=350;
-    static final double CYCLIC_SEARCH_METRES=5000;
     static final class Search {
         long states;boolean limited;final boolean cyclic;final Set<GNode> seen=Collections.newSetFromMap(new IdentityHashMap<>());final Set<Long> usedWays=new HashSet<>();final List<GEdge> path=new ArrayList<>();
         Search(boolean cyclic){this.cyclic=cyclic;}
         void record(GNode begin,GNode end,double len,boolean truncated){
             if(path.isEmpty())return;
             // Same physical crossing at both ends is a loop, not two consecutive crossings.
-            if(begin.crossing()&&end.crossing()&&begin.key.equals(end.key))return;
+            // A loop may reach a different port of the same crossing; do not discard its length.
             boolean better=false;for(GEdge e:path)if(e.best==null||len>e.best.length+0.0001){better=true;break;}if(!better)return;
             Route route=new Route(len,path,begin,end,truncated);
             for(GEdge e:path)if(e.best==null||len>e.best.length+0.0001)e.best=route;
         }
         void dfs(GNode start,GNode cur,double len){
             states++;
-            if(cur!=start&&cur.terminal()){record(start,cur,len,false);return;}
-            if(states>=SEARCH_STATES||path.size()>=MAX_DEPTH||(cyclic&&len>=CYCLIC_SEARCH_METRES)){limited=true;record(start,cur,len,true);return;}
+            if(states%10000000==0)System.out.printf("Explored %,d states%n",states);
+            if(cur!=start){record(start,cur,len,false);if(cur.terminal())return;}
+            
             boolean any=false;
             for(GEdge e:cur.edges){
                 GNode next=e.other(cur);if(seen.contains(next))continue;
@@ -323,52 +329,152 @@ public final class CrossingGaps {
                 if(!continuation&&usedWays.contains(way))continue;
                 boolean added=usedWays.add(way);
                 any=true;seen.add(next);path.add(e);dfs(start,next,len+e.g.length);path.remove(path.size()-1);seen.remove(next);if(added)usedWays.remove(way);
-                if(states>=SEARCH_STATES){limited=true;break;}
             }
             // A maximal simple path in a loop with no crossing/terminal is still a measurable lower bound.
             if(!any)record(start,cur,len,false);
         }
         void start(GNode n){seen.clear();usedWays.clear();seen.add(n);path.clear();dfs(n,n,0);}
     }
-    record DState(GNode node,double distance){}
-    // Deterministic shortest approach to a real terminal, with blocked vertices.
-    // Used for uncovered edges after bounded enumeration, preserving the entire physical network.
-    static List<GEdge> approach(GNode start,GNode blocked,Set<GNode> forbidden){
-        if(start.terminal())return List.of();
-        Map<GNode,Double> dist=new IdentityHashMap<>();Map<GNode,GEdge> prev=new IdentityHashMap<>();
-        PriorityQueue<DState> q=new PriorityQueue<>(Comparator.comparingDouble(DState::distance));dist.put(start,0.0);q.add(new DState(start,0));GNode far=start;
-        while(!q.isEmpty()){
-            DState s=q.remove();GNode u=s.node;if(s.distance>dist.getOrDefault(u,Double.POSITIVE_INFINITY)+1e-8)continue;far=u;
-            if(u!=start&&u.terminal())break;
-            for(GEdge e:u.edges){GNode v=e.other(u);if(v==blocked||forbidden.contains(v))continue;double nd=s.distance+e.g.length;if(nd<dist.getOrDefault(v,Double.POSITIVE_INFINITY)){dist.put(v,nd);prev.put(v,e);q.add(new DState(v,nd));}}
+    // Exact decomposition into biconnected blocks. A simple route visits blocks
+    // along a unique branch of the block-cut tree; it cannot return through an articulation.
+    // Shared OSM way IDs are carried across blocks to enforce the no-reentry rule.
+    static final class ExactSolver {
+        final Component comp;
+        final IdentityHashMap<GNode,List<Block>> at=new IdentityHashMap<>();
+        final IdentityHashMap<GNode,Integer> disc=new IdentityHashMap<>(),low=new IdentityHashMap<>();
+        final ArrayDeque<GEdge> stack=new ArrayDeque<>();
+        final List<Block> blocks=new ArrayList<>();
+        final Map<Long,Integer> shared=new HashMap<>();
+        final IdentityHashMap<GEdge,Integer> ei=new IdentityHashMap<>();
+        int clock; long localStates;
+        static final class Block {
+            final List<GEdge> edges; final Set<GNode> nodes=Collections.newSetFromMap(new IdentityHashMap<>());
+            final BitSet mask=new BitSet(); final IdentityHashMap<GNode,Map<GNode,Map<Sig,Best>>> cache=new IdentityHashMap<>();
+            Block(List<GEdge> edges){this.edges=edges;for(GEdge e:edges){nodes.add(e.a);nodes.add(e.b);}}
         }
-        List<GEdge> result=new ArrayList<>();for(GNode v=far;v!=start;){GEdge e=prev.get(v);if(e==null)break;result.add(e);v=e.other(v);}Collections.reverse(result);return result;
+        record Sig(BitSet used,int first,int last){}
+        record State(BitSet used,int last){}
+        static final class Path {
+            final double len; final GNode start,end; final GEdge[] direct; final Path left,right;
+            Path(double len,GNode start,GNode end,GEdge[] direct){this.len=len;this.start=start;this.end=end;this.direct=direct;left=right=null;}
+            Path(Path a,Path b){len=a.len+b.len;start=a.start;end=b.end;direct=null;left=a;right=b;}
+            void append(List<GEdge> p){if(direct!=null)Collections.addAll(p,direct);else{left.append(p);right.append(p);}}
+        }
+        static final class Best {
+            Path overall; final Map<Integer,Path> contains=new HashMap<>();
+            void local(Path p,int[] edgeIds,int n){if(overall==null||p.len>overall.len)overall=p;for(int i=0;i<n;i++){int id=edgeIds[i];Path old=contains.get(id);if(old==null||p.len>old.len)contains.put(id,p);}}
+            void merge(Best other){
+                if(overall==null||other.overall.len>overall.len)overall=other.overall;
+                other.contains.forEach((i,p)->{Path old=contains.get(i);if(old==null||p.len>old.len)contains.put(i,p);});
+            }
+            void concat(Best a,Best b){
+                double d=a.overall.len+b.overall.len;if(overall==null||d>overall.len)overall=new Path(a.overall,b.overall);
+                a.contains.forEach((i,p)->{Path old=contains.get(i);if(old==null||p.len+b.overall.len>old.len)contains.put(i,new Path(p,b.overall));});
+                b.contains.forEach((i,p)->{Path old=contains.get(i);if(old==null||a.overall.len+p.len>old.len)contains.put(i,new Path(a.overall,p));});
+            }
+        }
+        ExactSolver(Component c){
+            comp=c;for(int i=0;i<c.edges.size();i++)ei.put(c.edges.get(i),i);
+            decompose(c.nodes.get(0),null);
+            Map<Long,Integer> occurrences=new HashMap<>();
+            for(Block b:blocks){Set<Long> ways=new HashSet<>();for(GEdge e:b.edges)ways.add(way(e));for(long w:ways)occurrences.merge(w,1,Integer::sum);for(GNode n:b.nodes)at.computeIfAbsent(n,k->new ArrayList<>()).add(b);}
+            occurrences.forEach((w,n)->{if(n>1)shared.put(w,shared.size());});
+            for(Block b:blocks)for(GEdge e:b.edges){int id=shared.getOrDefault(way(e),-1);if(id>=0)b.mask.set(id);}
+        }
+        long way(GEdge e){return e.g.ways.iterator().next();}
+        void decompose(GNode n,GEdge parent){
+            int d=++clock;disc.put(n,d);low.put(n,d);
+            for(GEdge e:n.edges){if(e==parent)continue;GNode v=e.other(n);Integer vd=disc.get(v);
+                if(vd==null){stack.push(e);decompose(v,e);low.put(n,Math.min(low.get(n),low.get(v)));
+                    if(low.get(v)>=d){List<GEdge> es=new ArrayList<>();GEdge x;do{x=stack.pop();es.add(x);}while(x!=e);blocks.add(new Block(es));}
+                }else if(vd<d){stack.push(e);low.put(n,Math.min(low.get(n),vd));}
+            }
+        }
+        final class Local {
+            final Block b; final GNode start;
+            final Map<GNode,Map<Sig,Best>> results=new IdentityHashMap<>();
+            final Set<GNode> seen=Collections.newSetFromMap(new IdentityHashMap<>());
+            final Set<Long> used=new HashSet<>();
+            final Set<GEdge> members=Collections.newSetFromMap(new IdentityHashMap<>());
+            final GEdge[] path;final int[] ids;
+            final BitSet mask=new BitSet();
+            Local(Block b,GNode n){this.b=b;start=n;members.addAll(b.edges);path=new GEdge[b.edges.size()];ids=new int[path.length];seen.add(n);}
+            void dfs(GNode cur,int depth,double len,long last,int firstShared,int lastShared){
+                localStates++;
+                if(depth>0){
+                    // Compress paths having the same cross-block compatibility.
+                    Sig key=new Sig((BitSet)mask.clone(),firstShared,lastShared);
+                    Best best=results.computeIfAbsent(cur,k->new HashMap<>()).computeIfAbsent(key,k->new Best());
+                    boolean better=best.overall==null||len>best.overall.len;
+                    if(!better)for(int i=0;i<depth;i++){Path prior=best.contains.get(ids[i]);if(prior==null||len>prior.len){better=true;break;}}
+                    if(better)best.local(new Path(len,start,cur,Arrays.copyOf(path,depth)),ids,depth);
+                    if(cur.terminal())return;
+                }
+                for(GEdge e:cur.edges){if(!members.contains(e))continue;GNode v=e.other(cur);if(seen.contains(v))continue;long w=way(e);
+                    if(depth>0&&w!=last&&used.contains(w))continue;boolean added=used.add(w);int sh=shared.getOrDefault(w,-1);if(added&&sh>=0)mask.set(sh);
+                    seen.add(v);path[depth]=e;ids[depth]=ei.get(e);
+                    dfs(v,depth+1,len+e.g.length,w,depth==0?sh:firstShared,sh);
+                    seen.remove(v);if(added){used.remove(w);if(sh>=0)mask.clear(sh);}
+                }
+            }
+        }
+        Map<GNode,Map<Sig,Best>> local(Block b,GNode n){return b.cache.computeIfAbsent(n,k->{Local l=new Local(b,n);l.dfs(n,0,0,Long.MIN_VALUE,-1,-1);return l.results;});}
+        // Only ways that occur ahead can affect future compatibility.
+        BitSet subtree(Block b,GNode entry){
+            BitSet mask=(BitSet)b.mask.clone();
+            for(GNode n:b.nodes)if(n!=entry)for(Block next:at.get(n))if(next!=b)mask.or(subtree(next,n));
+            return mask;
+        }
+        Map<State,Best> trim(Map<State,Best> states,BitSet future){
+            Map<State,Best> out=new HashMap<>();
+            states.forEach((k,v)->{BitSet m=(BitSet)k.used.clone();m.and(future);State key=new State(m,k.last>=0&&future.get(k.last)?k.last:-1);out.computeIfAbsent(key,z->new Best()).merge(v);});
+            return out;
+        }
+        void record(Best best){
+            // Share Route instances across the edges for which this path is the best witness.
+            IdentityHashMap<Path,Route> routes=new IdentityHashMap<>();
+            best.contains.forEach((i,p)->{GEdge e=comp.edges.get(i);if(e.best==null||p.len>e.best.length+0.0001){Route r=routes.computeIfAbsent(p,k->{List<GEdge> es=new ArrayList<>();p.append(es);return new Route(p.len,es,p.start,p.end,false);});e.best=r;}});
+        }
+        void visit(Block b,GNode entry,Map<State,Best> input){
+            input=trim(input,subtree(b,entry));
+            for(var exit:local(b,entry).entrySet()){
+                Map<State,Best> output=new HashMap<>();
+                for(var x:input.entrySet())for(var y:exit.getValue().entrySet()){
+                    State a=x.getKey();Sig s=y.getKey();BitSet overlap=(BitSet)a.used.clone();overlap.and(s.used);
+                    if(!overlap.isEmpty()&&(overlap.cardinality()!=1||a.last<0||a.last!=s.first||!overlap.get(a.last)))continue;
+                    BitSet union=(BitSet)a.used.clone();union.or(s.used);State key=new State(union,s.last);
+                    output.computeIfAbsent(key,k->new Best()).concat(x.getValue(),y.getValue());
+                }
+                for(Best best:output.values())record(best);
+                GNode n=exit.getKey();if(!n.terminal()&&!output.isEmpty())for(Block next:at.get(n))if(next!=b)visit(next,n,output);
+            }
+        }
+        void start(GNode n){Best init=new Best();init.overall=new Path(0,n,n,new GEdge[0]);Map<State,Best> st=Map.of(new State(new BitSet(),-1),init);for(Block b:at.get(n))visit(b,n,st);}
+        void solve(){
+            List<GNode> starts=comp.nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=comp.nodes;
+            for(GNode n:starts)start(n);
+            // A terminal can be unreachable under the no-reentry constraint. Enumerate
+            // from uncovered edge endpoints as well, not an approximate fallback.
+            for(GEdge e:comp.edges)if(e.best==null){start(e.a);start(e.b);}
+            for(GEdge e:comp.edges)if(e.best==null)throw new IllegalStateException("Uncovered edge "+e.g.id);
+            if(comp.edges.size()>50)System.out.printf("Exact blocks: %d edges, %d blocks, %,d local states, %d shared ways%n",comp.edges.size(),blocks.size(),localStates,shared.size());
+        }
     }
-    static GNode follow(GNode n,List<GEdge> edges){for(GEdge e:edges)n=e.other(n);return n;}
-    static void fallback(GEdge e,Search s){
-        Set<GNode> blocked=Collections.newSetFromMap(new IdentityHashMap<>());blocked.add(e.b);
-        List<GEdge> left=approach(e.a,e.b,blocked);GNode start=follow(e.a,left);GNode n=e.a;blocked.add(n);for(GEdge x:left){n=x.other(n);blocked.add(n);}blocked.remove(e.b);
-        List<GEdge> right=approach(e.b,e.a,blocked);GNode end=follow(e.b,right);
-        s.path.clear();List<GEdge> rev=new ArrayList<>(left);Collections.reverse(rev);s.path.addAll(rev);s.path.add(e);s.path.addAll(right);
-        // Preserve the original no-reentry rule even for a fallback path.
-        List<GEdge> candidate=new ArrayList<>(s.path);int seed=candidate.indexOf(e),lo=seed,hi=seed;
-        Set<Long> used=new HashSet<>(e.g.ways);long last=e.g.ways.iterator().next();
-        for(int i=seed-1;i>=0;i--){long way=candidate.get(i).g.ways.iterator().next();if(way!=last&&!used.add(way))break;lo=i;last=way;}
-        last=e.g.ways.iterator().next();for(int i=seed+1;i<candidate.size();i++){long way=candidate.get(i).g.ways.iterator().next();if(way!=last&&!used.add(way))break;hi=i;last=way;}
-        start=e.a;for(int i=seed-1;i>=lo;i--)start=candidate.get(i).other(start);end=follow(e.b,right.subList(0,hi-seed));
-        s.path.clear();s.path.addAll(candidate.subList(lo,hi+1));double len=s.path.stream().mapToDouble(x->x.g.length).sum();s.record(start,end,len,true);
-        if(e.best==null){s.path.clear();s.path.add(e);e.best=new Route(e.g.length,s.path,e.a,e.b,true);}
-        s.path.clear();
-    }
+
     static List<Gap> calculateGraph(Data d,boolean grade){
-        List<GEdge> edges=buildGraph(d,grade);List<Component> comps=components(edges);int limited=0,cyclic=0,maxEdges=0;
-        for(Component c:comps){boolean cycle=c.edges.size()>=c.nodes.size();if(cycle)cyclic++;maxEdges=Math.max(maxEdges,c.edges.size());Search search=new Search(cycle);
+        List<GEdge> edges=buildGraph(d,grade);List<Component> comps=components(edges);int limited=0,cyclic=0,maxEdges=0,component=0;
+        for(Component c:comps){component++;boolean cycle=c.edges.size()>=c.nodes.size();if(cycle)cyclic++;maxEdges=Math.max(maxEdges,c.edges.size());Search search=new Search(cycle);
             List<GNode> starts=c.nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=c.nodes;
             // Long branches first helps cover the physical network before budget is reached.
-            for(GNode n:starts){if(search.states>=SEARCH_STATES){search.limited=true;break;}search.start(n);}
-            for(GEdge e:c.edges)if(e.best==null){search.limited=true;fallback(e,search);}
+            if(c.edges.size()>50 && cycle) new ExactSolver(c).solve();
+            else {
+                for(GNode n:starts)search.start(n);
+                for(GEdge e:c.edges)if(e.best==null){search.start(e.a);search.start(e.b);}
+                for(GEdge e:c.edges)if(e.best==null)throw new IllegalStateException("Uncovered edge "+e.g.id);
+            }
             if(search.limited)limited++;
-            for(GEdge e:c.edges){Gap g=e.g;Route r=e.best;g.route=r;g.routeLength=r.length;g.begin=r.begin;g.end=r.end;g.boundary=r.boundary;g.searchLimited=search.limited||r.limited;g.fromKind=e.a.kind;g.toKind=e.b.kind;g.junctions=0;}
+            if(c.edges.size()>100)System.out.printf("Completed %d edges, %,d states, limited=%s%n",c.edges.size(),search.states,search.limited);
+            for(GEdge e:c.edges){Gap g=e.g;g.component=component;Route r=e.best;g.route=r;g.routeLength=r.length;g.begin=r.begin;g.end=r.end;g.boundary=r.boundary;g.searchLimited=search.limited||r.limited;g.fromKind=e.a.kind;g.toKind=e.b.kind;g.junctions=0;}
         }
         List<Gap> result=edges.stream().map(e->e.g).toList();
         Map<Route,Integer> ids=new IdentityHashMap<>();int id=0;for(Gap g:result){if(!ids.containsKey(g.route)){ids.put(g.route,++id);g.route.id=id;}}
@@ -392,22 +498,39 @@ public final class CrossingGaps {
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v3\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v4\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
             boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
-                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
                 for(int i=0;i<g.line.size();i++){if(i>0)out.write(",");out.write(coord(g.line.get(i)));}out.write("]}}");
             }out.write("],\"routes\":[");Set<Integer> emitted=new HashSet<>();boolean firstRoute=true;
-            for(Gap g:gaps)if(g.route!=null&&emitted.add(g.route.id)){Route r=g.route;if(!firstRoute)out.write(",");firstRoute=false;out.write("{\"id\":"+r.id+",\"length\":"+fmt(r.length)+",\"begin\":"+q(r.begin)+",\"end\":"+q(r.end)+",\"edgeIds\":"+Arrays.toString(r.edges)+"}");}
+            for(Gap g:gaps)if(g.route!=null&&emitted.add(g.route.id)){Route r=g.route;if(!firstRoute)out.write(",");firstRoute=false;out.write("{\"id\":"+r.id+",\"length\":"+fmt(r.length)+",\"begin\":"+q(r.begin)+",\"end\":"+q(r.end)+",\"sameCrossing\":"+r.sameCrossing+",\"beginOsmId\":"+r.beginOsmId+",\"endOsmId\":"+r.endOsmId+",\"edgeIds\":"+Arrays.toString(r.edges)+"}");}
             out.write("]}\n");
         }
     }
-    static void report(List<Gap> gaps){for(int limit:new int[]{200,300,400,600,800}){List<Gap> p=gaps.stream().filter(g->g.routeLength>limit).toList();long witnesses=p.stream().map(g->g.route.id).distinct().count();
+    static void report(List<Gap> gaps){for(int limit:new int[]{150,200,250,300,400}){List<Gap> p=gaps.stream().filter(g->g.routeLength>limit).toList();long witnesses=p.stream().map(g->g.route.id).distinct().count();
         System.out.printf(Locale.ROOT,"%d m: %,d physical edges / %.2f km; %,d distinct witness routes%n",limit,p.size(),p.stream().mapToDouble(g->g.length).sum()/1000,witnesses);}}
 
     static Way testWay(long id,String name,String type,boolean sidewalk,V... points){
         Way w=new Way(id);w.v.addAll(List.of(points));w.tags.put("name",name);w.tags.put("highway",type);if(sidewalk)w.tags.put("sidewalk","both");w.init();return w;
     }
     static void check(boolean b,String message){if(!b)throw new AssertionError(message);}
+    static void decompositionTest(){
+        Random rng=new Random(131);
+        for(int trial=0;trial<200;trial++){
+            int n=5+rng.nextInt(6);
+            List<GNode> nodes=new ArrayList<>();List<GEdge> edges=new ArrayList<>();
+            for(int i=0;i<n;i++)nodes.add(new GNode(i,"test:"+i,new P(i,0)));
+            for(int i=1;i<n;i++){Gap g=new Gap();g.id=edges.size()+1;g.length=1+rng.nextInt(60);g.ways=Set.of((long)rng.nextInt(6));edges.add(new GEdge(nodes.get(i),nodes.get(rng.nextInt(i)),g));}
+            for(int i=0;i<5;i++){int a=rng.nextInt(n),b=rng.nextInt(n);if(a==b)continue;Gap g=new Gap();g.id=edges.size()+1;g.length=1+rng.nextInt(60);g.ways=Set.of((long)rng.nextInt(6));edges.add(new GEdge(nodes.get(a),nodes.get(b),g));}
+            for(GNode v:nodes)if(v.edges.size()==1)v.kind="network_end";
+            Component c=new Component(nodes,edges);Search brute=new Search(true);List<GNode> starts=nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=nodes;
+            for(GNode v:starts)brute.start(v);for(GEdge e:edges)if(e.best==null){brute.start(e.a);brute.start(e.b);}
+            double[] expected=edges.stream().mapToDouble(e->e.best.length).toArray();for(GEdge e:edges)e.best=null;
+            new ExactSolver(c).solve();
+            for(int i=0;i<edges.size();i++)check(Math.abs(expected[i]-edges.get(i).best.length)<0.001,"Exact block search differs from exhaustive search, trial "+trial+", edge "+i);
+        }
+        System.out.println("200 randomized block decomposition comparisons passed");
+    }
     static void selfTest(){
         P a=P.of(55.75,49.10),b=new P(a.x+300,a.y),c=new P(a.x+650,a.y);
         V va=new V(100,a),vb=new V(101,b),vc=new V(102,c);
@@ -439,7 +562,8 @@ public final class CrossingGaps {
         Data stopData=new Data(List.of(side,main),List.of(ca,new Crossing(vb.id,vb.p,Map.of()),new Crossing(dest.id,dest.p,Map.of())),"");
         graph=calculateGraph(stopData,true);check(graph.stream().noneMatch(x->x.routeLength>500.01),"Stop at first crossing, including at shared junction");
         Data noCross=new Data(List.of(side,main),List.of(),"");graph=calculateGraph(noCross,true);check(graph.stream().allMatch(x->Math.abs(x.routeLength-800)<.01&&!x.boundary),"No crossing: measure full reachable chain");
-        System.out.println("КИЧҮ / KİÇÜ self-test passed");
+        decompositionTest();
+        System.out.println("КИЧҮ self-test passed");
     }
     public static void main(String[] args) throws Exception{
         if(args.length==1&&args[0].equals("--self-test")){selfTest();return;}

@@ -1,4 +1,4 @@
-name: KİÇÜ fresh crossing analysis
+name: КИЧҮ fresh crossing analysis
 on:
   push:
     branches: [main]
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,12 +41,12 @@ jobs:
             echo "PBF OSM snapshot: $STAMP"
             osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
             osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing -o fresh.osm || return 1
-            java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
           }
           if pbf_refresh https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf; then
             echo "Fresh OSM France Tatarstan extract"
-          elif java -Xmx2g -jar "$JAR" --download fresh.osm; then
-            java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson
+          elif java -Xmx5g -jar "$JAR" --download fresh.osm; then
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson
           else
             echo "Fresh Kazan extract unavailable; preserve published result" >&2
             exit 1
@@ -60,7 +60,7 @@ jobs:
           ref: gh-pages
           path: publish
           sparse-checkout: kicu
-      - name: Publish KİÇÜ graph and interface only
+      - name: Publish КИЧҮ graph and interface only
         run: |
           test -f publish/kicu/index.html
           python3 - <<'PY'
@@ -71,11 +71,23 @@ jobs:
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
           expected = [48.7235616,55.5569494,49.4521040,55.9538704]
-          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v3":
+          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v4":
               raise ValueError("Incorrect crossing graph model")
-          if json.loads(source.read_text())["bbox"] != expected:
+          result = json.loads(source.read_text())
+          features = result["features"]
+          ids = {f["properties"]["id"] for f in features}
+          routes = {r["id"]: r for r in result["routes"]}
+          assert all(not f["properties"]["searchLimited"] for f in features), "Search incomplete"
+          assert len(ids) == len(features), "Duplicate physical edge IDs"
+          for f in features:
+              p = f["properties"]
+              r = routes[p["routeId"]]
+              assert p["id"] in r["edgeIds"] and set(r["edgeIds"]) <= ids
+              assert p["routeLength"] == r["length"] and p["routeLength"] >= p["length"]
+              assert p["component"] > 0
+          if result["bbox"] != expected:
               raise ValueError("Incorrect sidewalk coverage box")
-          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v3" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
+          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v4" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               print("Preserving newer published snapshot:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
@@ -86,7 +98,7 @@ jobs:
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C publish add kicu/crossings.geojson kicu/index.html kicu/map.js
           if ! git -C publish diff --cached --quiet; then
-            git -C publish commit -m 'KİÇÜ: refresh crossing intervals from validated OSM snapshot'
+            git -C publish commit -m 'КИЧҮ: refresh crossing intervals from validated OSM snapshot'
             git -C publish push origin HEAD:gh-pages
           fi
       - name: Request Pages rebuild

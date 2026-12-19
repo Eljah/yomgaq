@@ -1,35 +1,33 @@
-# КИЧҮ / KİÇÜ — graph of crossing-free road routes
-
-Independent Java 17/Maven analysis and three-language map. No dependency on, or modification to, the legacy sidewalk page.
+# КИЧҮ — crossing-free road routes
+Independent Java 17/Maven calculation and three-language map. No dependency on or changes to the legacy sidewalk site.
 
 ## Reproduce
-
 ```
 mvn -B package
 java -jar target/crossing-gaps-1.0.0.jar --self-test
 java -jar target/crossing-gaps-1.0.0.jar --download fresh.osm
-java -Xmx2g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson
+java -Xmx5g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson
 ```
+Coverage exactly matches the sidewalk map: south 55.5569494, west 48.7235616, north 55.9538704, east 49.4521040. Daily Tatarstan PBF clipped to the rectangle or Overpass for the rectangle only. No Volga-wide calculation. The GitHub Actions workflow validates the new data before updating only kicu/ on gh-pages.
 
-Coverage exactly matches the existing sidewalk map: south 55.5569494, west 48.7235616, north 55.9538704, east 49.4521040. Extracted from the daily Tatarstan PBF container, or Overpass for exactly that box. No Volga-wide download or calculation. Complete way geometry is clipped to this rectangle before graph analysis. Fresh snapshot validation and scope/model checks precede publication.
+## Graph
+- Ordinary two-way service, residential and living_street roads are treated as shared space, unless an explicit restriction applies. Other motor-road classes (including unclassified, links, motorways, one-way local roads and explicitly walking-restricted local roads) are included, even unnamed. Private/closed roads and areas are excluded.
+- Split roads at shared OSM vertices, crossing events and clipped map boundaries. An unmarked junction is transit, not a crossing; routes can turn into another street. Railways, metro platforms and station interiors are not road axes or pedestrian evidence. The grey dotted metro tunnel on the standard OSM basemap is not an analysis feature.
+- Crossings: tagged nodes (topology first, otherwise nearest within 3 m), explicitly tagged transverse footways; possible grade-separated footways are labelled separately. Events within 5 m are merged. Crossings and boundary points are split into terminal ports: a route cannot pass through a crossing.
+- Paths do not revisit graph vertices or re-enter an OSM way after leaving it. A route may return to a different port of the same physical crossing; that is labelled as a loop, not two independent crossings. From terminal-free components start at all vertices. If the no-reentry rule makes an edge unreachable from the terminals, start at the uncovered edge endpoints as well.
+- The search has no arbitrary distance/state/depth cutoffs in v4. Decompose cyclic components into biconnected blocks, enumerate local simple paths, and use dynamic programming on the block-cut tree. State records cross-block OSM way IDs, including whether a shared way continues consecutively across a block boundary. Per state retain both the longest route and the longest containing each edge. This is necessary for exact per-edge maxima rather than only a component diameter. Validated against exhaustive enumeration on 200 random graphs.
+- Each edge carries its maximum route length, component, witness route ID, length, OSM way ID, endpoint types and flags. Each route stores ordered edge IDs, endpoint types and OSM crossing IDs. Sum physical edge length once, not the lengths of overlapping routes. The interactive popup also shows the shortest contiguous subroute **of the stored witness** containing the clicked edge that exceeds the chosen threshold, with an option to show the full route. This is evidence of exceedance, not a claim of a globally shortest violation witness.
+- Binary visualization: green means observed maximum route length <= chosen threshold; red means > threshold. Map-boundary lower bounds and possible grade-separated crossing evidence remain in the metadata. A green edge is not a legal certification, especially at the boundary.
 
-## Graph model
+## Thresholds
+- 150, 250 m: SP 396.1325800.2018, 7.3.3, local streets in residential and public development (range 150–250 m).
+- 200, 300 m: GOST R 52766-2007, 4.5.2.1, public motor roads in settlements (range 200–300 m, subject to conditions and exceptions).
+- 300, 400 m: SP 396.1325800.2018, 7.3.3, specified urban/district arterial categories (300–400 m); 7.3.13 for specified grade-separated arterial crossings. SP 42.13330.2026, 8.105–8.106 refers to these provisions.
+- The lower end of a normative range is a stricter comparison scenario, not a universal upper limit. 600/800 m are not general urban arterial thresholds; 400–800 m in SP 396.1325800.2018, 7.3.13 refers to rail/light rail, outside the present motor-road analysis.
+- OSM classes are not official normative categories. Each selected threshold is applied uniformly as a comparison scenario, not a legal finding.
 
-- Ordinary two-way service, residential, living_street roads are shared space in the existing sidewalk model and normally excluded. Other motor-road classes (including unclassified, links, motorways, one-way local roads and explicitly walking-restricted local roads) are included, even if unnamed. Private/closed roads and area=yes are excluded.
-- Split every selected road at real shared OSM vertices, crossing events, and clipped area limits. A graph edge is a unique physical road fragment. Roads with different names can connect at a genuine shared node. Geometry intersections at different levels do not create a connection.
-- Crossing identification: explicitly tagged nodes, topology first; otherwise nearest within 3 m, or explicitly tagged transverse crossing ways. Potential grade-separated links are distinguished. Events within 5 m along one road are merged.
-- Enumerate simple crossing-free routes in each connected component, including turns between streets. A crossing is a terminal; a junction without a crossing is transit. A dead end of the selected network is a measurable terminal even without a crossing. Clipped map-boundary ends are identified explicitly. A 300 m side street followed by 500 m on the main street is an 800 m route on both physical edges, unless a crossing interrupts it.
-- Do not revisit a vertex or re-enter an OSM way after leaving it (as in the original crossing-chain approach). Crossings are split into separate terminal ports so a path cannot go through one. The same physical edge can belong to multiple route chains.
-- Each physical edge receives the maximum **found** crossing-free route length. The selected witness route is stored as ordered edge IDs. Click an edge to highlight its entire route and list its streets. Total affected physical length sums each physical edge once, not every overlapping route.
-- The search is exhaustive for small uncomplicated components; bounded for complex components (150,000 search states per component, 350-edge depth limit, exploration stops after reaching 5 km in cyclic components). Route lengths are valid witnessed lower bounds, not necessarily absolute longest simple paths where the search was limited. Remaining uncovered edges get a non-repeating approach-based witness. Long routes can exceed 5 km, especially non-cyclic routes; the limit is on exploration, not on deleting long observations.
-- Green: found route at or below the threshold; yellow/orange/red: route above the threshold. Grey only when an observed short route reaches the cut-off map boundary, not for ordinary network ends. Dashed indicates boundary, bounded search, potential grade-separated crossing or special high-speed-road review. Explicitly distinguish the physical edge length from the full route length.
-- Thresholds (200/300/400/600/800 m) are comparison scenarios, not legal limits. Estimated crossing deficit is geometric only; assessment of motorway/grade-separated situations and field verification are required.
-
-## Snapshot and result
-
-OSM France Tatarstan PBF snapshot 2026-12-19T00:03:01Z. 73,235 input highway ways and 12,033 unique graph edges totaling 2,039.78 km. 2,457 crossing-stopped components, 277 cyclic; 33 components had bounded search. 5,564 distinct witness routes are retained.
-
-At 400 m: 7,593 unique physical edges totaling 1,743.98 km exceed the threshold in at least one found route. Two short edges are grey because their witness reaches the map boundary. Lengths must not be interpreted as certified regulatory violations.
+## Verified local snapshot
+OSM timestamp 2026-12-19T00:03:01Z. 12,023 edges, 2,459 crossing-stopped components (276 cyclic), 0 limited components; 2,038.60 km physical road axes. At 200 m: 9,505 edges / 1,922.54 km above threshold; at 400 m: 7,577 edges / 1,742.85 km above threshold. Exact snapshot may differ from daily GitHub Actions refresh.
 
 OSM data © OpenStreetMap contributors, ODbL.
 Map: https://eljah.github.io/yomgaq/kicu/
