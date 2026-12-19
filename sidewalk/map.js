@@ -42,7 +42,7 @@ const messages={
     "compare": "Өстәмә юл озынлыгын исәпләгәндә юлны туры ара белән чагыштырабыз. Югалтуларны исәпләгәндә җәяүлеләр өчен тулы челтәрне, автомобильләр өчен берьяклы хәрәкәт һәм борылыш чикләүләре булмаган шул ук юлларны нигез итеп алабыз. Ике очракта да барып җитеп булган максатлар гына исәпкә алына. Тамганы куйсагыз, терсәк индексы картасында катлам куелыгы челтәрнең барып җитәрлек өлешенә бәйле була. «Нәрсәне чагыштырабыз?» исемлегеннән бу өлешнең аерым картасын да сайлап була. Анда 0 % кызыл төс белән күрсәтелә. Түгәрәктә максатлар булмаса, өлеш исәпләнми.",
     "warning": "Чыганак — 17.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.",
     "archive": "PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.",
-    "hint": "Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Тагын бер кат баскач, нокта ычкына.",
+    "hint": "Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Башка урынга басып яңа нокта сайлагыз; беркетелгән билгегә бассаң, ул ычкына.",
     "credit": "Нигез картасы · ",
     "loading": "Карта йөкләнә…",
     "nearest": "Иң якын төен",
@@ -144,7 +144,7 @@ const messages={
     "compare": "Перепробег показывает лишние метры относительно прямой. Потери показывают прибавку относительно полной сети для пешеходов или тех же дорог без односторонности и запретов поворота для автомобилей. В обоих случаях берём только достижимые цели. Галочка включает индекс локтя с непрозрачностью по доле достижимой сети. Для отдельной карты этой доли выберите её в списке «Что сравниваем». На ней 0 % обозначены красным. Если целей в круге нет, доля не определена.",
     "warning": "Источник — снимок OSM от 17.12.2026. Часть путей и ограничений может отсутствовать. Карта предназначена для сравнения моделей. Не используйте её для навигации.",
     "archive": "Архив PedestrianIntensityApp за сентябрь 2025 года. Линии сохраняют цвета исходного PNG. Точки восстановлены по журналу. В архиве возможны непешеходные пути, сложение расстояний в пикселе и ошибки единиц. Сравнивать его с новыми профилями как изменение города во времени нельзя.",
-    "hint": "Нажмите на карту, чтобы закрепить точку и сравнить профили. Повторное нажатие снимает фиксацию.",
+    "hint": "Нажмите на карту, чтобы закрепить точку и сравнить профили. Нажмите в другом месте, чтобы выбрать новую точку, или на закреплённый маркер, чтобы снять выделение.",
     "credit": "Подложка · ",
     "loading": "Загрузка карты…",
     "nearest": "Ближайший узел",
@@ -246,7 +246,7 @@ const messages={
     "compare": "Extra distance compares each route with a straight line. Restriction penalty compares it with the full walking network or the same roads without one-way and turn restrictions. Both use only reachable destinations. Check the box to show the detour index with opacity proportional to the reachable share. Select the reachable share under “What to compare” for its separate map, where red marks 0%. A circle with no targets has no share.",
     "warning": "The map uses OSM data from 17 December 2026. Some paths and restrictions may be missing. Use it to compare models. It is unsuitable for navigation.",
     "archive": "PedestrianIntensityApp archive, September 2025. Lines retain the original PNG colours. Points were recovered from logs. The archive may include non-pedestrian routes, distances summed in a pixel and unit errors. Differences from the new profiles cannot be interpreted as changes in the city over time.",
-    "hint": "Click the map to pin a point and compare profiles. Click again to release it.",
+    "hint": "Click the map to pin a point and compare profiles. Click a different place to select it, or click the pinned marker to release it.",
     "credit": "Base map · ",
     "loading": "Loading map…",
     "nearest": "Nearest node",
@@ -684,6 +684,7 @@ map.on('moveend resize',()=>{details();save()});
 function refresh(reset=false){
  serial++;clearTimeout(timer);
  if(reset){fixed=false;current=null;details()}
+ else if(!current)fixed=false; // a cancelled pending pin must not lock out hover
  
  showRestricted();
  if(walking())loadRestricted().catch(report);
@@ -709,7 +710,13 @@ $('reachToggle').onchange=()=>{
 
 const marker=L.circleMarker([0,0],{radius:6,fillColor:'#fff',fillOpacity:.85,color:'#112930',weight:2,interactive:false});
 async function nearest(ll,request,match=0){
- const z=map.getZoom(),{x,y}=map.project(ll,19),r=match||18*2**(19-z);
+ const z=map.getZoom(),{x,y}=map.project(ll,19);
+ // Hover records sample paths at discrete points. At z19, 18 pixels cover
+ // only about 3 metres in Kazan, so the middle of a sampled edge could not
+ // be selected. Allow up to 12 metres of snapping (20 m sample spacing);
+ // an explicit profile-rematch radius remains strict.
+ const metresPerPixel=map.distance(ll,map.unproject([x+1,y],19));
+ const r=match||Math.max(18*2**(19-z),12/metresPerPixel);
  const old=legacy,selected=profile();
  if(!old&&(ll.lat<S||ll.lat>N||ll.lng<W||ll.lng>E))return;
  let zone;
@@ -796,13 +803,23 @@ function probe(p){
 }
 function lookup(ll,pin){
  const request=++serial;clearTimeout(timer);
+ // Invalidate the previous selection immediately; a second click or a
+ // profile change may arrive before the asynchronous block lookup finishes.
+ if(pin){fixed=true;probe(null);save()}
  timer=setTimeout(async()=>{
   try{const p=await nearest(ll,request);if(request===serial){fixed=pin&&!!p;probe(p);if(pin)save()}}
-  catch(e){if(request===serial){fixed=false;report(e)}}
+  catch(e){if(request===serial){fixed=false;probe(null);if(pin)save();report(e)}}
  },pin?0:55);
 }
 map.on('mousemove',e=>{if(!fixed)lookup(e.latlng,false)});
-map.on('click',e=>{if(fixed){fixed=false;serial++;clearTimeout(timer);probe(null);save()}else{fixed=true;lookup(e.latlng,true)}});
+map.on('click',e=>{
+ // Click a different place to select it directly. Clicking the current
+ // marker again releases it; do not consume every second map click.
+ const at=current&&map.latLngToContainerPoint([current.lat,current.lon]);
+ if(fixed&&at&&map.latLngToContainerPoint(e.latlng).distanceTo(at)<=8){
+  fixed=false;serial++;clearTimeout(timer);probe(null);save();
+ }else lookup(e.latlng,true);
+});
 map.on('movestart',()=>{if(!fixed){serial++;clearTimeout(timer);probe(null)}});
 
 $('language').onchange=()=>{
@@ -825,3 +842,4 @@ const pin=(params.get('pin')||'').split(',').map(Number);
 if(pin.length===2&&pin[0]>=55.39&&pin[0]<=56.18&&pin[1]>=48.38&&pin[1]<=49.82){
  fixed=true;lookup(L.latLng(pin[0],pin[1]),true)
 }
+
