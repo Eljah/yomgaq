@@ -60,7 +60,7 @@ jobs:
           ref: gh-pages
           path: publish
           sparse-checkout: kicu
-      - name: Publish KİÇÜ data only
+      - name: Publish KİÇÜ graph and interface only
         run: |
           test -f publish/kicu/index.html
           python3 - <<'PY'
@@ -71,16 +71,20 @@ jobs:
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
           expected = [48.7235616,55.5569494,49.4521040,55.9538704]
+          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v3":
+              raise ValueError("Incorrect crossing graph model")
           if json.loads(source.read_text())["bbox"] != expected:
               raise ValueError("Incorrect sidewalk coverage box")
-          if target.exists() and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
+          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v3" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               print("Preserving newer published snapshot:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
           PY
+          cp kicu-engine/site/index.html publish/kicu/index.html
+          cp kicu-engine/site/map.js publish/kicu/map.js
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C publish add kicu/crossings.geojson
+          git -C publish add kicu/crossings.geojson kicu/index.html kicu/map.js
           if ! git -C publish diff --cached --quiet; then
             git -C publish commit -m 'KİÇÜ: refresh crossing intervals from validated OSM snapshot'
             git -C publish push origin HEAD:gh-pages
