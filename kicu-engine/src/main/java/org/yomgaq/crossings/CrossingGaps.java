@@ -438,7 +438,8 @@ public final class CrossingGaps {
         final IdentityHashMap<GEdge,Integer> index=new IdentityHashMap<>();
         final BitSet[] conflicts;
         int pairs;
-        CarriagewayGuard(Component c){
+        CarriagewayGuard(Component c){this(c,null);}
+        CarriagewayGuard(Component c,Map<Integer,Gap> originals){
             conflicts=new BitSet[c.edges.size()];
             Map<String,List<GEdge>> sameStreet=new HashMap<>();
             for(int i=0;i<c.edges.size();i++){
@@ -447,7 +448,7 @@ public final class CrossingGaps {
             }
             for(List<GEdge> group:sameStreet.values())for(int i=0;i<group.size();i++)for(int j=i+1;j<group.size();j++){
                 GEdge a=group.get(i),b=group.get(j);
-                if(!opposingOverlap(a.g,b.g))continue;
+                if(originals==null?!opposingOverlap(a.g,b.g):!originals.get(a.g.id).oppositeEdges.contains(originals.get(b.g.id).id))continue;
                 conflicts[index.get(a)].set(index.get(b));conflicts[index.get(b)].set(index.get(a));pairs++;
             }
         }
@@ -677,7 +678,7 @@ public final class CrossingGaps {
         }
     }
 
-    static List<Gap> calculateGraph(Data d,boolean grade){
+    static List<GEdge> calculateEdges(Data d,boolean grade){
         List<GEdge> edges=splitDominatedRingEdges(buildGraph(d,grade));List<Component> comps=components(edges);int limited=0,cyclic=0,maxEdges=0,component=0,pairedEdges=0,pairedComponents=0;
         for(Component c:comps){component++;boolean cycle=c.edges.size()>=c.nodes.size();if(cycle)cyclic++;maxEdges=Math.max(maxEdges,c.edges.size());CarriagewayGuard carriageways=new CarriagewayGuard(c);carriageways.export(c);
             pairedEdges+=carriageways.pairs;if(carriageways.pairs>0)pairedComponents++;
@@ -698,8 +699,9 @@ public final class CrossingGaps {
         Map<Route,Integer> ids=new IdentityHashMap<>();int id=0;for(Gap g:result){if(!ids.containsKey(g.route)){ids.put(g.route,++id);g.route.id=id;}}
         System.out.printf(Locale.ROOT,"Opposite-carriageway guard: %d conflicting pairs in %d components%n",pairedEdges,pairedComponents);
         System.out.printf(Locale.ROOT,"Graph: %d edges, %d components (%d cyclic, %d limited); largest component %d edges; %d distinct witness routes%n",edges.size(),comps.size(),cyclic,limited,maxEdges,id);
-        return result;
+        return edges;
     }
+    static List<Gap> calculateGraph(Data d,boolean grade){return calculateEdges(d,grade).stream().map(e->e.g).toList();}
 
     static int rank(String k){return switch(k){case "node"->0;case "marked_way"->1;case "snap"->2;case "grade_candidate"->3;default->4;};}
     static double distance(P p,List<P> line){double best=Double.POSITIVE_INFINITY;for(int i=1;i<line.size();i++)best=Math.min(best,project(p,line.get(i-1),line.get(i)).distance);return best;}
@@ -904,14 +906,318 @@ public final class CrossingGaps {
         Data stopData=new Data(List.of(side,main),List.of(ca,new Crossing(vb.id,vb.p,Map.of()),new Crossing(dest.id,dest.p,Map.of())),"");
         graph=calculateGraph(stopData,true);check(graph.stream().noneMatch(x->x.routeLength>500.01),"Stop at first crossing, including at shared junction");
         Data noCross=new Data(List.of(side,main),List.of(),"");graph=calculateGraph(noCross,true);check(graph.stream().allMatch(x->Math.abs(x.routeLength-800)<.01&&!x.boundary),"No crossing: measure full reachable chain");
-        ringRegression();carriagewayRegression();decompositionTest();
+        ringRegression();carriagewayRegression();decompositionTest();PriorityAnalysis.regression();
         System.out.println("КИЧҮ self-test passed");
     }
     public static void main(String[] args) throws Exception{
         if(args.length==1&&args[0].equals("--self-test")){selfTest();return;}
         if(args.length==2&&args[0].equals("--download")){download(Path.of(args[1]));return;}
-        if(args.length<2||args.length>3)throw new IllegalArgumentException("Usage: --download extract.osm | extract.osm crossings.geojson [--archive|--test]");
-        boolean test=args.length==3&&args[2].equals("--test"),archive=args.length==3&&args[2].equals("--archive");
-        Data d=read(Path.of(args[0]));if(args.length==3&&args[2].startsWith("--snapshot-time=")){if(!d.stamp.isBlank())throw new IOException("Input already has a snapshot timestamp");d=new Data(d.ways,d.crossings,args[2].substring("--snapshot-time=".length()));}if(!test)validate(d,!archive);List<Gap> gaps=calculateGraph(d,true);if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
+        if(args.length<2)throw new IllegalArgumentException("Usage: --download extract.osm | extract.osm crossings.geojson [--archive|--test|--snapshot-time=...] [--priorities=priorities.geojson] [--budget=30]");
+        boolean test=false,archive=false;String stamp=null,priorities=null;int budget=200;boolean scenarios=false;
+        for(int i=2;i<args.length;i++){
+            String arg=args[i];
+            if(arg.equals("--test"))test=true;else if(arg.equals("--archive"))archive=true;
+            else if(arg.startsWith("--snapshot-time="))stamp=arg.substring("--snapshot-time=".length());
+            else if(arg.startsWith("--priorities="))priorities=arg.substring("--priorities=".length());
+            else if(arg.equals("--priority-scenarios"))scenarios=true;
+            else if(arg.startsWith("--budget="))budget=Integer.parseInt(arg.substring("--budget=".length()));
+            else throw new IllegalArgumentException("Unknown option "+arg);
+        }
+        Data d=read(Path.of(args[0]));if(stamp!=null){if(!d.stamp.isBlank())throw new IOException("Input already has a snapshot timestamp");d=new Data(d.ways,d.crossings,stamp);}if(!test)validate(d,!archive);
+        List<GEdge> edges=calculateEdges(d,true);List<Gap> gaps=edges.stream().map(e->e.g).toList();
+        if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
+        if(priorities!=null){
+            Path dest=Path.of(priorities);
+            PriorityAnalysis.run(d,edges,dest,budget,-1);
+            if(scenarios)for(int i=0;i<PriorityAnalysis.LIMITS.length;i++){
+                String name=dest.getFileName().toString().replaceFirst("\\.geojson$","");
+                PriorityAnalysis.run(d,edges,dest.resolveSibling(name+"-"+PriorityAnalysis.LIMITS[i]+".geojson"),budget,i);
+            }
+        }
     }
+    /** Counterfactual crossing priorities on exactly the v7 road graph. */
+    static final class PriorityAnalysis {
+        static final int[] LIMITS={150,200,250,300,400,500};
+        static final double MIN_CUT=2, MAX_APPROACH=22, NEAR_JUNCTION=40, EXISTING=25, SEPARATION=30;
+        record Approach(double at,double lateral,long way,P point){}
+        static final class Candidate {
+            final GEdge base; final double at; final P p; final long left,right; final String evidence;
+            int id,rank; double[] reduction,after,deficitReduction;
+            Candidate(GEdge e,double at,long left,long right,String evidence){
+                base=e;this.at=at;p=point(e.g.sourcePoints,at);this.left=left;this.right=right;this.evidence=evidence;
+            }
+        }
+        record Metrics(double[] red,double[] deficit,double total){
+            static Metrics of(List<GEdge> edges){
+                double[] red=new double[LIMITS.length],deficit=new double[LIMITS.length];double total=0;
+                for(GEdge e:edges){double l=e.g.length,r=e.best.length;total+=l;
+                    for(int i=0;i<LIMITS.length;i++)if(r>LIMITS[i]){red[i]+=l;deficit[i]+=l*(1-LIMITS[i]/r);}
+                }
+                return new Metrics(red,deficit,total);
+            }
+        }
+        record Simulation(List<GEdge> edges,Map<Integer,Gap> originals,Metrics metrics){}
+        static final class State {
+            final List<GEdge> base; final List<Candidate> candidates=new ArrayList<>(),selected=new ArrayList<>();
+            Simulation current; final Map<Candidate,Trial> cache=new IdentityHashMap<>();
+            State(List<GEdge> edges){base=edges;Map<Integer,Gap> original=new HashMap<>();for(GEdge e:edges)original.put(e.g.id,e.g);current=new Simulation(edges,original,Metrics.of(edges));}
+        }
+        record Trial(Candidate candidate,Simulation sim,double[] gain,double[] severity,double score,double severityScore){}
+        record Bound(State state,Candidate candidate,double red,double severity){}
+        static double sum(double[] a){return Arrays.stream(a).sum();}
+        static double[] diff(double[] a,double[] b){double[] d=new double[a.length];for(int i=0;i<d.length;i++)d[i]=a[i]-b[i];return d;}
+        static double[] plus(double[] a,double[] b){double[] d=a.clone();for(int i=0;i<d.length;i++)d[i]+=b[i];return d;}
+        static String arr(double[] a){return "["+String.join(",",Arrays.stream(a).mapToObj(CrossingGaps::fmt).toList())+"]";}
+        static boolean nearExisting(GEdge e,double at){
+            Gap g=e.g;for(Event ev:g.sourceRoad.events)if(Math.abs(at-ev.at)<EXISTING)return true;
+            return e.a.crossing()&&at-g.sourceFrom<EXISTING||e.b.crossing()&&g.sourceTo-at<EXISTING;
+        }
+        static boolean allowed(GEdge e,double at){
+            Gap g=e.g;return at-g.sourceFrom>=MIN_CUT&&g.sourceTo-at>=MIN_CUT&&!nearExisting(e,at)&&!nearBoundary(point(g.sourcePoints,at));
+        }
+        static boolean nearJunction(GEdge e,double at){
+            for(double j:e.g.sourceRoad.junctions)if(Math.abs(j-at)<=NEAR_JUNCTION)return true;
+            return e.a.edges.size()>2&&at-e.g.sourceFrom<=NEAR_JUNCTION||e.b.edges.size()>2&&e.g.sourceTo-at<=NEAR_JUNCTION;
+        }
+        static boolean singleAxis(Way road,P a,P b,P center,Grid<Seg> roads){
+            // Do not estimate a full-width crossing on just one carriageway of a divided road.
+            for(Seg s:roads.query(center,center,35)){
+                if(s.w.id==road.id||!sameLevel(road,s.w)||!s.w.one()||!road.one())continue;
+                if(sin(a,b,s.a,s.b)>.35)continue;
+                Projection q=project(center,s.a,s.b);
+                if(q.distance>=4&&q.distance<=35&&q.t>0.02&&q.t<.98)return false;
+            }
+            return true;
+        }
+        static int evidenceRank(String e){return switch(e){case "unmarked_path"->0;case "paired_approaches"->1;default->2;};}
+        static List<Candidate> find(Data d,List<GEdge> edges){
+            Grid<Seg> feet=new Grid<>(),roads=new Grid<>();
+            for(Way w:d.ways)for(int i=1;i<w.v.size();i++){
+                P a=w.v.get(i-1).p,b=w.v.get(i).p;
+                if(w.foot()&&!w.grade()&&!w.explicit()&&!w.tag("crossing").equals("no"))feet.add(new Seg(w,a,b,i),a,b);
+                if(w.publicMotorRoad())roads.add(new Seg(w,a,b,i),a,b);
+            }
+            List<Candidate> out=new ArrayList<>();
+            for(GEdge e:edges){
+                Gap g=e.g;Way w=g.sourceRoad.w;
+                if(g.gradeOnly||g.roundabout||w.grade()||w.tag("expressway").equals("yes")||w.klass().endsWith("_link")||!g.oppositeEdges.isEmpty()||g.length<2*MIN_CUT||
+                    w.tag("maxspeed").matches("[89][0-9]|[1-9][0-9][0-9]"))continue;
+                // Do not change a ring guard's local shortest links.
+                if(e.a.edges.stream().anyMatch(x->x.g.roundabout)&&e.b.edges.stream().anyMatch(x->x.g.roundabout))continue;
+                List<Candidate> local=new ArrayList<>();List<Approach> approaches=new ArrayList<>();
+                double off=g.sourceFrom;
+                for(int i=1;i<g.line.size();i++){
+                    P a=g.line.get(i-1),b=g.line.get(i);double len=a.dist(b);
+                    if(len<.001)continue;
+                    for(Seg f:feet.query(a,b,MAX_APPROACH)){
+                        if(!sameLevel(w,f.w)||sin(a,b,f.a,f.b)<.5)continue;
+                        double t=intersect(a,b,f.a,f.b);
+                        if(!Double.isNaN(t)){
+                            double at=off+t*len;
+                            // Demand line really extends to both sides of the axis, or
+                            // it will be handled as paired approaches below.
+                            double lat1=((b.x-a.x)*(f.a.y-a.y)-(b.y-a.y)*(f.a.x-a.x))/len;
+                            double lat2=((b.x-a.x)*(f.b.y-a.y)-(b.y-a.y)*(f.b.x-a.x))/len;
+                            if(lat1*lat2<0&&Math.min(Math.abs(lat1),Math.abs(lat2))>=.5&&allowed(e,at)&&singleAxis(w,a,b,point(g.sourcePoints,at),roads))
+                                local.add(new Candidate(e,at,f.w.id,f.w.id,"unmarked_path"));
+                        }
+                        for(P p:List.of(f.a,f.b)){
+                            double longitudinal=((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/len;
+                            if(longitudinal<0||longitudinal>len)continue;
+                            double lateral=((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x))/len;
+                            double at=off+longitudinal;
+                            if(Math.abs(lateral)>=1&&Math.abs(lateral)<=MAX_APPROACH&&nearJunction(e,at))
+                                approaches.add(new Approach(at,lateral,f.w.id,p));
+                        }
+                    }
+                    off+=len;
+                }
+                approaches.sort(Comparator.comparingDouble(Approach::at).thenComparingLong(Approach::way));
+                for(int i=0;i<approaches.size();i++)for(int j=i+1;j<approaches.size();j++){
+                    Approach a=approaches.get(i),b=approaches.get(j);if(b.at-a.at>12)break;
+                    if(a.lateral*b.lateral>=0)continue;
+                    double at=(a.at+b.at)/2;
+                    if(!allowed(e,at)||!nearJunction(e,at))continue;
+                    P p=point(g.sourcePoints,at),u=point(g.sourcePoints,Math.max(g.sourceFrom,at-2)),v=point(g.sourcePoints,Math.min(g.sourceTo,at+2));
+                    if(!singleAxis(w,u,v,p,roads))continue;
+                    local.add(new Candidate(e,at,a.way,b.way,"paired_approaches"));
+                }
+                // A mapped perpendicular approach can also face an existing
+                // longitudinal sidewalk. Require actual sidewalk geometry on the
+                // opposite side, not a bare highway tag or a guessed driveway.
+                for(Approach a:approaches){
+                    double at=a.at;if(!allowed(e,at)||!nearJunction(e,at))continue;
+                    P p=point(g.sourcePoints,at),u=point(g.sourcePoints,Math.max(g.sourceFrom,at-2)),v=point(g.sourcePoints,Math.min(g.sourceTo,at+2));
+                    double len=u.dist(v);if(len<.1||!singleAxis(w,u,v,p,roads))continue;
+                    for(Seg f:feet.query(p,p,MAX_APPROACH)){
+                        if(f.w.id==a.way||!sameLevel(w,f.w)||!f.w.tag("footway").equals("sidewalk")||sin(u,v,f.a,f.b)>.5)continue;
+                        Projection pr=project(p,f.a,f.b);if(pr.distance<1||pr.distance>MAX_APPROACH)continue;
+                        P q=f.a.at(f.b,pr.t);
+                        double side=((v.x-u.x)*(q.y-p.y)-(v.y-u.y)*(q.x-p.x))/len;
+                        double along=((v.x-u.x)*(q.x-p.x)+(v.y-u.y)*(q.y-p.y))/len;
+                        if(side*a.lateral>=0||Math.abs(along)>8)continue;
+                        local.add(new Candidate(e,at,a.way,f.w.id,"approach_to_sidewalk"));
+                    }
+                }
+                // Prefer explicit geometric desire lines; deterministic spatial thinning.
+                local.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingDouble(c->c.at).thenComparingLong(c->c.left).thenComparingLong(c->c.right));
+                List<Candidate> kept=new ArrayList<>();
+                for(Candidate c:local)if(kept.stream().noneMatch(x->Math.abs(x.at-c.at)<SEPARATION))kept.add(c);
+                out.addAll(kept);
+            }
+            // Nearby approaches on consecutive mapped road ways can describe the same crossing.
+            out.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingInt(c->c.base.g.id).thenComparingDouble(c->c.at));
+            Grid<Candidate> retained=new Grid<>();List<Candidate> result=new ArrayList<>();
+            for(Candidate c:out){
+                if(retained.query(c.p,c.p,20).stream().anyMatch(x->x.base.g.chainKey.equals(c.base.g.chainKey)&&x.p.dist(c.p)<20))continue;
+                retained.add(c,c.p,c.p);c.id=result.size()+1;result.add(c);
+            }
+            return result;
+        }
+        static GNode cloneNode(GNode n,Map<GNode,GNode> nodes){
+            return nodes.computeIfAbsent(n,x->{GNode v=new GNode(nodes.size(),x.key,x.p);v.kind=x.kind;v.osmCrossingId=x.osmCrossingId;return v;});
+        }
+        static Simulation simulate(State s,Candidate added){
+            Map<Integer,List<Candidate>> cuts=new HashMap<>();
+            for(Candidate c:s.selected)cuts.computeIfAbsent(c.base.g.id,k->new ArrayList<>()).add(c);
+            cuts.computeIfAbsent(added.base.g.id,k->new ArrayList<>()).add(added);
+            List<GEdge> edges=new ArrayList<>();Map<GNode,GNode> nodes=new IdentityHashMap<>();Map<Integer,Gap> originals=new HashMap<>();
+            for(GEdge e:s.base){
+                Gap g=e.g;GNode start=cloneNode(e.a,nodes);double from=g.sourceFrom;
+                List<Candidate> at=cuts.getOrDefault(g.id,List.of()).stream().sorted(Comparator.comparingDouble(c->c.at)).toList();
+                for(int i=0;i<=at.size();i++){
+                    Candidate c=i<at.size()?at.get(i):null;double to=c==null?g.sourceTo:c.at;
+                    GNode end=c==null?cloneNode(e.b,nodes):new GNode(-1,"proposal:"+c.id,c.p);
+                    if(c!=null)end.kind="node";
+                    Gap h=edgeGap(g.sourceRoad,from,to,g.sourcePoints);h.id=edges.size()+1;h.component=g.component;
+                    originals.put(h.id,g);edges.add(new GEdge(start,end,h));
+                    if(c!=null){start=new GNode(-1,"proposal:"+c.id,c.p);start.kind="node";from=to;}
+                }
+            }
+            for(Component cc:components(edges)){
+                boolean cyclic=cc.edges.size()>=cc.nodes.size();CarriagewayGuard guard=new CarriagewayGuard(cc,originals);
+                if(cyclic&&cc.edges.size()>50)new ExactSolver(cc,guard).solve();
+                else{
+                    Search search=new Search(cyclic,cc,guard);
+                    List<GNode> starts=cc.nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=cc.nodes;
+                    for(GNode n:starts)search.start(n);
+                    for(GEdge e:cc.edges)if(e.best==null){search.start(e.a);search.start(e.b);}
+                }
+                for(GEdge e:cc.edges)if(e.best==null)throw new IllegalStateException("Uncovered proposal edge");
+            }
+            Metrics m=Metrics.of(edges);
+            if(Math.abs(m.total-s.current.metrics.total)>.001)throw new IllegalStateException("Proposal changed network length!");
+            return new Simulation(edges,originals,m);
+        }
+        static Trial trial(State s,Candidate c,int objective){
+            Simulation sim=simulate(s,c);double[] gain=diff(s.current.metrics.red,sim.metrics.red),severity=diff(s.current.metrics.deficit,sim.metrics.deficit);
+            return new Trial(c,sim,gain,severity,objective<0?sum(gain):gain[objective],objective<0?sum(severity):severity[objective]);
+        }
+        // Optimistic improvement bound: an edge with an intact maximum witness
+        // cannot become green merely because another part of the graph was cut.
+        static List<Bound> bounds(State s,int objective){
+            Map<Integer,double[]> weights=new HashMap<>();
+            Map<Integer,BitSet[]> covering=new HashMap<>();
+            Set<Route> routes=Collections.newSetFromMap(new IdentityHashMap<>());
+            for(GEdge e:s.current.edges)routes.add(e.best);
+            // Intersect ALL stored witnesses exceeding each threshold. A candidate
+            // cannot turn an edge green if even one such witness survives.
+            for(Route r:routes){
+                BitSet path=new BitSet();for(int id:r.edges)path.set(id);
+                for(int id:r.edges){
+                    BitSet[] hit=covering.computeIfAbsent(id,k->new BitSet[LIMITS.length]);
+                    for(int i=0;i<LIMITS.length;i++)if(r.length>LIMITS[i]){
+                        if(hit[i]==null)hit[i]=(BitSet)path.clone();else hit[i].and(path);
+                    }
+                }
+            }
+            for(GEdge e:s.current.edges){
+                double sev=0;for(int i=0;i<LIMITS.length;i++)if((objective<0||i==objective)&&e.best.length>LIMITS[i])sev+=e.g.length*(1-LIMITS[i]/e.best.length);
+                if(sev>0)for(int id:e.best.edges)weights.computeIfAbsent(id,k->new double[2])[1]+=sev;
+                BitSet[] hit=covering.get(e.g.id);
+                if(hit==null)continue;
+                for(int i=0;i<LIMITS.length;i++)if((objective<0||i==objective)&&hit[i]!=null&&e.best.length>LIMITS[i]){
+                    for(int id=hit[i].nextSetBit(0);id>=0;id=hit[i].nextSetBit(id+1))
+                        weights.computeIfAbsent(id,k->new double[2])[0]+=e.g.length;
+                }
+            }
+            List<Bound> result=new ArrayList<>();
+            Map<Integer,List<GEdge>> byOriginal=new HashMap<>();for(GEdge e:s.current.edges)byOriginal.computeIfAbsent(s.current.originals.get(e.g.id).id,k->new ArrayList<>()).add(e);
+            for(Candidate c:s.candidates)if(c.rank==0){
+                for(GEdge e:byOriginal.get(c.base.g.id))if(c.at>e.g.sourceFrom&&c.at<e.g.sourceTo){
+                    double[] w=weights.getOrDefault(e.g.id,new double[2]);result.add(new Bound(s,c,w[0],w[1]));break;
+                }
+            }
+            return result;
+        }
+        static void regression(){
+            P a=new P(5000,5000),b=new P(6000,5000);
+            V va=new V(801,a),vb=new V(802,b);
+            Way road=testWay(800,"Priority regression","secondary",true,va,vb);
+            Way desire=testWay(803,"","footway",false,new V(804,new P(5500,4990)),new V(805,new P(5500,5010)));
+            Data d=new Data(List.of(road,desire),List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vb.id,vb.p,Map.of())),"");
+            List<GEdge> edges=calculateEdges(d,true);List<Candidate> cs=find(d,edges);
+            check(cs.size()==1,"Detect single unmarked approach crossing");
+            State s=new State(edges);s.candidates.addAll(cs);Trial t=trial(s,cs.get(0),-1);
+            check(Math.abs(t.sim.metrics.total-1000)<.001,"Preserve physical length after candidate cut");
+            check(Math.abs(t.gain[5]-1000)<.001&&Math.abs(t.gain[4])<.001,"1000m interval split into two 500m intervals");
+            Bound bound=bounds(s,-1).get(0);check(bound.red+1e-6>=t.score,"Witness red bound dominates simulated gain");
+            check(Math.abs(t.sim.metrics.deficit[5])<.001,"500m severity after split");
+            System.out.println("Priority candidate and counterfactual regression passed");
+        }
+        static void run(Data d,List<GEdge> edges,Path dest,int budget,int objective)throws IOException{
+            if(budget<1)throw new IllegalArgumentException("Positive budget required");
+            List<Candidate> candidates=find(d,edges);
+            Map<Integer,State> states=new LinkedHashMap<>();Map<Integer,List<GEdge>> grouped=new LinkedHashMap<>();
+            for(GEdge e:edges)grouped.computeIfAbsent(e.g.component,k->new ArrayList<>()).add(e);
+            for(Candidate c:candidates)states.computeIfAbsent(c.base.g.component,k->new State(grouped.get(k))).candidates.add(c);
+            Metrics baseline=Metrics.of(edges);double[] red=baseline.red.clone(),deficit=baseline.deficit.clone();
+            System.out.printf("Priority candidates: %d in %d components (budget %d, objective %d)%n",candidates.size(),states.size(),budget,objective<0?0:LIMITS[objective]);
+            List<Candidate> order=new ArrayList<>();int evaluations=0;
+            for(int step=0;step<budget;step++){
+                List<Bound> bounds=new ArrayList<>();for(State s:states.values())bounds.addAll(bounds(s,objective));
+                bounds.sort(Comparator.comparingDouble(Bound::red).reversed().thenComparing(Comparator.comparingDouble(Bound::severity).reversed()).thenComparingInt(b->b.candidate.id));
+                Trial best=null;State bestState=null;int tested=0;
+                for(Bound b:bounds){
+                    if(best!=null&&b.red<best.score-.001)break;
+                    if(b.red<.001&&b.severity<.001)continue;
+                    Trial t=b.state.cache.get(b.candidate);
+                    if(t==null){
+                        t=trial(b.state,b.candidate,objective);
+                        // Store only scores, not large simulated graphs, for other components.
+                        b.state.cache.put(b.candidate,new Trial(t.candidate,null,t.gain,t.severity,t.score,t.severityScore));evaluations++;tested++;
+                        if(evaluations%25==0)System.out.printf("Priority evaluations %d (step %d)%n",evaluations,step+1);
+                    }
+                    // A new cut must not worsen any of the six binary metrics.
+                    if(Arrays.stream(t.gain).anyMatch(x->x<-.01)||t.score<-.001)continue;
+                    if(best==null||t.score>best.score+.001||Math.abs(t.score-best.score)<=.001&&(t.severityScore>best.severityScore+.001||Math.abs(t.severityScore-best.severityScore)<=.001&&t.candidate.id<best.candidate.id)){
+                        best=t;bestState=b.state;
+                    }
+                }
+                if(best==null||best.score<=.001&&best.severityScore<=.001)break;
+                Simulation sim=best.sim==null?simulate(bestState,best.candidate):best.sim;
+                Candidate c=best.candidate;c.rank=order.size()+1;c.reduction=best.gain;c.deficitReduction=best.severity;
+                red=diff(red,best.gain);deficit=diff(deficit,best.severity);c.after=red.clone();
+                order.add(c);bestState.selected.add(c);bestState.current=sim;bestState.cache.clear();
+                System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg red gain %.2f m, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),tested);
+                save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective);
+            }
+            save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective);
+        }
+        static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective)throws IOException{
+            Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
+            try(BufferedWriter out=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){
+                out.write("{\"type\":\"FeatureCollection\",\"model\":\"crossing-priorities-v1\",\"baseModel\":\"crossing-route-graph-v7\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
+                boolean first=true;for(Candidate c:candidates){
+                    if(!first)out.write(",");first=false;Gap g=c.base.g;
+                    out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");
+                    if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after));
+                    out.write("},\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(c.p)+"}}");
+                }
+                out.write("]}");
+            }
+            Files.move(tmp,dest,StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
 }

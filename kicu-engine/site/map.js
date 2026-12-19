@@ -11,6 +11,12 @@ Object.assign(dict.en,{within:'Within threshold',result:'Exceeds threshold',exce
 Object.assign(dict.ru,{crossingsLayer:'Переходы (при приближении)',crossingCut:'Пешеходный переход',gradeCut:'Возможный разноуровневый переход',routeFragments:'Фрагментов в цепочке'});
 Object.assign(dict.tt,{crossingsLayer:'Кичүләр (зурайтканда)',crossingCut:'Җәяүле кичүе',gradeCut:'Төрле биеклектәге мөмкин кичү',routeFragments:'Юлдагы кисемтәләр саны'});
 Object.assign(dict.en,{crossingsLayer:'Crossings (when zoomed in)',crossingCut:'Pedestrian crossing',gradeCut:'Potential grade-separated crossing',routeFragments:'Fragments in route'});
+Object.assign(dict.ru,{cityDeficit:'Общегородская недообеспеченность',proposalLayer:'Возможные новые переходы',proposalBudget:'Количество новых переходов в плане',threshold:'Порог',before:'Сейчас',after:'После',gain:'Улучшение',proposalLegend:'Синие точки — выбранные для плана переходы; пустые синие — остальные кандидаты. Жёлтые — существующие переходы. Цвет дорог показывает исходный расчёт.',downloadProposals:'Скачать предложения (GeoJSON)',priorityMethod:'Методика приоритизации',priorityExplanation:'Доля красной сети считается по физической длине без повторов. На каждом шаге выбираем один переход с наибольшим суммарным сокращением красной длины при шести порогах (равные веса), при равенстве — с наибольшим сокращением взвешенного дефицита. После выбора пересчитываем затронутую компоненту, не суммируем независимые эффекты. Показаны расчётные предложения, а не утверждённые места: проверяются подходы по OSM; сложные развязки, разделённые проезжие части и скоростные дороги исключены из автоматических предложений. Без обследования видимости, интенсивности движения и организации движения строить переходы нельзя. Порядок жадный, не гарантия глобального минимума.',priorityLoading:'Загружается расчёт приоритетов…',priorityUnavailable:'Расчёт приоритетов не опубликован или не совпадает со снимком дороги.',candidates:'Кандидатов',ranked:'В очереди',priorityRank:'Приоритет',marginal:'Сокращение красной длины после предыдущих шагов',unranked:'Вне рассчитанной очереди',unmarked_path:'Немаркированное пересечение пешеходной линии',paired_approaches:'Пешеходные подходы с двух сторон',approach_to_sidewalk:'Пешеходный подход к тротуару на другой стороне',evidence:'Признак',deficitIndex:'Взвешенный дефицит',pp:'п.п.',approach:'Пешеходный подход OSM',proposalBudgetAll:'Все рассчитанные переходы'});
+Object.assign(dict.tt,{cityDeficit:'Шәһәр буенча кичүләр җитешмәве',proposalLayer:'Мөмкин булган яңа кичүләр',proposalBudget:'Пландагы яңа кичүләр саны',threshold:'Чик',before:'Хәзер',after:'Соңыннан',gain:'Яхшыру',proposalLegend:'Зәңгәр нокта — планга кергән кичү; буш зәңгәр нокта — калган урыннар. Сары — булган кичү. Юл төсләре башлангыч исәпне күрсәтә.',downloadProposals:'Тәкъдимнәрне күчереп алу (GeoJSON)',priorityMethod:'Өстенлекләрне исәпләү ысулы',priorityExplanation:'Кызыл өлешнең озынлыгы кабатлаусыз исәпләнә. Һәр адымда алты чик буенча кызыл юлларның гомуми озынлыгын иң күп киметүче бер кичү сайлана (чикләрнең авырлыгы тигез); тигез очракта — үлчәнгән җитешмәү күрсәткече буенча. Һәр сайлаудан соң тиешле граф өлеше яңадан исәпләнә. OSM буенча тәкъдим ителгән урыннар гына; катлаулы юл чишелешләре, аерылган һәм тиз йөрешле юллар автоматик тәкъдимнәргә кертелми. Күрүчәнлек һәм хәрәкәт шартлары урында тикшерелергә тиеш. Эзлеклелек иң аз санны гарантияләми.',priorityLoading:'Өстенлекләр исәбе йөкләнә…',priorityUnavailable:'Өстенлекләр исәбе юк яки юл мәгълүматына туры килми.',candidates:'Урыннар',ranked:'Чиратта',priorityRank:'Өстенлек',marginal:'Алдагы адымнардан соң кызыл озынлык кимүе',unranked:'Исәпләнгән чиратка кермәгән',unmarked_path:'Билгеләнмәгән аркылы җәяүле юлы',paired_approaches:'Ике яктан җәяүле юллары',approach_to_sidewalk:'Каршы яктагы тротуарга җәяүле юлы',evidence:'Билге',deficitIndex:'Үлчәнгән җитешмәү',pp:'п.п.',approach:'OSM җәяүле юлы',proposalBudgetAll:'Барлык исәпләнгән кичүләр'});
+Object.assign(dict.en,{cityDeficit:'Network-wide crossing deficit',proposalLayer:'Potential new crossings',proposalBudget:'New crossings in the plan',threshold:'Limit',before:'Now',after:'After',gain:'Gain',proposalLegend:'Filled blue points: planned crossings. Hollow blue: other candidates. Yellow: existing crossings. Road colours show the original result.',downloadProposals:'Download proposals (GeoJSON)',priorityMethod:'Prioritisation method',priorityExplanation:'Red share is measured by physical road length without duplicate counting. At each step select the crossing with the largest summed reduction in red length across six equally weighted thresholds; weighted deficit reduction breaks ties. Recalculate the affected component after each choice. These are desktop-screened OSM candidates, not approved construction sites. Complex interchanges, divided carriageways and high-speed roads are excluded from automatic proposals. Site checks of visibility, traffic and design are required. Greedy sequencing does not guarantee a global minimum.',priorityLoading:'Loading crossing priorities…',priorityUnavailable:'Priority analysis is not published or does not match this road snapshot.',candidates:'Candidates',ranked:'Ranked',priorityRank:'Priority',marginal:'Reduction in red length after preceding steps',unranked:'Outside the calculated sequence',unmarked_path:'Unmarked transverse pedestrian path',paired_approaches:'Pedestrian approaches on both sides',approach_to_sidewalk:'Pedestrian approach facing a sidewalk',evidence:'Evidence',deficitIndex:'Weighted deficit',pp:'pp',approach:'OSM pedestrian approach',proposalBudgetAll:'All ranked crossings'});
+Object.assign(dict.ru,{priorityObjective:'По какому критерию строить очередь',allNorms:'Все шесть порогов (равные веса)',selectedNorm:'Только выбранный порог',objectiveNote:'Для отдельного порога максимизируется его собственное сокращение красной длины; другие пороги не должны ухудшиться.'});
+Object.assign(dict.tt,{priorityObjective:'Чиратны исәпләү күрсәткече',allNorms:'Алты чик (тигез авырлык)',selectedNorm:'Сайланган чик кенә',objectiveNote:'Аерым чик өчен нәкъ шул чикнең кызыл озынлыгы иң күп кимергә тиеш; башка чикләр начараймаска тиеш.'});
+Object.assign(dict.en,{priorityObjective:'Sequence objective',allNorms:'All six thresholds (equal weights)',selectedNorm:'Selected threshold only',objectiveNote:'For an individual threshold, maximise its own red-length reduction without worsening any other threshold.'});
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -23,6 +29,8 @@ const crossingPane=map.createPane('crossingPane');crossingPane.style.zIndex='560
 const crossingRenderer=L.canvas({pane:'crossingPane'});
 const crossingsLayer=L.layerGroup();
 const selectedCrossings=L.layerGroup().addTo(map);
+const proposalPane=map.createPane('proposalPane');proposalPane.style.zIndex='570';const proposalRenderer=L.canvas({pane:'proposalPane'}),proposalLayer=L.layerGroup();
+let priorityData=null,priorityFailed=false,priorityMarkers=new Map(),priorityRequest=0;
 let featureById=new Map(),routeById=new Map(),crossingPoints=new Map(),selectedRoute=null,crossingRadius=0;
 const crossingKinds=new Set(['node','snap','marked_way','grade_candidate']);
 map.on('popupclose',clearSelection);
@@ -117,15 +125,78 @@ function render(){
  $('count').textContent=num(above.length);$('km').textContent=num(axes/1000,1)+' '+t('km');$('corridors').textContent=num(routes.size);$('corridorKm').textContent=num(max/1000,1)+' '+t('km');
  $('network').textContent=t('network')+': '+num(data.networkLength/1000,1)+' '+t('km')+' · '+t('within')+': '+num(data.features.filter(f=>routeLength(f.properties)<=limit).length);
  $('stamp').textContent=t('source')+': '+data.osmTimestamp.replace('T',' ').replace('Z',' UTC');$('warning').textContent=data.features.some(f=>f.properties.searchLimited)?t('limited'):'';if(Date.now()-Date.parse(data.osmTimestamp)>7*864e5)$('warning').textContent=t('source')+' '+data.osmTimestamp.slice(0,10)+' — '+t('unavailable');
+ renderPriorities();
  $('streets').replaceChildren();for(const r of [...streets.values()].sort((a,b)=>b.km-a.km).slice(0,15)){const li=document.createElement('li'),button=document.createElement('button'),name=document.createElement('span'),v=document.createElement('span');name.textContent=nm(r.p);v.textContent=num(r.km/1000,2)+' '+t('km');button.append(name,v);button.onclick=()=>map.fitBounds(r.b,{padding:[40,40],maxZoom:15});li.append(button);$('streets').append(li);}
 }
+function priorityPopup(p){
+ const el=document.createElement('div'),head=document.createElement('b');head.textContent=(p.rank?'#'+p.rank+' · ':'')+nm(p);el.append(head);
+ for(const row of [[t('evidence'),t(p.evidence)],[t('priorityRank'),p.rank||t('unranked')]]){
+  const x=document.createElement('div');x.textContent=row.join(': ');el.append(x);
+ }
+ if(p.rank){
+  const title=document.createElement('p');title.textContent=t('marginal');el.append(title);
+  priorityData.limits.forEach((limit,i)=>{const x=document.createElement('div');x.textContent=limit+' '+t('m')+': '+num(p.redReduction[i],1)+' '+t('m');el.append(x);});
+ }
+ for(const [id,label] of [[p.way,t('roadClass')],...[...new Set(p.approachWays)].map(id=>[id,t('approach')])]){
+  const x=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/way/'+id;a.target='_blank';a.rel='noopener';a.textContent=label+' · '+id;x.append(a);el.append(x);
+ }
+ return el;
+}
+function renderPriorities(){
+ const tbody=$('city-metrics').querySelector('tbody');tbody.replaceChildren();
+ const budget=$('proposal-budget'),list=$('priorities');list.replaceChildren();proposalLayer.clearLayers();priorityMarkers.clear();
+ const valid=priorityData&&data&&priorityData.osmTimestamp===data.osmTimestamp&&priorityData.baseModel===data.model&&Math.abs(priorityData.networkLength-data.networkLength)<2;
+ budget.disabled=!valid;
+ if(!data)return;
+ const network=data.networkLength,limit=Number($('limit').value),pct=n=>num(100*n/network,2)+'%';
+ const base=norms.map(n=>data.features.reduce((a,f)=>a+(routeLength(f.properties)>n.m?f.properties.length:0),0));
+ if(!valid){
+  $('proposal-status').textContent=priorityFailed||priorityData?t('priorityUnavailable'):t('priorityLoading');
+  $('deficit-score').textContent='';
+  norms.forEach((n,i)=>{const tr=document.createElement('tr');if(n.m===limit)tr.className='active';for(const val of [n.m+' '+t('m'),pct(base[i]),'—','—']){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
+  if(map.hasLayer(proposalLayer))map.removeLayer(proposalLayer);return;
+ }
+ const ranked=priorityData.features.filter(f=>f.properties.rank>0).sort((a,b)=>a.properties.rank-b.properties.rank);
+ const max=ranked.length,selected=budget.dataset.initialized?Math.min(max,Number(budget.value)):Math.min(max,30);
+ const counts=[...new Set([0,5,10,20,30,50,100,150,200,max,selected].filter(n=>n<=max))].sort((a,b)=>a-b);
+ budget.replaceChildren(...counts.map(n=>new Option(n===max?n+' · '+t('proposalBudgetAll'):String(n),n)));budget.value=String(selected);budget.dataset.initialized='1';
+ const included=ranked.slice(0,selected),after=included.length?included.at(-1).properties.cityRedAfter:priorityData.baselineRed;
+ $('proposal-status').textContent=t('candidates')+': '+num(priorityData.features.length)+' · '+t('ranked')+': '+num(max);
+ priorityData.limits.forEach((n,i)=>{const tr=document.createElement('tr');if(n===limit)tr.className='active';for(const val of [n+' '+t('m'),pct(priorityData.baselineRed[i]),pct(after[i]),num((priorityData.baselineRed[i]-after[i])/1000,2)+' '+t('km')]){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
+ const idx=priorityData.limits.indexOf(limit),defAfter=priorityData.baselineDeficit[idx]-included.reduce((a,f)=>a+f.properties.deficitReduction[idx],0);
+ $('deficit-score').textContent=t('deficitIndex')+': '+pct(priorityData.baselineDeficit[idx])+' → '+pct(defAfter);
+ for(const f of priorityData.features){
+  const p=f.properties,[lon,lat]=f.geometry.coordinates,active=p.rank>0&&p.rank<=selected;
+  const marker=L.circleMarker([lat,lon],{pane:'proposalPane',renderer:proposalRenderer,radius:active?6:4,color:'#1767bd',weight:active?2:1.5,fillColor:'#0079df',fillOpacity:active?.95:0,opacity:active?1:.75});
+  marker.bindTooltip((p.rank?'#'+p.rank+' · ':'')+nm(p));marker.bindPopup(()=>priorityPopup(p));proposalLayer.addLayer(marker);priorityMarkers.set(p.id,marker);
+ }
+ for(const f of included){
+  const p=f.properties,li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),v=document.createElement('span');n.textContent='#'+p.rank+' · '+nm(p);v.textContent='−'+num(p.redReduction[idx],0)+' '+t('m');b.append(n,v);b.onclick=()=>{if(!$('proposals').checked){$('proposals').checked=true;map.addLayer(proposalLayer)}const m=priorityMarkers.get(p.id);map.setView(m.getLatLng(),17);m.openPopup();};li.append(b);list.append(li);
+ }
+ if($('proposals').checked){if(!map.hasLayer(proposalLayer))map.addLayer(proposalLayer);}else if(map.hasLayer(proposalLayer))map.removeLayer(proposalLayer);
+}
+$('proposal-budget').onchange=renderPriorities;
+$('priority-mode').onchange=loadPriorities;
+$('proposals').onchange=()=>{$('proposals').checked?map.addLayer(proposalLayer):map.removeLayer(proposalLayer);};
 function LBounds(){return L.latLngBounds([]);}
 let failed=false;
 $('lang').onchange=()=>{lang=$('lang').value;const q=new URLSearchParams(location.search);q.set('lang',lang);history.replaceState(null,'','?'+q);setlang();};
-$('limit').onchange=render;
+$('limit').onchange=()=>{if($('priority-mode').value==='limit')loadPriorities();render();};
 $('base').onchange=()=>{$('base').checked?map.addLayer(base):map.removeLayer(base);};
 $('crossings').onchange=()=>{updateCrossingMarkers();updateSelectedCrossings();};
 $('reset').onclick=()=>map.fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 $('fold').onclick=()=>{const hidden=$('panel').hidden=!$('panel').hidden;$('fold').textContent=hidden?'+':'−';$('fold').setAttribute('aria-expanded',String(!hidden));};
 setlang();
 fetch('crossings.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!d.features?.length||!d.osmTimestamp)throw Error('Invalid GeoJSON');if(!['crossing-route-graph-v3','crossing-route-graph-v4','crossing-route-graph-v5','crossing-route-graph-v6','crossing-route-graph-v7'].includes(d.model)||!d.routes?.length)throw Error('Old graph data');data=d;featureById=new Map(data.features.map(f=>[f.properties.id,f]));routeById=new Map(data.routes.map(r=>[r.id,r]));crossingPoints=collectCrossingPoints(data.features);crossingsLayer.clearLayers();crossingRadius=0;render();updateCrossingMarkers()}).catch(e=>{console.warn(e);failed=true;render();});
+
+function loadPriorities(){
+ const token=++priorityRequest,objective=$('priority-mode').value==='limit'?Number($('limit').value):0;
+ const url=objective?'priorities-'+objective+'.geojson':'priorities.geojson';
+ $('download-proposals').href=url;priorityData=null;priorityFailed=false;renderPriorities();
+ fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
+  if(token!==priorityRequest)return;
+  if(d.model!=='crossing-priorities-v1'||!d.complete||!d.features||!d.limits||(d.objective||0)!==objective)throw Error('Incomplete priority analysis');
+  priorityData=d;renderPriorities();
+ }).catch(e=>{if(token!==priorityRequest)return;console.warn(e);priorityFailed=true;renderPriorities()});
+}
+loadPriorities();

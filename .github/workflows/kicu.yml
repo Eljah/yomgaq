@@ -34,19 +34,19 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y osmium-tool
           pbf_refresh() {
-            rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson
+            rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson priorities*.geojson
             curl --fail --location --retry 1 --max-time 600 --output region.osm.pbf "$1" || return 1
             STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp region.osm.pbf)" || return 1
             test -n "$STAMP" || return 1
             echo "PBF OSM snapshot: $STAMP"
             osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
             osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing -o fresh.osm || return 1
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP" --priorities=priorities.geojson --budget=200 --priority-scenarios
           }
           if pbf_refresh https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf; then
             echo "Fresh OSM France Tatarstan extract"
           elif java -Xmx5g -jar "$JAR" --download fresh.osm; then
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson --priorities=priorities.geojson --budget=200 --priority-scenarios
           else
             echo "Fresh Kazan extract unavailable; preserve published result" >&2
             exit 1
@@ -54,7 +54,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kicu-fresh-results
-          path: crossings.geojson
+          path: |
+            crossings.geojson
+            priorities*.geojson
       - uses: actions/checkout@v4
         with:
           ref: gh-pages
@@ -116,16 +118,51 @@ jobs:
               assert isinstance(p["roundabout"], bool)
           if result["bbox"] != expected:
               raise ValueError("Incorrect sidewalk coverage box")
+          # Every priority scenario must be calculated against this exact graph.
+          from math import isclose
+          schedules = []
+          for objective in [0,150,200,250,300,400,500]:
+              filename = "priorities.geojson" if objective == 0 else f"priorities-{objective}.geojson"
+              path = Path(filename)
+              p = json.loads(path.read_text())
+              assert p["complete"] and p["objective"] == objective
+              assert p["osmTimestamp"] == result["osmTimestamp"] and p["baseModel"] == result["model"]
+              assert p["bbox"] == expected and p["limits"] == [150,200,250,300,400,500]
+              assert isclose(p["networkLength"],result["networkLength"],abs_tol=.02)
+              assert all(f["properties"]["edgeId"] in ids for f in p["features"])
+              for f in p["features"]:
+                  item = f["properties"]
+                  assert item["way"] in by_id[item["edgeId"]]["ways"]
+              ranked = sorted((f["properties"] for f in p["features"] if f["properties"]["rank"]), key=lambda item:item["rank"])
+              assert [item["rank"] for item in ranked] == list(range(1,p["ranked"]+1))
+              baseline = p["baselineRed"]
+              for i,limit in enumerate(p["limits"]):
+                  measured = sum(f["properties"]["length"] for f in features if f["properties"]["routeLength"] > limit)
+                  # GeoJSON edge lengths are individually rounded to centimetres.
+                  assert abs(measured-baseline[i]) < 10
+                  previous = baseline[i]
+                  for item in ranked:
+                      gain = item["redReduction"][i]
+                      assert gain >= -.02
+                      assert abs(previous-gain-item["cityRedAfter"][i]) < .03
+                      previous = item["cityRedAfter"][i]
+                  assert abs(previous-p["finalRed"][i]) < .03
+              schedules.append(path)
           if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v7" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
-              print("Preserving newer published snapshot:", stamp(target))
+              print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
+              for path in schedules:
+                  target.with_name(path.name).write_bytes(path.read_bytes())
           PY
           cp kicu-engine/site/index.html publish/kicu/index.html
           cp kicu-engine/site/map.js publish/kicu/map.js
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C publish add kicu/crossings.geojson kicu/index.html kicu/map.js
+          for file in publish/kicu/priorities*.geojson; do
+            if [ -f "$file" ]; then git -C publish add "${file#publish/}"; fi
+          done
           if ! git -C publish diff --cached --quiet; then
             git -C publish commit -m 'КИЧҮ: refresh crossing intervals from validated OSM snapshot'
             git -C publish push origin HEAD:gh-pages
