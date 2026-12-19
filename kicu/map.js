@@ -29,7 +29,11 @@ const crossingPane=map.createPane('crossingPane');crossingPane.style.zIndex='560
 const crossingRenderer=L.canvas({pane:'crossingPane'});
 const crossingsLayer=L.layerGroup();
 const selectedCrossings=L.layerGroup().addTo(map);
-const proposalPane=map.createPane('proposalPane');proposalPane.style.zIndex='570';const proposalRenderer=L.canvas({pane:'proposalPane'}),proposalLayer=L.layerGroup();
+// A canvas in a higher pane captures clicks even on transparent pixels.
+// Use SVG for the small point layer: only its actual interactive paths receive
+// pointer events; clicks elsewhere reach the road canvas underneath.
+const proposalPane=map.createPane('proposalPane');proposalPane.style.zIndex='570';proposalPane.style.pointerEvents='none';
+const proposalRenderer=L.svg({pane:'proposalPane'}),proposalLayer=L.layerGroup();
 let priorityData=null,priorityFailed=false,priorityMarkers=new Map(),priorityRequest=0;
 let featureById=new Map(),routeById=new Map(),crossingPoints=new Map(),selectedRoute=null,crossingRadius=0;
 const crossingKinds=new Set(['node','snap','marked_way','grade_candidate']);
@@ -200,3 +204,4 @@ function loadPriorities(){
  }).catch(e=>{if(token!==priorityRequest)return;console.warn(e);priorityFailed=true;renderPriorities()});
 }
 loadPriorities();
+
