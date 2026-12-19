@@ -240,7 +240,7 @@ public final class CrossingGaps {
     static List<P> subline(List<PathPoint> points,double a,double b){List<P> out=new ArrayList<>();out.add(point(points,a));for(PathPoint p:points)if(p.at>a+0.001&&p.at<b-0.001)out.add(p.p);out.add(point(points,b));return out;}
     static boolean nearBoundary(P p){return Math.min(Math.min(p.x,(MAX_LON-MIN_LON)*X-p.x),Math.min(p.y,(MAX_LAT-MIN_LAT)*Y-p.y))<=25;}
     static final class Gap {
-        int id,group,component;String name,tt,klass,begin,end,chainKey,fromKind,toKind;double length,side,oneway,traffic;int junctions;double routeLength;boolean boundary,gradeOnly,searchLimited,roundabout;Road sourceRoad;double sourceFrom,sourceTo;List<PathPoint> sourcePoints;Route route;List<P> line;Set<Long> ways;boolean closed(){return route==null?!begin.equals("unknown")&&!end.equals("unknown"):isCrossingKind(begin)&&isCrossingKind(end)&&!route.sameCrossing;}
+        int id,group,component;String name,tt,klass,begin,end,chainKey,fromKind,toKind;double length,side,oneway,traffic;int junctions;double routeLength;boolean boundary,gradeOnly,searchLimited,roundabout;Road sourceRoad;double sourceFrom,sourceTo;List<PathPoint> sourcePoints;Route route;List<P> line;Set<Long> ways;List<Integer> oppositeEdges=List.of();boolean closed(){return route==null?!begin.equals("unknown")&&!end.equals("unknown"):isCrossingKind(begin)&&isCrossingKind(end)&&!route.sameCrossing;}
         boolean supported(){return side>=0.5;} boolean priority(){return closed()&&supported()&&!boundary&&!gradeOnly;} 
     }
     static List<Gap> calculate(Data d,boolean grade){
@@ -430,10 +430,85 @@ public final class CrossingGaps {
         return result;
     }
 
+    // Two separate, opposing carriageways of one street must not contribute
+    // the same longitudinal part twice to one route. Keep the actual physical
+    // graph (including crossing ports): do not merge nodes across the median.
+    static final class CarriagewayGuard {
+        static final double MAX_SEPARATION=35, MIN_OVERLAP=8, MAX_REQUIRED_OVERLAP=24, MIN_OPPOSITE_COS=.85;
+        final IdentityHashMap<GEdge,Integer> index=new IdentityHashMap<>();
+        final BitSet[] conflicts;
+        int pairs;
+        CarriagewayGuard(Component c){
+            conflicts=new BitSet[c.edges.size()];
+            Map<String,List<GEdge>> sameStreet=new HashMap<>();
+            for(int i=0;i<c.edges.size();i++){
+                GEdge e=c.edges.get(i);index.put(e,i);conflicts[i]=new BitSet();
+                if(candidate(e.g))sameStreet.computeIfAbsent(e.g.chainKey,k->new ArrayList<>()).add(e);
+            }
+            for(List<GEdge> group:sameStreet.values())for(int i=0;i<group.size();i++)for(int j=i+1;j<group.size();j++){
+                GEdge a=group.get(i),b=group.get(j);
+                if(!opposingOverlap(a.g,b.g))continue;
+                conflicts[index.get(a)].set(index.get(b));conflicts[index.get(b)].set(index.get(a));pairs++;
+            }
+        }
+        static boolean candidate(Gap g){
+            return g.name!=null&&!g.name.isBlank()&&g.chainKey!=null&&g.line!=null
+                &&g.oneway>.8&&Math.abs(g.traffic)>.8&&!g.roundabout;
+        }
+        static boolean opposingOverlap(Gap a,Gap b){
+            if(!candidate(a)||!candidate(b)||!a.chainKey.equals(b.chainKey)||a.ways.equals(b.ways))return false;
+            if(a.sourceRoad!=null&&b.sourceRoad!=null&&!sameLevel(a.sourceRoad.w,b.sourceRoad.w))return false;
+            double required=Math.max(MIN_OVERLAP,Math.min(MAX_REQUIRED_OVERLAP,.6*Math.min(a.length,b.length)));
+            if(Math.min(a.length,b.length)<required)return false;
+            // Exact interval union on each straight polyline piece. Merely
+            // approaching the other's endpoint is not longitudinal overlap:
+            // the orthogonal projection must lie inside the other piece.
+            return overlap(a,b)>=required-1e-6&&overlap(b,a)>=required-1e-6;
+        }
+        static double overlap(Gap a,Gap b){
+            double total=0;
+            for(int i=1;i<a.line.size();i++){
+                P u=a.line.get(i-1),v=a.line.get(i);double len=u.dist(v);if(len<=1e-7)continue;
+                double dx=(v.x-u.x)/len,dy=(v.y-u.y)/len;
+                List<double[]> intervals=new ArrayList<>();
+                for(int j=1;j<b.line.size();j++){
+                    P p=b.line.get(j-1),q=b.line.get(j);double other=p.dist(q);if(other<=1e-7)continue;
+                    if(Math.max(u.x,v.x)+MAX_SEPARATION<Math.min(p.x,q.x)||Math.max(p.x,q.x)+MAX_SEPARATION<Math.min(u.x,v.x)
+                     ||Math.max(u.y,v.y)+MAX_SEPARATION<Math.min(p.y,q.y)||Math.max(p.y,q.y)+MAX_SEPARATION<Math.min(u.y,v.y))continue;
+                    double ex=(q.x-p.x)/other,ey=(q.y-p.y)/other,cos=dx*ex+dy*ey;
+                    if(cos*a.traffic*b.traffic>-MIN_OPPOSITE_COS)continue;
+                    // Parameter s in metres along u->v. The projection and
+                    // signed lateral separation must both satisfy their bounds.
+                    double ax=u.x-p.x,ay=u.y-p.y,proj=ax*ex+ay*ey,lat=ax*ey-ay*ex;
+                    double lateralSlope=dx*ey-dy*ex;double[] r={0,len};
+                    if(clipLinear(r,proj,cos,0,other)&&clipLinear(r,lat,lateralSlope,-MAX_SEPARATION,MAX_SEPARATION)&&r[1]>r[0])intervals.add(r);
+                }
+                intervals.sort(Comparator.comparingDouble(x->x[0]));
+                double end=-1;
+                for(double[] r:intervals){if(r[1]>end){total+=r[1]-Math.max(r[0],end);end=r[1];}}
+            }
+            return total;
+        }
+        static boolean clipLinear(double[] range,double intercept,double slope,double min,double max){
+            if(Math.abs(slope)<1e-10)return intercept>=min-1e-8&&intercept<=max+1e-8;
+            double a=(min-intercept)/slope,b=(max-intercept)/slope;
+            range[0]=Math.max(range[0],Math.min(a,b));range[1]=Math.min(range[1],Math.max(a,b));
+            return range[1]>=range[0];
+        }
+        BitSet conflicts(GEdge e){return conflicts[index.get(e)];}
+        boolean allowed(GEdge e,BitSet used){return !conflicts(e).intersects(used);}
+        void export(Component c){
+            for(GEdge e:c.edges){
+                e.g.oppositeEdges=conflicts(e).stream().mapToObj(i->c.edges.get(i).g.id).sorted().toList();
+            }
+        }
+    }
+
     static final class Search {
         long states;boolean limited;final boolean cyclic;final Set<GNode> seen=Collections.newSetFromMap(new IdentityHashMap<>());final Set<Long> usedWays=new HashSet<>();final List<GEdge> path=new ArrayList<>();
-        final RingGuard guard;final GNode[] vertices;final double[] lengths;
-        Search(boolean cyclic,Component c){this.cyclic=cyclic;guard=new RingGuard(c);vertices=new GNode[c.nodes.size()+1];lengths=new double[vertices.length];}
+        final RingGuard guard;final CarriagewayGuard carriageways;final BitSet usedEdges=new BitSet();final GNode[] vertices;final double[] lengths;
+        Search(boolean cyclic,Component c){this(cyclic,c,new CarriagewayGuard(c));}
+        Search(boolean cyclic,Component c,CarriagewayGuard carriageways){this.cyclic=cyclic;this.carriageways=carriageways;guard=new RingGuard(c);vertices=new GNode[c.nodes.size()+1];lengths=new double[vertices.length];}
         void record(GNode begin,GNode end,double len,boolean truncated){
             if(path.isEmpty())return;
             // Same physical crossing at both ends is a loop, not two consecutive crossings.
@@ -449,36 +524,40 @@ public final class CrossingGaps {
             
             boolean any=false;
             for(GEdge e:cur.edges){
-                GNode next=e.other(cur);if(seen.contains(next)||!guard.allowed(next,len+e.g.length,vertices,lengths,path.size()+1))continue;
+                GNode next=e.other(cur);if(seen.contains(next)||!guard.allowed(next,len+e.g.length,vertices,lengths,path.size()+1)||!carriageways.allowed(e,usedEdges))continue;
                 long way=e.g.ways.iterator().next();boolean continuation=!path.isEmpty()&&path.get(path.size()-1).g.ways.contains(way);
                 if(!continuation&&usedWays.contains(way))continue;
                 boolean added=usedWays.add(way);
-                any=true;seen.add(next);path.add(e);vertices[path.size()]=next;lengths[path.size()]=len+e.g.length;dfs(start,next,len+e.g.length);path.remove(path.size()-1);seen.remove(next);if(added)usedWays.remove(way);
+                int edgeIndex=carriageways.index.get(e);usedEdges.set(edgeIndex);
+                any=true;seen.add(next);path.add(e);vertices[path.size()]=next;lengths[path.size()]=len+e.g.length;dfs(start,next,len+e.g.length);path.remove(path.size()-1);seen.remove(next);usedEdges.clear(edgeIndex);if(added)usedWays.remove(way);
             }
             // A maximal simple path in a loop with no crossing/terminal is still a measurable lower bound.
             if(!any)record(start,cur,len,false);
         }
-        void start(GNode n){seen.clear();usedWays.clear();seen.add(n);path.clear();vertices[0]=n;lengths[0]=0;dfs(n,n,0);}
+        void start(GNode n){seen.clear();usedWays.clear();usedEdges.clear();seen.add(n);path.clear();vertices[0]=n;lengths[0]=0;dfs(n,n,0);}
     }
     // Exact decomposition into biconnected blocks. A simple route visits blocks
     // along a unique branch of the block-cut tree; it cannot return through an articulation.
     // Shared OSM way IDs are carried across blocks to enforce the no-reentry rule.
     static final class ExactSolver {
-        final Component comp;final RingGuard guard;
+        final Component comp;final RingGuard guard;final CarriagewayGuard carriageways;
         final IdentityHashMap<GNode,List<Block>> at=new IdentityHashMap<>();
         final IdentityHashMap<GNode,Integer> disc=new IdentityHashMap<>(),low=new IdentityHashMap<>();
         final ArrayDeque<GEdge> stack=new ArrayDeque<>();
         final List<Block> blocks=new ArrayList<>();
         final Map<Long,Integer> shared=new HashMap<>();
         final IdentityHashMap<GEdge,Integer> ei=new IdentityHashMap<>();
+        final IdentityHashMap<GEdge,Block> edgeBlock=new IdentityHashMap<>();
+        final BitSet[] external;
         int clock; long localStates;
         static final class Block {
             final List<GEdge> edges; final Set<GNode> nodes=Collections.newSetFromMap(new IdentityHashMap<>());
-            final BitSet mask=new BitSet(); final IdentityHashMap<GNode,Map<GNode,Map<Sig,Best>>> cache=new IdentityHashMap<>();
+            final BitSet mask=new BitSet(), conflictMask=new BitSet(); final IdentityHashMap<GNode,Map<GNode,Map<Sig,Best>>> cache=new IdentityHashMap<>();
             Block(List<GEdge> edges){this.edges=edges;for(GEdge e:edges){nodes.add(e.a);nodes.add(e.b);}}
         }
-        record Sig(BitSet used,int first,int last){}
-        record State(BitSet used,int last){}
+        record Sig(BitSet used,int first,int last,BitSet conflictUsed,BitSet forbidden){}
+        record State(BitSet used,int last,BitSet forbidden){}
+        record Future(BitSet ways,BitSet conflicts){}
         static final class Path {
             final double len; final GNode start,end; final GEdge[] direct; final Path left,right;
             Path(double len,GNode start,GNode end,GEdge[] direct){this.len=len;this.start=start;this.end=end;this.direct=direct;left=right=null;}
@@ -498,13 +577,23 @@ public final class CrossingGaps {
                 b.contains.forEach((i,p)->{Path old=contains.get(i);if(old==null||a.overall.len+p.len>old.len)contains.put(i,new Path(a.overall,p));});
             }
         }
-        ExactSolver(Component c){
-            comp=c;guard=new RingGuard(c);for(int i=0;i<c.edges.size();i++)ei.put(c.edges.get(i),i);
+        ExactSolver(Component c){this(c,new CarriagewayGuard(c));}
+        ExactSolver(Component c,CarriagewayGuard carriageways){
+            comp=c;this.carriageways=carriageways;guard=new RingGuard(c);for(int i=0;i<c.edges.size();i++)ei.put(c.edges.get(i),i);
+            external=new BitSet[c.edges.size()];
             decompose(c.nodes.get(0),null);
             Map<Long,Integer> occurrences=new HashMap<>();
             for(Block b:blocks){Set<Long> ways=new HashSet<>();for(GEdge e:b.edges)ways.add(way(e));for(long w:ways)occurrences.merge(w,1,Integer::sum);for(GNode n:b.nodes)at.computeIfAbsent(n,k->new ArrayList<>()).add(b);}
             occurrences.forEach((w,n)->{if(n>1)shared.put(w,shared.size());});
-            for(Block b:blocks)for(GEdge e:b.edges){int id=shared.getOrDefault(way(e),-1);if(id>=0)b.mask.set(id);}
+            for(Block b:blocks)for(GEdge e:b.edges){int id=shared.getOrDefault(way(e),-1);if(id>=0)b.mask.set(id);edgeBlock.put(e,b);}
+            // Within-block conflicts can be checked during enumeration. Only
+            // edges incompatible with a different block enter the DP signature.
+            for(Block b:blocks)for(GEdge e:b.edges){
+                int id=ei.get(e);BitSet ext=(BitSet)carriageways.conflicts(e).clone();
+                for(int k=ext.nextSetBit(0);k>=0;k=ext.nextSetBit(k+1))if(edgeBlock.get(c.edges.get(k))==b)ext.clear(k);
+                external[id]=ext;
+                if(!ext.isEmpty())b.conflictMask.set(id);
+            }
         }
         long way(GEdge e){return e.g.ways.iterator().next();}
         void decompose(GNode n,GEdge parent){
@@ -522,37 +611,39 @@ public final class CrossingGaps {
             final Set<Long> used=new HashSet<>();
             final Set<GEdge> members=Collections.newSetFromMap(new IdentityHashMap<>());
             final GEdge[] path;final int[] ids;final GNode[] vertices;final double[] lengths;
-            final BitSet mask=new BitSet();
+            final BitSet mask=new BitSet(), usedEdges=new BitSet(), conflictUsed=new BitSet();
             Local(Block b,GNode n){this.b=b;start=n;members.addAll(b.edges);path=new GEdge[b.edges.size()];ids=new int[path.length];vertices=new GNode[path.length+1];lengths=new double[vertices.length];seen.add(n);vertices[0]=n;}
-            void dfs(GNode cur,int depth,double len,long last,int firstShared,int lastShared){
+            void dfs(GNode cur,int depth,double len,long last,int firstShared,int lastShared,BitSet forbidden){
                 localStates++;
                 if(depth>0){
                     // Compress paths having the same cross-block compatibility.
-                    Sig key=new Sig((BitSet)mask.clone(),firstShared,lastShared);
+                    Sig key=new Sig((BitSet)mask.clone(),firstShared,lastShared,(BitSet)conflictUsed.clone(),forbidden);
                     Best best=results.computeIfAbsent(cur,k->new HashMap<>()).computeIfAbsent(key,k->new Best());
                     boolean better=best.overall==null||len>best.overall.len;
                     if(!better)for(int i=0;i<depth;i++){Path prior=best.contains.get(ids[i]);if(prior==null||len>prior.len){better=true;break;}}
                     if(better)best.local(new Path(len,start,cur,Arrays.copyOf(path,depth)),ids,depth);
                     if(cur.terminal())return;
                 }
-                for(GEdge e:cur.edges){if(!members.contains(e))continue;GNode v=e.other(cur);if(seen.contains(v)||!guard.allowed(v,len+e.g.length,vertices,lengths,depth+1))continue;long w=way(e);
+                for(GEdge e:cur.edges){if(!members.contains(e))continue;GNode v=e.other(cur);if(seen.contains(v)||!guard.allowed(v,len+e.g.length,vertices,lengths,depth+1)||!carriageways.allowed(e,usedEdges))continue;long w=way(e);
                     if(depth>0&&w!=last&&used.contains(w))continue;boolean added=used.add(w);int sh=shared.getOrDefault(w,-1);if(added&&sh>=0)mask.set(sh);
-                    seen.add(v);path[depth]=e;ids[depth]=ei.get(e);vertices[depth+1]=v;lengths[depth+1]=len+e.g.length;
-                    dfs(v,depth+1,len+e.g.length,w,depth==0?sh:firstShared,sh);
-                    seen.remove(v);if(added){used.remove(w);if(sh>=0)mask.clear(sh);}
+                    int id=ei.get(e);usedEdges.set(id);BitSet nextForbidden=forbidden;
+                    if(!external[id].isEmpty()){conflictUsed.set(id);nextForbidden=(BitSet)forbidden.clone();nextForbidden.or(external[id]);}
+                    seen.add(v);path[depth]=e;ids[depth]=id;vertices[depth+1]=v;lengths[depth+1]=len+e.g.length;
+                    dfs(v,depth+1,len+e.g.length,w,depth==0?sh:firstShared,sh,nextForbidden);
+                    seen.remove(v);usedEdges.clear(id);conflictUsed.clear(id);if(added){used.remove(w);if(sh>=0)mask.clear(sh);}
                 }
             }
         }
-        Map<GNode,Map<Sig,Best>> local(Block b,GNode n){return b.cache.computeIfAbsent(n,k->{Local l=new Local(b,n);l.dfs(n,0,0,Long.MIN_VALUE,-1,-1);return l.results;});}
-        // Only ways that occur ahead can affect future compatibility.
-        BitSet subtree(Block b,GNode entry){
-            BitSet mask=(BitSet)b.mask.clone();
-            for(GNode n:b.nodes)if(n!=entry)for(Block next:at.get(n))if(next!=b)mask.or(subtree(next,n));
-            return mask;
+        Map<GNode,Map<Sig,Best>> local(Block b,GNode n){return b.cache.computeIfAbsent(n,k->{Local l=new Local(b,n);l.dfs(n,0,0,Long.MIN_VALUE,-1,-1,new BitSet());return l.results;});}
+        // Only way IDs and prohibited edges occurring ahead can affect compatibility.
+        Future subtree(Block b,GNode entry){
+            BitSet mask=(BitSet)b.mask.clone(),conflicts=(BitSet)b.conflictMask.clone();
+            for(GNode n:b.nodes)if(n!=entry)for(Block next:at.get(n))if(next!=b){Future f=subtree(next,n);mask.or(f.ways);conflicts.or(f.conflicts);}
+            return new Future(mask,conflicts);
         }
-        Map<State,Best> trim(Map<State,Best> states,BitSet future){
+        Map<State,Best> trim(Map<State,Best> states,Future future){
             Map<State,Best> out=new HashMap<>();
-            states.forEach((k,v)->{BitSet m=(BitSet)k.used.clone();m.and(future);State key=new State(m,k.last>=0&&future.get(k.last)?k.last:-1);out.computeIfAbsent(key,z->new Best()).merge(v);});
+            states.forEach((k,v)->{BitSet m=(BitSet)k.used.clone();m.and(future.ways);BitSet f=(BitSet)k.forbidden.clone();f.and(future.conflicts);State key=new State(m,k.last>=0&&future.ways.get(k.last)?k.last:-1,f);out.computeIfAbsent(key,z->new Best()).merge(v);});
             return out;
         }
         void record(Best best){
@@ -565,16 +656,16 @@ public final class CrossingGaps {
             for(var exit:local(b,entry).entrySet()){
                 Map<State,Best> output=new HashMap<>();
                 for(var x:input.entrySet())for(var y:exit.getValue().entrySet()){
-                    State a=x.getKey();Sig s=y.getKey();BitSet overlap=(BitSet)a.used.clone();overlap.and(s.used);
+                    State a=x.getKey();Sig s=y.getKey();if(a.forbidden.intersects(s.conflictUsed))continue;BitSet overlap=(BitSet)a.used.clone();overlap.and(s.used);
                     if(!overlap.isEmpty()&&(overlap.cardinality()!=1||a.last<0||a.last!=s.first||!overlap.get(a.last)))continue;
-                    BitSet union=(BitSet)a.used.clone();union.or(s.used);State key=new State(union,s.last);
+                    BitSet union=(BitSet)a.used.clone();union.or(s.used);BitSet prohibited=(BitSet)a.forbidden.clone();prohibited.or(s.forbidden);State key=new State(union,s.last,prohibited);
                     output.computeIfAbsent(key,k->new Best()).concat(x.getValue(),y.getValue());
                 }
                 for(Best best:output.values())record(best);
                 GNode n=exit.getKey();if(!n.terminal()&&!output.isEmpty())for(Block next:at.get(n))if(next!=b)visit(next,n,output);
             }
         }
-        void start(GNode n){Best init=new Best();init.overall=new Path(0,n,n,new GEdge[0]);Map<State,Best> st=Map.of(new State(new BitSet(),-1),init);for(Block b:at.get(n))visit(b,n,st);}
+        void start(GNode n){Best init=new Best();init.overall=new Path(0,n,n,new GEdge[0]);Map<State,Best> st=Map.of(new State(new BitSet(),-1,new BitSet()),init);for(Block b:at.get(n))visit(b,n,st);}
         void solve(){
             List<GNode> starts=comp.nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=comp.nodes;
             for(GNode n:starts)start(n);
@@ -587,11 +678,13 @@ public final class CrossingGaps {
     }
 
     static List<Gap> calculateGraph(Data d,boolean grade){
-        List<GEdge> edges=splitDominatedRingEdges(buildGraph(d,grade));List<Component> comps=components(edges);int limited=0,cyclic=0,maxEdges=0,component=0;
-        for(Component c:comps){component++;boolean cycle=c.edges.size()>=c.nodes.size();if(cycle)cyclic++;maxEdges=Math.max(maxEdges,c.edges.size());Search search=new Search(cycle,c);
+        List<GEdge> edges=splitDominatedRingEdges(buildGraph(d,grade));List<Component> comps=components(edges);int limited=0,cyclic=0,maxEdges=0,component=0,pairedEdges=0,pairedComponents=0;
+        for(Component c:comps){component++;boolean cycle=c.edges.size()>=c.nodes.size();if(cycle)cyclic++;maxEdges=Math.max(maxEdges,c.edges.size());CarriagewayGuard carriageways=new CarriagewayGuard(c);carriageways.export(c);
+            pairedEdges+=carriageways.pairs;if(carriageways.pairs>0)pairedComponents++;
+            Search search=new Search(cycle,c,carriageways);
             List<GNode> starts=c.nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=c.nodes;
             // Long branches first helps cover the physical network before budget is reached.
-            if(c.edges.size()>50 && cycle) new ExactSolver(c).solve();
+            if(c.edges.size()>50 && cycle) new ExactSolver(c,carriageways).solve();
             else {
                 for(GNode n:starts)search.start(n);
                 for(GEdge e:c.edges)if(e.best==null){search.start(e.a);search.start(e.b);}
@@ -603,6 +696,7 @@ public final class CrossingGaps {
         }
         List<Gap> result=edges.stream().map(e->e.g).toList();
         Map<Route,Integer> ids=new IdentityHashMap<>();int id=0;for(Gap g:result){if(!ids.containsKey(g.route)){ids.put(g.route,++id);g.route.id=id;}}
+        System.out.printf(Locale.ROOT,"Opposite-carriageway guard: %d conflicting pairs in %d components%n",pairedEdges,pairedComponents);
         System.out.printf(Locale.ROOT,"Graph: %d edges, %d components (%d cyclic, %d limited); largest component %d edges; %d distinct witness routes%n",edges.size(),comps.size(),cyclic,limited,maxEdges,id);
         return result;
     }
@@ -623,9 +717,9 @@ public final class CrossingGaps {
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v6\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v7\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
             boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
-                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+",\"oppositeEdges\":"+g.oppositeEdges+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
                 for(int i=0;i<g.line.size();i++){if(i>0)out.write(",");out.write(coord(g.line.get(i)));}out.write("]}}");
             }out.write("],\"routes\":[");Set<Integer> emitted=new HashSet<>();boolean firstRoute=true;
             for(Gap g:gaps)if(g.route!=null&&emitted.add(g.route.id)){Route r=g.route;if(!firstRoute)out.write(",");firstRoute=false;out.write("{\"id\":"+r.id+",\"length\":"+fmt(r.length)+",\"begin\":"+q(r.begin)+",\"end\":"+q(r.end)+",\"sameCrossing\":"+r.sameCrossing+",\"beginOsmId\":"+r.beginOsmId+",\"endOsmId\":"+r.endOsmId+",\"edgeIds\":"+Arrays.toString(r.edges)+"}");}
@@ -648,13 +742,20 @@ public final class CrossingGaps {
             for(int i=1;i<n;i++){Gap g=new Gap();g.id=edges.size()+1;g.length=trial<200?1+rng.nextInt(60):20;g.roundabout=trial>=200&&rng.nextBoolean();g.ways=Set.of((long)rng.nextInt(6));edges.add(new GEdge(nodes.get(i),nodes.get(rng.nextInt(i)),g));}
             for(int i=0;i<5;i++){int a=rng.nextInt(n),b=rng.nextInt(n);if(a==b)continue;Gap g=new Gap();g.id=edges.size()+1;g.length=trial<200?1+rng.nextInt(60):20;g.roundabout=trial>=200&&rng.nextBoolean();g.ways=Set.of((long)rng.nextInt(6));edges.add(new GEdge(nodes.get(a),nodes.get(b),g));}
             for(GNode v:nodes)if(v.edges.size()==1)v.kind="network_end";
-            Component c=new Component(nodes,edges);Search brute=new Search(true,c);List<GNode> starts=nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=nodes;
+            Component c=new Component(nodes,edges);CarriagewayGuard carriageways=new CarriagewayGuard(c);
+            // Exercise conflicts spanning different blocks as well as conflicts
+            // within a block, independently of geometric matching.
+            if(trial%2==1)for(int k=0;k<4;k++){
+                int x=rng.nextInt(edges.size()),y=rng.nextInt(edges.size());if(x==y)continue;
+                carriageways.conflicts[x].set(y);carriageways.conflicts[y].set(x);
+            }
+            Search brute=new Search(true,c,carriageways);List<GNode> starts=nodes.stream().filter(GNode::terminal).toList();if(starts.isEmpty())starts=nodes;
             for(GNode v:starts)brute.start(v);for(GEdge e:edges)if(e.best==null){brute.start(e.a);brute.start(e.b);}
             double[] expected=edges.stream().mapToDouble(e->e.best.length).toArray();for(GEdge e:edges)e.best=null;
-            new ExactSolver(c).solve();
+            new ExactSolver(c,carriageways).solve();
             for(int i=0;i<edges.size();i++)check(Math.abs(expected[i]-edges.get(i).best.length)<0.001,"Exact block search differs from exhaustive search, trial "+trial+", edge "+i);
         }
-        System.out.println("400 randomized block decomposition comparisons passed (200 with ring guards)");
+        System.out.println("400 randomized block decomposition comparisons passed (200 with ring guards, 200 with cross-edge conflicts)");
     }
     static GEdge regressionEdge(List<GEdge> es,GNode[] ns,int a,int b,long osm,double length,boolean ring){
         Gap g=new Gap();g.id=es.size()+1;g.ways=Set.of(osm);g.length=length;g.roundabout=ring;
@@ -719,6 +820,43 @@ public final class CrossingGaps {
         System.out.println("Ring regressions passed: actual Kazan route, crossing on short arc, full physical coverage");
     }
 
+    static void carriagewayRegression(){
+        P a=P.of(55.77,49.10),b=new P(a.x+400,a.y),c=new P(b.x,b.y+15),d=new P(a.x,a.y+15);
+        V va=new V(9001,a),vb=new V(9002,b),vc=new V(9003,c),vd=new V(9004,d);
+        Way left=testWay(9001,"Dual street","secondary",true,va,vb);
+        Way connector=testWay(9002,"","secondary",false,vb,vc);
+        Way right=testWay(9003,"Dual street","secondary",true,vc,vd);
+        left.tags.put("oneway","yes");right.tags.put("oneway","yes");
+        List<Crossing> crossings=List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vd.id,vd.p,Map.of()));
+        Data fixture=new Data(List.of(left,connector,right),crossings,"");
+        List<GEdge> es=buildGraph(fixture,true);Component comp=components(es).get(0);
+        CarriagewayGuard guard=new CarriagewayGuard(comp);
+        check(guard.pairs==1,"Match parallel opposing carriageways with longitudinal overlap");
+        solveSmall(comp);
+        double[] expected=comp.edges.stream().mapToDouble(e->e.best.length).toArray();
+        for(double len:expected)check(Math.abs(len-415)<.01,"No 815 m out-and-back on a 400 m divided street");
+        for(GEdge e:es)e.best=null;new ExactSolver(comp,guard).solve();
+        for(int i=0;i<expected.length;i++)check(Math.abs(comp.edges.get(i).best.length-expected[i])<.001,"Carriageway conflict across articulation / block boundary");
+        List<Gap> result=calculateGraph(fixture,true);
+        check(result.size()==3&&Math.abs(result.stream().mapToDouble(g->g.length).sum()-815)<.01,"Retain every physical carriageway and connector");
+        check(result.stream().filter(g->!g.oppositeEdges.isEmpty()).count()==2,"Expose symmetric conflict metadata");
+        right.tags.put("oneway","-1");
+        result=calculateGraph(fixture,true);
+        check(result.stream().allMatch(g->Math.abs(g.routeLength-815)<.01),"Parallel same-direction roads are not suppressed");
+        right.tags.put("oneway","yes");right.tags.put("name","Other street");
+        result=calculateGraph(fixture,true);
+        check(result.stream().allMatch(g->Math.abs(g.routeLength-815)<.01),"Different streets are not suppressed");
+        right.tags.put("name","Dual street");right.tags.put("layer","1");
+        result=calculateGraph(fixture,true);
+        check(result.stream().allMatch(g->Math.abs(g.routeLength-815)<.01),"Different levels are not treated as a divided street");
+        // Adjacent longitudinal intervals (but no projection overlap) may be
+        // traversed successively even when the one-way tags differ.
+        Way ahead=testWay(9004,"Dual street","secondary",true,new V(9005,new P(c.x+400,c.y)),vc);
+        ahead.tags.put("oneway","yes");
+        result=calculateGraph(new Data(List.of(left,connector,ahead),List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(9005,ahead.v.get(0).p,Map.of())),""),true);
+        check(result.stream().allMatch(g->Math.abs(g.routeLength-815)<.01),"Keep non-overlapping portions of the same street");
+        System.out.println("Opposite-carriageway regressions passed");
+    }
     static void selfTest(){
         P a=P.of(55.75,49.10),b=new P(a.x+300,a.y),c=new P(a.x+650,a.y);
         V va=new V(100,a),vb=new V(101,b),vc=new V(102,c);
@@ -766,7 +904,7 @@ public final class CrossingGaps {
         Data stopData=new Data(List.of(side,main),List.of(ca,new Crossing(vb.id,vb.p,Map.of()),new Crossing(dest.id,dest.p,Map.of())),"");
         graph=calculateGraph(stopData,true);check(graph.stream().noneMatch(x->x.routeLength>500.01),"Stop at first crossing, including at shared junction");
         Data noCross=new Data(List.of(side,main),List.of(),"");graph=calculateGraph(noCross,true);check(graph.stream().allMatch(x->Math.abs(x.routeLength-800)<.01&&!x.boundary),"No crossing: measure full reachable chain");
-        ringRegression();decompositionTest();
+        ringRegression();carriagewayRegression();decompositionTest();
         System.out.println("КИЧҮ self-test passed");
     }
     public static void main(String[] args) throws Exception{

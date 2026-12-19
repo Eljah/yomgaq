@@ -71,7 +71,7 @@ jobs:
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
           expected = [48.7235616,55.5569494,49.4521040,55.9538704]
-          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v6":
+          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v7":
               raise ValueError("Incorrect crossing graph model")
           result = json.loads(source.read_text())
           features = result["features"]
@@ -95,6 +95,18 @@ jobs:
                   element.clear()
           assert observed <= names, f"Missing regression streets: {observed - names}"
 
+          by_id = {f["properties"]["id"]: f["properties"] for f in features}
+          # Conflict pairs must be symmetric, and no published route may
+          # contain overlapping opposing carriageways.
+          for id, p in by_id.items():
+              assert set(p["oppositeEdges"]) <= ids
+              assert id not in p["oppositeEdges"]
+              assert all(id in by_id[other]["oppositeEdges"] for other in p["oppositeEdges"])
+          for r in routes.values():
+              route_ids = set(r["edgeIds"])
+              assert len(route_ids) == len(r["edgeIds"])
+              for id in route_ids:
+                  assert not route_ids.intersection(by_id[id]["oppositeEdges"]), f"Opposing carriageway repeat in route {r['id']}"
           for f in features:
               p = f["properties"]
               r = routes[p["routeId"]]
@@ -104,7 +116,7 @@ jobs:
               assert isinstance(p["roundabout"], bool)
           if result["bbox"] != expected:
               raise ValueError("Incorrect sidewalk coverage box")
-          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v6" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
+          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v7" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               print("Preserving newer published snapshot:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
