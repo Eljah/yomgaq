@@ -1,0 +1,58 @@
+name: KIÇÜ fresh crossing analysis
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kicu-engine/**'
+      - '.github/workflows/kicu.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: kicu-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: kicu-engine
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and validate calculation
+        run: |
+          mvn -B -ntp -f kicu-engine/pom.xml package
+          java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
+      - name: Download fresh OSM and calculate intervals
+        run: |
+          java -Xmx2g -jar kicu-engine/target/crossing-gaps-1.0.0.jar --download fresh.osm
+          java -Xmx2g -jar kicu-engine/target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kicu-fresh-results
+          path: crossings.geojson
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: publish
+          sparse-checkout: kicu
+      - name: Publish KIÇÜ data only
+        run: |
+          test -f publish/kicu/index.html
+          cp crossings.geojson publish/kicu/crossings.geojson
+          git -C publish config user.name 'github-actions[bot]'
+          git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C publish add kicu/crossings.geojson
+          if ! git -C publish diff --cached --quiet; then
+            git -C publish commit -m 'KIÇÜ: refresh crossing intervals from validated OSM snapshot'
+            git -C publish push origin HEAD:gh-pages
+          fi
+      - name: Request Pages rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/${{ github.repository }}/pages/builds
