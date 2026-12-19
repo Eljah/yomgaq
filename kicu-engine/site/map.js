@@ -17,6 +17,11 @@ Object.assign(dict.en,{cityDeficit:'Network-wide crossing deficit',proposalLayer
 Object.assign(dict.ru,{priorityObjective:'По какому критерию строить очередь',allNorms:'Все шесть порогов (равные веса)',selectedNorm:'Только выбранный порог',objectiveNote:'Для отдельного порога максимизируется его собственное сокращение красной длины; другие пороги не должны ухудшиться.'});
 Object.assign(dict.tt,{priorityObjective:'Чиратны исәпләү күрсәткече',allNorms:'Алты чик (тигез авырлык)',selectedNorm:'Сайланган чик кенә',objectiveNote:'Аерым чик өчен нәкъ шул чикнең кызыл озынлыгы иң күп кимергә тиеш; башка чикләр начараймаска тиеш.'});
 Object.assign(dict.en,{priorityObjective:'Sequence objective',allNorms:'All six thresholds (equal weights)',selectedNorm:'Selected threshold only',objectiveNote:'For an individual threshold, maximise its own red-length reduction without worsening any other threshold.'});
+Object.assign(dict.tt,{methodGraph:'Юл графы һәм кичүләр',methodMetrics:'Нормативлар һәм шәһәр күрсәткечләре',methodPriority:'Яңа кичүләрнең өстенлекләре',auditPriority:'Бу кандидатның исәбен карарга'});
+Object.assign(dict.ru,{methodGraph:'Дорожный граф и поиск интервалов',methodMetrics:'Нормативы и городские метрики',methodPriority:'Приоритеты новых переходов',auditPriority:'Посмотреть расчёт этой точки'});
+Object.assign(dict.en,{methodGraph:'Road graph and crossing-free intervals',methodMetrics:'Norms and network-wide metrics',methodPriority:'Priorities for new crossings',auditPriority:'Inspect this candidate’s calculation'});
+function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(candidate!==null)q.set('candidate',candidate);return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
+function updateMethods(){for(const [id,page] of [['method-graph','graph'],['method-metrics','metrics'],['method-priorities','priorities'],['method-priority-general','priorities']])$(id).href=methodUrl(page);}
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -41,7 +46,7 @@ map.on('popupclose',clearSelection);
 map.on('zoomend',updateCrossingMarkers);
 function num(x,d=0){return Number(x).toLocaleString(lang==='tt'?'ru':lang,{maximumFractionDigits:d});}
 function nm(p){return lang==='tt'&&p.tt?p.tt:p.name||t('unnamed')+' · '+p.class;}
-function setlang(){document.documentElement.lang=lang;document.title=t('brand')+' · '+t('title');$('brand').textContent=t('brand');$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));const prev=$('limit').value||'400';$('limit').replaceChildren(...norms.map(n=>new Option(n.m+' '+t('m')+' — '+n.ref,n.m)));$('limit').value=prev;updateNorm();render();}
+function setlang(){document.documentElement.lang=lang;document.title=t('brand')+' · '+t('title');$('brand').textContent=t('brand');$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));const prev=$('limit').value||'400';$('limit').replaceChildren(...norms.map(n=>new Option(n.m+' '+t('m')+' — '+n.ref,n.m)));$('limit').value=prev;updateNorm();updateMethods();render();}
 function routeLength(p){return p.routeLength;}
 const sp='https://meganorm.ru/mega_doc/norm_update_26042025/normy/0/sp_396_1325800_2018_svod_pravil_ulitsy_i_dorogi_naselennykh.html';
 const gost='https://rags.ru/documents/prod/prikaz/29/izmen_28416.html';
@@ -144,8 +149,10 @@ function priorityPopup(p){
  for(const [id,label] of [[p.way,t('roadClass')],...[...new Set(p.approachWays)].map(id=>[id,t('approach')])]){
   const x=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/way/'+id;a.target='_blank';a.rel='noopener';a.textContent=label+' · '+id;x.append(a);el.append(x);
  }
+ const audit=nodeAudit(p);el.append(audit);
  return el;
 }
+function nodeAudit(p){const row=document.createElement('p'),a=document.createElement('a');a.href=methodUrl('priorities',p.id);a.textContent=t('auditPriority');row.append(a);return row;}
 function renderPriorities(){
  const tbody=$('city-metrics').querySelector('tbody');tbody.replaceChildren();
  const budget=$('proposal-budget'),list=$('priorities');list.replaceChildren();proposalLayer.clearLayers();priorityMarkers.clear();
@@ -194,6 +201,7 @@ setlang();
 fetch('crossings.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!d.features?.length||!d.osmTimestamp)throw Error('Invalid GeoJSON');if(!['crossing-route-graph-v3','crossing-route-graph-v4','crossing-route-graph-v5','crossing-route-graph-v6','crossing-route-graph-v7'].includes(d.model)||!d.routes?.length)throw Error('Old graph data');data=d;featureById=new Map(data.features.map(f=>[f.properties.id,f]));routeById=new Map(data.routes.map(r=>[r.id,r]));crossingPoints=collectCrossingPoints(data.features);crossingsLayer.clearLayers();crossingRadius=0;render();updateCrossingMarkers()}).catch(e=>{console.warn(e);failed=true;render();});
 
 function loadPriorities(){
+ updateMethods();
  const token=++priorityRequest,objective=$('priority-mode').value==='limit'?Number($('limit').value):0;
  const url=objective?'priorities-'+objective+'.geojson':'priorities.geojson';
  $('download-proposals').href=url;priorityData=null;priorityFailed=false;renderPriorities();

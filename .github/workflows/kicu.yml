@@ -157,9 +157,10 @@ jobs:
           PY
           cp kicu-engine/site/index.html publish/kicu/index.html
           cp kicu-engine/site/map.js publish/kicu/map.js
+          cp kicu-engine/site/method-*.html kicu-engine/site/methods.js kicu-engine/site/methods.css publish/kicu/
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C publish add kicu/crossings.geojson kicu/index.html kicu/map.js
+          git -C publish add kicu/crossings.geojson kicu/index.html kicu/map.js kicu/method-*.html kicu/methods.js kicu/methods.css
           for file in publish/kicu/priorities*.geojson; do
             if [ -f "$file" ]; then git -C publish add "${file#publish/}"; fi
           done
