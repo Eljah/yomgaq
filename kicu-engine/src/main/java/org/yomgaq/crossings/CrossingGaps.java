@@ -34,14 +34,33 @@ public final class CrossingGaps {
         String layer(){if(tags.containsKey("layer"))return tag("layer");if(tag("bridge").matches("yes|viaduct|movable|boardwalk"))return "1";if(tag("tunnel").equals("yes"))return "-1";return "0";}
         boolean restricted(){return Set.of("no","private").contains(tag("foot"))||(!tag("foot").matches("yes|designated|permissive")&&Set.of("no","private").contains(tag("access")));}
         boolean gradeOnly(){return klass().matches("motorway(_link)?")||tag("motorroad").equals("yes");}
-        boolean major(){
+        boolean publicMotorRoad(){
             if(!MOTOR.contains(klass())||tag("area").equals("yes")||stationInterior())return false;
-            // Reuse the sidewalk model: ordinary two-way local roads are shared space.
-            // Do not discard public roads merely because walking is prohibited.
             String motorAccess=tag("motorcar");if(motorAccess.isEmpty())motorAccess=tag("motor_vehicle");if(motorAccess.isEmpty())motorAccess=tag("vehicle");if(motorAccess.isEmpty())motorAccess=tag("access");
-            if(Set.of("no","private").contains(motorAccess))return false;
+            return !Set.of("no","private").contains(motorAccess);
+        }
+        boolean residentialCandidate(){
+            // A local street is not automatically shared space. Explicit living
+            // street / very-low-speed evidence is excluded from this extension.
+            return klass().equals("residential")&&publicMotorRoad()
+                &&!tag("living_street").equals("yes")
+                &&!tag("zone:traffic").contains("living_street")
+                &&!tag("maxspeed").matches("RU:living_street|[0-9]|1[0-9]|20");
+        }
+        boolean residentialStreet(){
+            if(!residentialCandidate())return false;
+            // Ordinary public street evidence, rather than name alone.
+            return tag("lanes").matches("[2-9][0-9]*")||side()||
+                List.of("maxspeed","maxspeed:forward","maxspeed:backward").stream()
+                    .map(this::tag).anyMatch(s->s.matches("RU:urban|[3-9][0-9]|[1-9][0-9][0-9]"));
+        }
+        boolean major(){return major(false);}
+        boolean major(boolean sameStreetContinuation){
+            if(!publicMotorRoad())return false;
+            // Keep the existing explicit access/direction exceptions, but also
+            // include ordinary two-way residential streets with street evidence.
             boolean explicitlyRestricted=Set.of("no","private").contains(tag("foot"))||gradeOnly()||tag("expressway").equals("yes")||tag("dual_carriageway").equals("yes");
-            return !SHARED_LOCAL.contains(klass())||one()||tag("junction").matches("roundabout|circular")||explicitlyRestricted;
+            return !SHARED_LOCAL.contains(klass())||one()||tag("junction").matches("roundabout|circular")||explicitlyRestricted||residentialStreet()||sameStreetContinuation&&residentialCandidate();
         }
         String chainKey(){return !name().isEmpty()?"name:"+name():!tag("ref").isBlank()?"ref:"+tag("ref"):"class:"+klass();}
         boolean stationInterior(){return tag("railway").matches("subway|platform|station|halt")||tag("public_transport").matches("platform|station|stop_position")||tag("indoor").matches("yes|corridor|room|area")||tag("subway").equals("yes");}
@@ -142,13 +161,35 @@ public final class CrossingGaps {
         }
         if(cur!=null){cur.init();out.add(cur);}return out;
     }
+    // OSM sometimes changes lane/speed/sidewalk tags mid-street. Propagate
+    // qualifying evidence only along topologically connected residential ways
+    // with the same nonempty name and level. Never bridge a shared/private way
+    // or propagate the classification to unrelated streets at a junction.
+    static Set<Way> residentialContinuations(List<Way> ways){
+        Map<String,List<Way>> at=new HashMap<>();
+        Set<Way> included=Collections.newSetFromMap(new IdentityHashMap<>());
+        ArrayDeque<Way> queue=new ArrayDeque<>();
+        for(Way w:ways)if(w.residentialCandidate()&&!w.name().isEmpty()){
+            for(V v:w.v)at.computeIfAbsent(w.name()+"\u0000"+w.layer()+"\u0000"+vertex(v),k->new ArrayList<>()).add(w);
+            if(w.residentialStreet()&&included.add(w))queue.add(w);
+        }
+        while(!queue.isEmpty()){
+            Way w=queue.remove();
+            for(V v:w.v){
+                List<Way> touching=at.remove(w.name()+"\u0000"+w.layer()+"\u0000"+vertex(v));
+                if(touching!=null)for(Way next:touching)if(included.add(next))queue.add(next);
+            }
+        }
+        return included;
+    }
     static List<Road> prepare(Data d) {
         Grid<Seg> feet=new Grid<>(), roadSegments=new Grid<>();Map<String,Set<String>> streetAt=new HashMap<>();
         Map<Long,List<Hit>> exact=new HashMap<>();List<Road> roads=new ArrayList<>();Map<Way,Road> rmap=new IdentityHashMap<>();
+        Set<Way> residential= residentialContinuations(d.ways);
         for(Way w:d.ways){
             if(MOTOR.contains(w.klass()))for(V v:w.v)streetAt.computeIfAbsent(vertex(v),k->new HashSet<>()).add(w.name().isEmpty()?"#"+w.id:w.name());
             if(w.foot())for(int i=1;i<w.v.size();i++)feet.add(new Seg(w,w.v.get(i-1).p,w.v.get(i).p,i),w.v.get(i-1).p,w.v.get(i).p);
-            if(w.major())for(Way part:clip(w)){
+            if(w.major(residential.contains(w)))for(Way part:clip(w)){
                 Road r=new Road(part);roads.add(r);rmap.put(part,r);
                 for(int i=0;i<part.v.size();i++){V v=part.v.get(i);if(v.id!=0)exact.computeIfAbsent(v.id,k->new ArrayList<>()).add(new Hit(r,part.cum[i],0));}
                 for(int i=1;i<part.v.size();i++)roadSegments.add(new Seg(part,part.v.get(i-1).p,part.v.get(i).p,i),part.v.get(i-1).p,part.v.get(i).p);
@@ -582,7 +623,7 @@ public final class CrossingGaps {
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v5\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v6\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
             boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
                 out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
                 for(int i=0;i<g.line.size();i++){if(i>0)out.write(",");out.write(coord(g.line.get(i)));}out.write("]}}");
@@ -697,7 +738,23 @@ public final class CrossingGaps {
         List<Gap> dual=calculate(dd,true);check(dual.size()==2&&dual.get(0).group==dual.get(1).group,"Opposite carriageways match");
         p2.tags.put("oneway","-1");dual=calculate(dd,true);check(dual.get(0).group!=dual.get(1).group,"Same-direction carriageways stay separate");
         Way local=testWay(8,"Local","residential",false,va,vb);
-        check(!local.major(),"Two-way residential shared");local.tags.put("oneway","yes");check(local.major(),"One-way local not shared");
+        check(!local.major(),"Unclassified shared-space assumption retained without ordinary street evidence");
+        local.tags.put("lanes","2");check(local.major(),"Two-lane residential street included");
+        local.tags.remove("lanes");local.tags.put("maxspeed","RU:urban");check(local.major(),"Urban-speed residential street included");
+        local.tags.remove("maxspeed");local.tags.put("sidewalk","both");check(local.major(),"Residential with sidewalk included");
+        local.tags.remove("sidewalk");local.tags.put("maxspeed:forward","40");check(local.major(),"Directional street speed included");
+        local.tags.put("maxspeed","RU:living_street");check(!local.major(),"Explicit living street not included by residential extension");
+        local.tags.remove("maxspeed");local.tags.remove("maxspeed:forward");local.tags.put("oneway","yes");check(local.major(),"One-way local not shared");
+        local.tags.remove("oneway");local.tags.put("lanes","2");local.tags.put("access","private");check(!local.major(),"Private residential still excluded");local.tags.remove("access");
+        Way continuation=testWay(81,"Local","residential",false,vb,vc);
+        Way other=testWay(82,"Other","residential",false,vb,new V(199,new P(b.x,b.y+100)));
+        Way isolated=testWay(83,"Local","residential",false,new V(801,new P(a.x,a.y+200)),new V(802,new P(b.x,b.y+200)));
+        Way shared=testWay(84,"Local","residential",false,vc,new V(803,new P(c.x+100,c.y)));shared.tags.put("maxspeed","20");
+        Set<Way> additions=residentialContinuations(List.of(local,continuation,other,isolated,shared));
+        check(additions.contains(local)&&additions.contains(continuation)&&!additions.contains(other)&&!additions.contains(isolated)&&!additions.contains(shared),"Propagate ordinary street evidence along the connected same named street only");
+        List<Gap> residentialGraph=calculateGraph(new Data(List.of(local,continuation,other,isolated,shared),List.of(ca,cc),""),true);
+        check(residentialGraph.size()==2&&residentialGraph.stream().allMatch(x->Math.abs(x.routeLength-650)<.01),"Include the full two-way residential chain");
+        Way service=testWay(85,"Drive","service",true,va,vb);service.tags.put("lanes","2");check(!service.major(),"Two-way service still treated as shared");
         Way unclassified=testWay(9,"","unclassified",false,va,vb);check(unclassified.major(),"Unnamed unclassified included");
         Way restricted=testWay(10,"","motorway",false,va,vb);restricted.tags.put("foot","no");check(restricted.major(),"Walking restriction is not a reason to drop road");
         Way boundary=testWay(11,"Boundary","primary",true,new V(301,new P(-30,100)),new V(302,new P(40,100)));

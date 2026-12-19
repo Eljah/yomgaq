@@ -71,7 +71,7 @@ jobs:
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
           expected = [48.7235616,55.5569494,49.4521040,55.9538704]
-          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v5":
+          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v6":
               raise ValueError("Incorrect crossing graph model")
           result = json.loads(source.read_text())
           features = result["features"]
@@ -79,6 +79,22 @@ jobs:
           routes = {r["id"]: r for r in result["routes"]}
           assert all(not f["properties"]["searchLimited"] for f in features), "Search incomplete"
           assert len(ids) == len(features), "Duplicate physical edge IDs"
+          # Require known street evidence to survive preprocessing, when the
+          # named street still exists in the current OSM input.
+          import xml.etree.ElementTree as ET
+          expected_streets = {"улица Сабан", "Бакалейная улица"}
+          names = {f["properties"]["name"] for f in features}
+          observed = set()
+          for _, element in ET.iterparse("fresh.osm", events=("end",)):
+              if element.tag == "way":
+                  tags = {t.get("k"): t.get("v") for t in element.findall("tag")}
+                  if tags.get("name") in expected_streets and tags.get("highway") in {"residential", "unclassified", "tertiary", "secondary", "primary"}:
+                      observed.add(tags["name"])
+                  element.clear()
+              elif element.tag == "node":
+                  element.clear()
+          assert observed <= names, f"Missing regression streets: {observed - names}"
+
           for f in features:
               p = f["properties"]
               r = routes[p["routeId"]]
@@ -88,7 +104,7 @@ jobs:
               assert isinstance(p["roundabout"], bool)
           if result["bbox"] != expected:
               raise ValueError("Incorrect sidewalk coverage box")
-          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v5" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
+          if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v6" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               print("Preserving newer published snapshot:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
