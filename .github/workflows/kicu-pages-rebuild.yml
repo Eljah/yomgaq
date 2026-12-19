@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            kicu-engine/site
+            kicu-engine/test
+            sidewalk-ui
+      - name: Verify both map selection handlers
+        run: |
+          node --check kicu-engine/site/map.js
+          node --check sidewalk-ui/site/map.js
+          node kicu-engine/test/click-selection.cjs
+          node sidewalk-ui/test/click-selection.cjs
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
