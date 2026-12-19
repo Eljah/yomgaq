@@ -25,6 +25,10 @@ jobs:
           node --check sidewalk-ui/site/map.js
           node kicu-engine/test/click-selection.cjs
           node sidewalk-ui/test/click-selection.cjs
+      - name: Verify methodology screens and candidate audit
+        run: |
+          node --check kicu-engine/site/methods.js
+          node kicu-engine/test/methods.cjs
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
