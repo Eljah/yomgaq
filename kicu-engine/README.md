@@ -10,7 +10,7 @@ java -jar target/crossing-gaps-1.0.0.jar --download fresh.osm
 java -Xmx2g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson
 ```
 
-The fixed bounding box is south 55.6031357, west 48.8205846, north 55.930739, east 49.3812469. The refresh workflow falls back to the Geofabrik Volga Federal District PBF, extracts the same box with osmium complete_ways, preserves referenced nodes, and validates the PBF replication timestamp. The downloader requests highway ways with full geometry and explicit crossing nodes from Overpass, validates coverage and OSM snapshot time (within seven days), retries other endpoints, and fails without replacing prior published results. Set OVERPASS_URL to try another authorized endpoint first.
+The fixed bounding box is south 55.6031357, west 48.8205846, north 55.930739, east 49.3812469. The refresh workflow first tries the OSM France Tatarstan Republic PBF, then Overpass, then the Geofabrik Volga Federal District PBF. The original box lies entirely inside the OSM France Tatarstan extract polygon (verified corners and no boundary intersection). PBF refresh extracts the same box with osmium complete_ways, preserves referenced nodes, validates the PBF replication timestamp, and refuses to replace a newer published snapshot. The downloader requests highway ways with full geometry and explicit crossing nodes from Overpass, validates coverage and OSM snapshot time (within seven days), retries other endpoints, and fails without replacing prior published results. Set OVERPASS_URL to try another authorized endpoint first.
 
 ## Method
 - Screen named OSM trunk, primary, secondary and tertiary street axes; the OSM road class is not the official legal road category.
@@ -25,3 +25,7 @@ The fixed bounding box is south 55.6031357, west 48.8205846, north 55.930739, ea
 The initial map uses an archived OSM extract dated 2025-08-21T10:40:45Z from the previous crossing project. That archive lacks node references: the migration relies on exact coordinate endpoints and conservative spatial matching. It is explicitly labelled archived. The fresh workflow must validate the new extract before replacing only kicu/crossings.geojson. The map and its UI display the source timestamp. OSM data © OpenStreetMap contributors, ODbL.
 
 Map: https://eljah.github.io/yomgaq/kicu/
+
+## Fresh result, 19 December 2026
+
+Source: https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf (PBF header: 2026-12-19T00:03:01Z). Extracted full highway geometry and crossing nodes for the original box using libosmium; the Java engine calculated 1,649 interval features from 66,466 highway ways. At a 400 m threshold, 86 priority axes (50.88 km), grouped as 71 approximate corridors (42.32 km). This is screening, not a legal compliance verdict.

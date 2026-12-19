@@ -11,7 +11,7 @@ permissions:
   pages: write
 concurrency:
   group: kicu-refresh
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -31,18 +31,24 @@ jobs:
       - name: Download fresh OSM and calculate intervals
         run: |
           JAR=kicu-engine/target/crossing-gaps-1.0.0.jar
-          if java -Xmx2g -jar "$JAR" --download fresh.osm; then
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          pbf_refresh() {
+            rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson
+            curl --fail --location --retry 1 --max-time 600 --output region.osm.pbf "$1" || return 1
+            STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp region.osm.pbf)" || return 1
+            test -n "$STAMP" || return 1
+            echo "PBF OSM snapshot: $STAMP"
+            osmium extract -b 48.8205846,55.6031357,49.3812469,55.930739 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
+            osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing -o fresh.osm || return 1
+            java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
+          }
+          if pbf_refresh https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf; then
+            echo "Fresh OSM France Tatarstan extract"
+          elif java -Xmx2g -jar "$JAR" --download fresh.osm; then
             java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson
           else
-            sudo apt-get update -qq
-            sudo apt-get install -y osmium-tool
-            curl --fail --location --retry 2 --max-time 900 --output volga.osm.pbf https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf
-            STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp volga.osm.pbf)"
-            test -n "$STAMP"
-            echo "Geofabrik OSM snapshot: $STAMP"
-            osmium extract -b 48.8205846,55.6031357,49.3812469,55.930739 -s complete_ways volga.osm.pbf -o kazan.osm.pbf
-            osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing -o fresh.osm
-            java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
+            pbf_refresh https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -56,7 +62,18 @@ jobs:
       - name: Publish KIÇÜ data only
         run: |
           test -f publish/kicu/index.html
-          cp crossings.geojson publish/kicu/crossings.geojson
+          python3 - <<'PY'
+          import json
+          from datetime import datetime
+          from pathlib import Path
+          source = Path("crossings.geojson")
+          target = Path("publish/kicu/crossings.geojson")
+          stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
+          if target.exists() and stamp(target) > stamp(source):
+              print("Preserving newer published snapshot:", stamp(target))
+          else:
+              target.write_bytes(source.read_bytes())
+          PY
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C publish add kicu/crossings.geojson
