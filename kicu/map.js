@@ -5,9 +5,12 @@ tt:{title:'Җәяүле кичүләре',brand:'КИЧҮ',unnamed:'Исемсе
 ru:{title:'Пешеходные переходы',brand:'КИЧҮ',unnamed:'Без названия',network:'Общая длина исследуемых осей',within:'В пределах порога',roadClass:'Тип дороги',gradeOnly:'Скоростная дорога: только отдельная оценка пересечений',partial:'Маршрут доходит до границы карты; длина — нижняя оценка',routeLength:'Длина всей цепочки без переходов',edgeLength:'Длина данного фрагмента',routeNames:'Улицы в цепочке',network_end:'Конец исследуемой дорожной сети',boundary:'Граница карты',junction:'Перекрёсток',limited:'Поиск в сложном графе ограничен; найденная длина — нижняя оценка',filter:'Параметры расчёта',limit:'Предельный интервал, м',metric:'Показатель',length:'Длина промежутка',excess:'Превышение порога',missing:'Расчётный дефицит в цепочке',uncertain:'Показать цепочки до границы карты',short:'Показать интервалы в пределах порога',base:'Карта-подложка',result:'Участки с превышением порога',axes:'Физических фрагментов',axisKm:'Длина без повторов',corridors:'Цепочек-примеров',corridorKm:'Максимум цепочки',low:'Низкий',high:'Высокий',grey:'Цвет — длина всей найденной цепочки без переходов. Серый — только у границы карты. Пунктир — граница, ограниченный поиск или специальная проверка. Нажмите фрагмент, чтобы выделить цепочку.',streets:'Улицы с длинными интервалами',reset:'Вся карта',methods:'Методика и ограничения',download:'Скачать GeoJSON',loading:'Загружаются результаты расчёта…',unavailable:'Свежие результаты OSM ещё не опубликованы.',source:'Снимок OSM',m:'м',km:'км',side:'Признаки тротуара',junctions:'Перекрёстки внутри',begin:'Начало интервала',end:'Конец интервала',node:'Узел перехода OSM',snap:'Ближайший узел перехода',marked_way:'Линия размеченного перехода',grade_candidate:'Возможный разноуровневый переход',unknown:'Неизвестно',method1:'Проверяем автомобильные дороги точно в границах карты sidewalk. В модели обычные двусторонние residential, living_street и service — совместное пространство, поэтому их исключаем, кроме явно ограниченных. Включаем однонаправленные местные, unclassified, магистрали и съезды, в том числе без названия. Соединяем линии всех исследуемых дорог по общим узлам OSM; цепочки могут поворачивать на другие улицы, включая боковые. Сам по себе перекрёсток переходом не считается.',method2:'Переход — узел highway=crossing на дороге или ближайший узел в пределах 3 м, а также явно отмеченная поперечная линия перехода на одном уровне. Мосты и тоннели пешеходных путей учитываем как возможные разноуровневые переходы. События ближе 5 м объединяются.',method3:'Переход останавливает цепочку; перекрёсток без перехода — нет. Если перехода нет, продолжаем до конца исследуемой сети. Один физический фрагмент может входить в несколько цепочек: цвет показывает максимальную найденную длину, в статистике длина фрагмента суммируется один раз.',method4:'Не повторяем узлы и не возвращаемся на уже оставленный OSM way. В сильно разветвлённых/циклических компонентах поиск ограничен бюджетом и длиной 5 км для циклического графа; длинные найденные пути — нижние оценки, не доказательство абсолютного максимума. При нажатии выделяется вся цепочка.',method5:'200–800 м — сценарии сравнения. Класс highway не равен официальной категории дороги. Карта не доказывает юридическое нарушение; требуется проверка на месте.'},
 en:{title:'Pedestrian crossings',brand:'КИЧҮ',unnamed:'Unnamed road',network:'Total assessed road-axis length',within:'Within threshold',roadClass:'Road class',gradeOnly:'Motorway: evaluate grade-separated links separately',partial:'Route reaches map boundary; length is a lower bound',routeLength:'Length of entire crossing-free route',edgeLength:'Length of this physical edge',routeNames:'Streets on route',network_end:'End of assessed road network',boundary:'Map boundary',junction:'Junction',limited:'Search in complex graph is bounded; found length is a lower bound',filter:'Analysis settings',limit:'Maximum interval, m',metric:'Metric',length:'Gap length',excess:'Excess over threshold',missing:'Estimated crossings for route',uncertain:'Show routes reaching the map boundary',short:'Show intervals within threshold',base:'Basemap',result:'Edges above threshold',axes:'Physical edges',axisKm:'Unique edge length',corridors:'Witness routes',corridorKm:'Longest route',low:'Low',high:'High',grey:'Color represents the entire crossing-free route. Grey only at the map boundary. Dashed: boundary, bounded search or special review. Click an edge to highlight its route.',streets:'Streets with long gaps',reset:'Entire map',methods:'Methods and limitations',download:'Download GeoJSON',loading:'Loading calculation results…',unavailable:'Fresh OSM results have not been published yet.',source:'OSM snapshot',m:'m',km:'km',side:'Sidewalk evidence',junctions:'Internal junctions',begin:'Gap start',end:'Gap end',node:'OSM crossing node',snap:'Nearby crossing node',marked_way:'Tagged crossing way',grade_candidate:'Potential grade-separated crossing',unknown:'Unknown',method1:'Motor roads in exactly the sidewalk map extent. Ordinary two-way residential, living_street and service roads are shared space and normally excluded; one-way local roads, unclassified roads, major roads and ramps are included, even unnamed. Connect all assessed roads at shared OSM nodes; routes may turn into another street. Junctions alone are not crossings.',method2:'Use highway=crossing nodes on the road or nearest within 3 m, plus explicitly tagged transverse crossing ways at the same level. Pedestrian bridges and tunnels count as potential grade-separated crossings. Events within 5 m are merged.',method3:'A crossing stops a route; an unmarked junction does not. Continue to the end of the assessed network when no crossing exists. A physical edge may occur in many routes: its color uses the longest found route, and its length is counted once.',method4:'A route never revisits a vertex or returns to an OSM way it left. Complex cyclic components use a search budget and 5 km exploration limit; found routes are lower bounds, not guaranteed exact maxima. Click an edge to highlight the whole route.',method5:'200–800 m are comparison thresholds. OSM highway classes are not formal street classifications. The map does not establish legal violations; field verification is required.'}
 };
-Object.assign(dict.ru,{within:'Соответствует порогу',result:'Не соответствует порогу',excess:'Превышение порога',grey:'Зелёный — длина цепочки не превышает выбранный порог; тёмно-красный — превышает. Выбранная проблемная цепочка — ярко-красная, нажатый фрагмент толще. Серые линии относятся к подложке OSM (в том числе метро). Нажмите фрагмент для короткого доказательства превышения, полной цепочки и метаданных.',method2:'Переход — узел highway=crossing или явно отмеченная поперечная линия. Возможные разноуровневые переходы отмечаются в метаданных. Платформы и внутренние пути метро исключаются из анализа.',method4:'Не повторяем узлы и не возвращаемся на уже оставленный OSM way. Полный перебор без ограничения 5 км. Между любыми двумя узлами одного размеченного кольца не допускаем крюк, превосходящий кратчайшую связь внутри этого кольца без переходов. Обычные повороты и участки вне таких колец сохраняются. Ограничения у границы карты указаны в метаданных.',method5:'Выбранный порог применяется ко всем расчётным участкам для сравнения. СП 42.13330.2026, пп. 8.105–8.106 отсылает к СП 396.1325800.2018. Нормы зависят от официальной категории дороги и условий применения; зелёный означает соответствие выбранному порогу по данным OSM, не юридическую сертификацию.'});
-Object.assign(dict.tt,{within:'Чиккә туры килә',result:'Чиккә туры килми',excess:'Чиктән артык озынлык',grey:'Яшел — кичүсез юл озынлыгы сайланган чиктән артмый; куе кызыл — арта. Сайланган проблемалы юл — ачык кызыл, басылган кисемтә калынрак. Соры сызыклар OSM нигез картасына карый (метро да). Кисемтәгә баскач кыска дәлил, тулы юл һәм мәгълүмат күренә.',method2:'Кичү — highway=crossing төене яки билгеләнгән аркылы юл. Төрле биеклектәге мөмкин кичүләр мәгълүматта күрсәтелә. Метро платформалары һәм эчке юллары исәпкә алынмый.',method4:'Бер төенне кабат үтмибез, калдырылган OSM юлына кабат кермибез. 5 км чиге юк. Билгеләнгән боҗраның ике төене арасында кичүсез иң кыска бәйләнештән озынрак әйләнеп узу исәпкә алынмый. Гадәти борылышлар саклана. Карта чигендәге чикләүләр мәгълүматта күрсәтелә.',method5:'Сайланган чик барлык кисемтәләргә чагыштыру өчен кулланыла. СП 42.13330.2026, 8.105–8.106 пунктлары СП 396.1325800.2018 таләпләренә сылтый. Нормалар рәсми юл төренә һәм шартларга бәйле; яшел төс OSM мәгълүматы буенча сайланган чиккә туры килүне генә белдерә.'});
-Object.assign(dict.en,{within:'Within threshold',result:'Exceeds threshold',excess:'Excess over threshold',grey:'Green: the crossing-free route does not exceed the selected threshold. Dark red: exceeds the threshold. The selected problem route is bright red; the clicked edge is thicker. Grey lines belong to the OSM basemap (including metro). Click an edge for a short threshold witness, the full route and metadata.',method2:'Crossings use highway=crossing nodes or explicitly tagged transverse ways. Potential grade-separated crossings are marked in metadata. The analysis excludes station platforms and indoor metro paths.',method4:'Never revisit a vertex or return to an OSM way already left. Exhaustive search without the 5 km cutoff. Between two nodes of the same mapped roundabout, a detour longer than the local crossing-free shortest connection is excluded. Normal road turns remain eligible. Map-boundary limitations are marked in metadata.',method5:'The selected threshold is applied to every assessed edge for comparison. SP 42.13330.2026, 8.105–8.106 refers to SP 396.1325800.2018. Standards depend on formal road categories and conditions; green means the selected threshold is met in OSM data, not certified legal compliance.'});
+Object.assign(dict.ru,{within:'Соответствует порогу',result:'Не соответствует порогу',excess:'Превышение порога',grey:'Зелёный — длина цепочки не превышает выбранный порог; тёмно-красный — превышает. Выбранная проблемная цепочка — ярко-красная, нажатый фрагмент толще. Серые линии относятся к подложке OSM (в том числе метро). Нажмите любой фрагмент: подсветится вся цепочка и откроются её метаданные. Жёлтые точки — места разреза графа переходами; пустые жёлтые кружки — возможные разноуровневые переходы.',method2:'Переход — узел highway=crossing или явно отмеченная поперечная линия. Возможные разноуровневые переходы отмечаются в метаданных. Платформы и внутренние пути метро исключаются из анализа.',method4:'Не повторяем узлы и не возвращаемся на уже оставленный OSM way. Полный перебор без ограничения 5 км. Между любыми двумя узлами одного размеченного кольца не допускаем крюк, превосходящий кратчайшую связь внутри этого кольца без переходов. Обычные повороты и участки вне таких колец сохраняются. Ограничения у границы карты указаны в метаданных.',method5:'Выбранный порог применяется ко всем расчётным участкам для сравнения. СП 42.13330.2026, пп. 8.105–8.106 отсылает к СП 396.1325800.2018. Нормы зависят от официальной категории дороги и условий применения; зелёный означает соответствие выбранному порогу по данным OSM, не юридическую сертификацию.'});
+Object.assign(dict.tt,{within:'Чиккә туры килә',result:'Чиккә туры килми',excess:'Чиктән артык озынлык',grey:'Яшел — кичүсез юл озынлыгы сайланган чиктән артмый; куе кызыл — арта. Сайланган проблемалы юл — ачык кызыл, басылган кисемтә калынрак. Соры сызыклар OSM нигез картасына карый (метро да). Кисемтәгә баскач тулы юл һәм мәгълүмат күренә. Сары нокталар — кичүләр белән граф өзелгән урыннар; буш сары түгәрәкләр — төрле биеклектәге мөмкин кичүләр.',method2:'Кичү — highway=crossing төене яки билгеләнгән аркылы юл. Төрле биеклектәге мөмкин кичүләр мәгълүматта күрсәтелә. Метро платформалары һәм эчке юллары исәпкә алынмый.',method4:'Бер төенне кабат үтмибез, калдырылган OSM юлына кабат кермибез. 5 км чиге юк. Билгеләнгән боҗраның ике төене арасында кичүсез иң кыска бәйләнештән озынрак әйләнеп узу исәпкә алынмый. Гадәти борылышлар саклана. Карта чигендәге чикләүләр мәгълүматта күрсәтелә.',method5:'Сайланган чик барлык кисемтәләргә чагыштыру өчен кулланыла. СП 42.13330.2026, 8.105–8.106 пунктлары СП 396.1325800.2018 таләпләренә сылтый. Нормалар рәсми юл төренә һәм шартларга бәйле; яшел төс OSM мәгълүматы буенча сайланган чиккә туры килүне генә белдерә.'});
+Object.assign(dict.en,{within:'Within threshold',result:'Exceeds threshold',excess:'Excess over threshold',grey:'Green: the crossing-free route does not exceed the selected threshold. Dark red: exceeds the threshold. The selected problem route is bright red; the clicked edge is thicker. Grey lines belong to the OSM basemap (including metro). Click any edge to highlight the entire route and open its metadata. Yellow dots mark graph cuts at crossings; hollow yellow circles mark potential grade-separated crossings.',method2:'Crossings use highway=crossing nodes or explicitly tagged transverse ways. Potential grade-separated crossings are marked in metadata. The analysis excludes station platforms and indoor metro paths.',method4:'Never revisit a vertex or return to an OSM way already left. Exhaustive search without the 5 km cutoff. Between two nodes of the same mapped roundabout, a detour longer than the local crossing-free shortest connection is excluded. Normal road turns remain eligible. Map-boundary limitations are marked in metadata.',method5:'The selected threshold is applied to every assessed edge for comparison. SP 42.13330.2026, 8.105–8.106 refers to SP 396.1325800.2018. Standards depend on formal road categories and conditions; green means the selected threshold is met in OSM data, not certified legal compliance.'});
+Object.assign(dict.ru,{crossingsLayer:'Переходы (при приближении)',crossingCut:'Пешеходный переход',gradeCut:'Возможный разноуровневый переход',routeFragments:'Фрагментов в цепочке'});
+Object.assign(dict.tt,{crossingsLayer:'Кичүләр (зурайтканда)',crossingCut:'Җәяүле кичүе',gradeCut:'Төрле биеклектәге мөмкин кичү',routeFragments:'Юлдагы кисемтәләр саны'});
+Object.assign(dict.en,{crossingsLayer:'Crossings (when zoomed in)',crossingCut:'Pedestrian crossing',gradeCut:'Potential grade-separated crossing',routeFragments:'Fragments in route'});
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -16,7 +19,14 @@ const group=L.layerGroup().addTo(map);
 const selectionPane=map.createPane('selectionPane');selectionPane.style.zIndex='550';selectionPane.style.pointerEvents='none';
 const selectionRenderer=L.canvas({pane:'selectionPane'});
 const highlighted=L.layerGroup().addTo(map);
-map.on('popupclose',()=>highlighted.clearLayers());let featureById=new Map(),routeById=new Map();
+const crossingPane=map.createPane('crossingPane');crossingPane.style.zIndex='560';crossingPane.style.pointerEvents='none';
+const crossingRenderer=L.canvas({pane:'crossingPane'});
+const crossingsLayer=L.layerGroup();
+const selectedCrossings=L.layerGroup().addTo(map);
+let featureById=new Map(),routeById=new Map(),crossingPoints=new Map(),selectedRoute=null,crossingRadius=0;
+const crossingKinds=new Set(['node','snap','marked_way','grade_candidate']);
+map.on('popupclose',clearSelection);
+map.on('zoomend',updateCrossingMarkers);
 function num(x,d=0){return Number(x).toLocaleString(lang==='tt'?'ru':lang,{maximumFractionDigits:d});}
 function nm(p){return lang==='tt'&&p.tt?p.tt:p.name||t('unnamed')+' · '+p.class;}
 function setlang(){document.documentElement.lang=lang;document.title=t('brand')+' · '+t('title');$('brand').textContent=t('brand');$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));const prev=$('limit').value||'400';$('limit').replaceChildren(...norms.map(n=>new Option(n.m+' '+t('m')+' — '+n.ref,n.m)));$('limit').value=prev;updateNorm();render();}
@@ -33,26 +43,54 @@ const norms=[
 ];
 function updateNorm(){const n=norms.find(n=>n.m===Number($('limit').value))||norms[4];$('norm-ref').href=n.url;$('norm-ref').textContent=n.ref;$('norm-note').textContent=n[lang];}
 function color(p,L,selected=false){return routeLength(p)>L?(selected?'#ff1736':'#861524'):(selected?'#20d463':'#16824a');}
-// Shortest contiguous subroute of the stored witness that includes the selected
-// physical edge and proves the selected threshold is exceeded.
-function compactWitness(p,limit){
- const route=routeById.get(p.routeId);if(!route)return null;
- const ids=route.edgeIds,at=ids.indexOf(p.id);if(at<0||p.routeLength<=limit)return {ids,len:p.routeLength};
- const prefix=[0];for(const id of ids)prefix.push(prefix[prefix.length-1]+featureById.get(id).properties.length);
- let best=null;
- for(let i=0,j=at+1;i<=at;i++){
-  j=Math.max(j,at+1);
-  while(j<=ids.length&&prefix[j]-prefix[i]<=limit+1e-8)j++;
-  if(j>ids.length)break;
-  const len=prefix[j]-prefix[i];if(!best||len<best.len)best={ids:ids.slice(i,j),len};
+// A cut is a crossing terminal, not an ordinary OSM way endpoint.
+function collectCrossingPoints(features){
+ const points=new Map();
+ for(const f of features){
+  const p=f.properties,c=f.geometry.coordinates;
+  for(const [kind,coord] of [[p.fromKind,c[0]],[p.toKind,c[c.length-1]]]){
+   if(!crossingKinds.has(kind))continue;
+   const key=coord.join(','),old=points.get(key);
+   // Prefer mapped crossings over a coincident potential grade-separated crossing.
+   if(!old||old.kind==='grade_candidate'&&kind!=='grade_candidate')points.set(key,{coord,kind});
+  }
  }
- return best||{ids,len:p.routeLength};
+ return points;
 }
-function showRoute(p,full=false){
- highlighted.clearLayers();
+function crossingMarker(point,radius){
+ const candidate=point.kind==='grade_candidate';
+ return L.circleMarker([point.coord[1],point.coord[0]],{pane:'crossingPane',renderer:crossingRenderer,interactive:false,radius,
+  color:candidate?'#d8a700':'#604800',weight:candidate?2:1,opacity:1,fillColor:'#ffdc00',fillOpacity:candidate?0:1});
+}
+function updateCrossingMarkers(){
+ if(!$('crossings').checked||map.getZoom()<12){if(map.hasLayer(crossingsLayer))map.removeLayer(crossingsLayer);return;}
+ const radius=map.getZoom()<14?2.5:map.getZoom()<16?3.5:4.5;
+ if(!crossingRadius){for(const point of crossingPoints.values())crossingsLayer.addLayer(crossingMarker(point,radius));}
+ else if(radius!==crossingRadius)crossingsLayer.eachLayer(layer=>layer.setRadius(radius));
+ crossingRadius=crossingPoints.size?radius:0;
+ if(!map.hasLayer(crossingsLayer))map.addLayer(crossingsLayer);
+}
+function updateSelectedCrossings(){
+ selectedCrossings.clearLayers();
+ if(!selectedRoute||!$('crossings').checked)return;
+ // In a crossing-stopped route, a crossing endpoint can only occur at its
+ // beginning or end; never mark internal junctions or map boundaries.
+ const features=selectedRoute.edgeIds.map(id=>featureById.get(id)).filter(Boolean);
+ for(const point of collectCrossingPoints(features).values())selectedCrossings.addLayer(crossingMarker(point,6));
+}
+function clearSelection(){highlighted.clearLayers();selectedCrossings.clearLayers();selectedRoute=null;}
+function showRoute(p){
+ clearSelection();
  const r=routeById.get(p.routeId);if(!r)return;
- const limit=Number($('limit').value),ids=full?r.edgeIds:compactWitness(p,limit).ids;
- for(const id of [...ids.filter(id=>id!==p.id),p.id]){const f=featureById.get(id);if(f)highlighted.addLayer(L.geoJSON(f,{interactive:false,pane:'selectionPane',renderer:selectionRenderer,style:{color:color(f.properties,limit,true),weight:id===p.id?11:7,opacity:1}}));}
+ selectedRoute=r;
+ const limit=Number($('limit').value),selectedColor=color(p,limit,true);
+ // Use the ordered, complete route underlying the length in the popup.
+ // The clicked feature is painted last and slightly thicker.
+ for(const id of [...r.edgeIds.filter(id=>id!==p.id),p.id]){
+  const f=featureById.get(id);
+  if(f)highlighted.addLayer(L.geoJSON(f,{interactive:false,pane:'selectionPane',renderer:selectionRenderer,style:{color:selectedColor,weight:id===p.id?11:7,opacity:1}}));
+ }
+ updateSelectedCrossings();
 }
 function popup(p,L){
  const el=document.createElement('div'),h=document.createElement('b');h.textContent=nm(p);el.append(h);const len=routeLength(p);
@@ -60,18 +98,17 @@ function popup(p,L){
   const row=document.createElement('div');row.textContent=t(k)+': '+v;el.append(row);
  }
  const r=routeById.get(p.routeId);
- const compact=compactWitness(p,L);
- if(compact&&len>L){const row=document.createElement('div');row.textContent=({tt:'Чиктән артуны күрсәтүче кисемтә',ru:'Короткое доказательство превышения',en:'Short threshold witness'}[lang])+': '+num(compact.len,1)+' '+t('m');el.append(row);}
+ if(r){const row=document.createElement('div');row.textContent=t('routeFragments')+': '+num(r.edgeIds.length);el.append(row);}
  if(p.component){const row=document.createElement('div');row.textContent=({tt:'Граф өлеше',ru:'Компонент графа',en:'Graph component'}[lang])+': '+p.component+' · #'+p.routeId;el.append(row);}
  if(r&&r.sameCrossing){const note=document.createElement('p');note.textContent={tt:'Юл шул ук кичүгә кайта.',ru:'Цепочка возвращается к тому же переходу.',en:'The route returns to the same crossing.'}[lang];el.append(note);}
  if(r){for(const [kind,id,label] of [[r.begin,r.beginOsmId,'begin'],[r.end,r.endOsmId,'end']]){if(!id)continue;const div=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/'+(['node','snap'].includes(kind)?'node/':'way/')+id;a.target='_blank';a.rel='noopener';a.textContent=t(label)+' · OSM '+id;div.append(a);el.append(div);}}
- if(r){const names=[...new Set(r.edgeIds.map(id=>featureById.get(id)?.properties).filter(Boolean).map(nm))];const row=document.createElement('p');row.textContent=t('routeNames')+': '+names.join(' → ');el.append(row);const btn=document.createElement('button');btn.textContent={tt:'Бөтен юлны күрсәтергә',ru:'Показать всю цепочку',en:'Show full route'}[lang];btn.onclick=()=>showRoute(p,true);el.append(btn);}
+ if(r){const names=[...new Set(r.edgeIds.map(id=>featureById.get(id)?.properties).filter(Boolean).map(nm))];const row=document.createElement('p');row.textContent=t('routeNames')+': '+names.join(' → ');el.append(row);}
  if(p.edge||p.gradeOnly||p.searchLimited){const note=document.createElement('p');note.textContent=[p.edge?t('partial'):'',p.gradeOnly?t('gradeOnly'):'',p.searchLimited?t('limited'):''].filter(Boolean).join(' · ');el.append(note);}
  if(p.ways?.length){const a=document.createElement('a');a.href='https://www.openstreetmap.org/way/'+p.ways[0];a.target='_blank';a.rel='noopener';a.textContent='OSM '+p.ways[0];el.append(a);}return el;
 }
 function render(){
  if(!data){$('warning').textContent=failed?t('unavailable'):t('loading');return;}
- const limit=Number($('limit').value);updateNorm();group.clearLayers();highlighted.clearLayers();
+ const limit=Number($('limit').value);updateNorm();group.clearLayers();clearSelection();
  const visible=data.features;
  const above=data.features.filter(f=>routeLength(f.properties)>limit);let axes=0,streets=new Map(),routes=new Set(),max=0;
  for(const f of above){const p=f.properties;axes+=p.length;routes.add(p.routeId);max=Math.max(max,routeLength(p));let key=p.name||'way:'+p.ways[0],r=streets.get(key)||{p,km:0,b:LBounds()};r.km+=p.length;for(const c of f.geometry.coordinates)r.b.extend([c[1],c[0]]);streets.set(key,r);}
@@ -87,7 +124,8 @@ let failed=false;
 $('lang').onchange=()=>{lang=$('lang').value;const q=new URLSearchParams(location.search);q.set('lang',lang);history.replaceState(null,'','?'+q);setlang();};
 $('limit').onchange=render;
 $('base').onchange=()=>{$('base').checked?map.addLayer(base):map.removeLayer(base);};
+$('crossings').onchange=()=>{updateCrossingMarkers();updateSelectedCrossings();};
 $('reset').onclick=()=>map.fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 $('fold').onclick=()=>{const hidden=$('panel').hidden=!$('panel').hidden;$('fold').textContent=hidden?'+':'−';$('fold').setAttribute('aria-expanded',String(!hidden));};
 setlang();
-fetch('crossings.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!d.features?.length||!d.osmTimestamp)throw Error('Invalid GeoJSON');if(!['crossing-route-graph-v3','crossing-route-graph-v4','crossing-route-graph-v5'].includes(d.model)||!d.routes?.length)throw Error('Old graph data');data=d;featureById=new Map(data.features.map(f=>[f.properties.id,f]));routeById=new Map(data.routes.map(r=>[r.id,r]));render()}).catch(e=>{console.warn(e);failed=true;render();});
+fetch('crossings.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!d.features?.length||!d.osmTimestamp)throw Error('Invalid GeoJSON');if(!['crossing-route-graph-v3','crossing-route-graph-v4','crossing-route-graph-v5'].includes(d.model)||!d.routes?.length)throw Error('Old graph data');data=d;featureById=new Map(data.features.map(f=>[f.properties.id,f]));routeById=new Map(data.routes.map(r=>[r.id,r]));crossingPoints=collectCrossingPoints(data.features);crossingsLayer.clearLayers();crossingRadius=0;render();updateCrossingMarkers()}).catch(e=>{console.warn(e);failed=true;render();});
