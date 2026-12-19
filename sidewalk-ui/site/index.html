@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-text="page">Казан һәм тирә-ягы · Җәяү һәм автомобильдә</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJZT01HQVEiPgogIDxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTAzZjNjIi8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIxNyAzKSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxjaXJjbGUgY3g9IjI0NCIgY3k9IjI5IiByPSIxOSIgc3Ryb2tlPSIjZWZmYmRjIiBzdHJva2Utd2lkdGg9IjUiLz4KICAgIDxwYXRoIHN0cm9rZT0iI2VmZmJkYyIgc3Ryb2tlLXdpZHRoPSIzLjgiIGQ9Ik0yMjUgMjlRMjQ1IDI4IDI1MyAxMk0yMjcgMzdRMjQ5IDM2IDI1OSAxOE0yMzcgMjZRMjM1IDE5IDIzOSAxMU0yMzQgMzZRMjQwIDQ0IDI1MiA0NiIvPgogICAgPHBhdGggc3Ryb2tlPSIjZmZhZTY2IiBzdHJva2Utd2lkdGg9IjQuNSIgZD0iTTI1MCAzNUwyNjMgNDhIMjc1Ii8+CiAgPC9nPjwvZz4KPC9zdmc+Cg==">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#152d35;background:#e5e9e7}#map{position:fixed;inset:0;background:#eef0ec}#map.black{background:black}
+aside,#status,#probe{position:fixed;z-index:1000;background:#fff;border-radius:16px;box-shadow:0 3px 22px #0c354127,0 0 0 1px #14363713}
+aside{top:18px;left:18px;width:322px;overflow:hidden}header{padding:15px 18px;background:#113439;color:white;display:flex;align-items:center;gap:12px}
+header small{color:#92e5c3;font-size:10px;font-weight:700;letter-spacing:1.8px}h1{font-size:18px;line-height:1.25;margin:2px 0}button,a,input{cursor:pointer}button,select,input{font:inherit;color:inherit;accent-color:#007764}button{border:0;border-radius:9px;padding:7px 10px;background:#edf2f0;font-size:13px;font-weight:570}button:hover{background:#d9eae4}button[aria-pressed=true]{color:#fff;background:#006858}header button{margin-left:auto;color:white;background:#ffffff17;font-size:20px;line-height:1}header button:hover{background:#ffffff28}
+main{padding:15px 17px;max-height:calc(100dvh - 140px);overflow:auto}h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;margin:0 0 7px;color:#547074}section+section{border-top:1px solid #e3eae7;margin-top:13px;padding-top:13px}.row,label{display:flex;align-items:center;gap:7px}.row{justify-content:space-between}.switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}.switch button{text-align:left;min-height:38px}p{color:#50656c;font-size:12px;margin:8px 0 0}#bar{height:8px;background:linear-gradient(90deg,blue,cyan,lime,yellow,red);border-radius:6px;margin:10px 0 4px}.ticks{font:12px ui-monospace,monospace;color:#435864}
+input[type=range]{width:100%;margin:10px 0}input[type=checkbox]{width:16px;height:16px;margin:0}label{font-size:13px}#cities button{font-size:12px;padding:7px 8px}details{font-size:12px;margin-top:12px;color:#49616a}summary{cursor:pointer;font-weight:600}a{color:#006858}
+#probe{right:18px;bottom:32px;width:264px;padding:13px 16px;pointer-events:none}#probe strong{font-size:23px;letter-spacing:-.6px}#probe p{margin:3px 0}#status{top:16px;left:55%;transform:translateX(-50%);padding:9px 15px;font-size:12px;background:#113439;color:white;max-width:50vw}#status:empty{display:none}
+.leaflet-control-zoom{border:0!important;box-shadow:0 1px 7px #10232338;border-radius:10px!important;overflow:hidden;margin:18px!important}.leaflet-control-zoom a{width:36px!important;height:36px!important;line-height:36px!important}
+@media(max-width:720px){aside{top:9px;left:9px;width:min(320px,calc(100vw - 74px))}header{padding:9px 12px;gap:8px}h1{font-size:16px}main{padding:12px;max-height:56dvh}#probe{right:9px;bottom:28px;width:225px;padding:9px 12px}#probe strong{font-size:16px}#probe p{font-size:11px}#status{top:auto;bottom:148px;left:50%;max-width:82vw}.leaflet-control-attribution{font-size:9px!important}}
+#saved button{text-align:center}#map .atlas{image-rendering:pixelated}#map{background:black}#map:not(.black){background:#eef0ec}
+
+#versions{display:flex;gap:4px;margin-bottom:12px}#versions button{flex:1;font-size:12px;padding:8px 4px}
+#choices select{width:100%;padding:8px 6px;border:1px solid #c8dcd9;background:white;border-radius:8px;font-size:13px;font-weight:600}
+#choices label{font-size:11px;color:#547074;font-weight:650;letter-spacing:.6px;text-transform:uppercase;margin:10px 0 5px}
+#choices #reachRow,#scaleRow{padding:9px 10px;background:#e9f4ef;border-radius:9px;margin:6px 0 9px;color:#153d39;font-size:13px;font-weight:650;letter-spacing:normal;text-transform:none}
+#choices #reachRow{border-radius:9px 9px 0 0;margin-bottom:0}
+#choices:not([hidden])+#scaleRow{border-radius:0 0 9px 9px;margin-top:0;border-top:1px solid #d0e5de}
+#reachRow input,#scaleRow input{flex:none;width:19px;height:19px}
+#choices #reachRow:has(:checked){background:#d7eee4;color:#004f41}
+#who{margin:5px 2px 12px;line-height:1.4}#what{font-size:13px}#counts{white-space:pre-line}
+#probe{pointer-events:none}#probe strong{font-variant-numeric:tabular-nums}
+#method p{line-height:1.48}#archiveInfo[hidden],#choices[hidden],#method[hidden]{display:none}
+@media(max-width:720px){#probe{max-width:70vw}#counts{font-size:11px}#panel{max-height:56dvh}}
+header{gap:8px;padding:12px}header svg,#fold{flex:none}
+header small{letter-spacing:.8px}header h1{font-size:16px}
+#language{background:#21474b;border:1px solid #56817f;color:white;border-radius:7px;padding:5px 2px;font-size:12px;margin-left:auto;cursor:pointer}
+#fold{margin:0}#cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#choices select{font-size:12px}
+@media(max-width:720px){header svg{display:none}header{padding:9px;gap:5px}header h1{font-size:14px}header small{font-size:9px;letter-spacing:0}#fold{padding:6px 8px}}
+@media(max-width:385px){header{flex-wrap:wrap}header div{flex:1}#choices select{font-size:11px}}
+#restrictedRow{border-top:1px solid #e3eae7;margin-top:10px;padding-top:10px;line-height:1.35}
+#restrictedRow[hidden]{display:none}
+#restrictedRow input{flex:none;accent-color:#715b8d}
+#restrictedRow i{width:18px;height:13px;border-radius:3px;border:1px solid #9382ac;background:#9687ab80;flex:none}
+#probe.restricted h2{color:#715b8d}
+#probe.restricted strong{display:block;font-size:16px;color:#433a57;letter-spacing:0;overflow-wrap:anywhere}
+@media(max-width:720px){#restrictedRow{font-size:12px}#probe.restricted strong{font-size:14px}}
+#bar.zero{background:blue}
+#fadeKey{margin:10px 0 0}
+#fadeKey span{font-size:12px}
+#fadeKey i{display:block;margin-top:4px;height:8px;border-radius:6px;background:linear-gradient(90deg,transparent,#153dcc),repeating-conic-gradient(#e1e8e7 0 25%,white 0 50%) 0/8px 8px}
+</style>
+<div id="map" class="black"></div>
+<aside><header><svg width="32" height="36" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="YOMGAQ">
+  <rect width="64" height="64" rx="14" fill="#103f3c"/>
+  <g transform="translate(-217 3)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="244" cy="29" r="19" stroke="#effbdc" stroke-width="5"/>
+    <path stroke="#effbdc" stroke-width="3.8" d="M225 29Q245 28 253 12M227 37Q249 36 259 18M237 26Q235 19 239 11M234 36Q240 44 252 46"/>
+    <path stroke="#ffae66" stroke-width="4.5" d="M250 35L263 48H275"/>
+  </g></g>
+</svg><div><small id="stamp" data-text="stamp">КАЗАН · 17.12.2026</small><h1 data-text="heading">Җәяү һәм автомобильдә</h1></div><select id="language" aria-label="Тел"><option value="tt" lang="tt">Татарча</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select><button id="fold" aria-label="Карта белән идарә итү" aria-expanded="true">−</button></header>
+<main id="panel"><section><div id="versions"><button id="fresh" data-text="fresh">Профильләр · 2026</button><button id="old" data-text="old">Архив · 2025</button></div>
+<div id="choices">
+<label for="walk" data-text="walk">Ничек барабыз?</label>
+<select id="walk">
+<option value="all" data-text="all">Тротуар, юл кырые һәм грунт</option>
+<option value="road" data-text="road">Тротуар һәм юл кырые</option>
+<option value="soil" data-text="soil">Тротуар һәм грунт юллар</option>
+<option value="paved" data-text="paved">Тротуар гына</option>
+<option value="cars" data-text="cars">Автомобиль юллары гына</option>
+</select>
+<p id="who"></p>
+<label for="metric" data-text="metric">Нәрсәне чагыштырабыз?</label>
+<select id="metric"><option value="length" data-text="length">Уртача юл озынлыгы</option><option value="elbow" data-text="elbow">Терсәк индексы</option><option value="reach" data-text="reach">Челтәрнең барып җитәрлек өлеше</option><option value="extra" data-text="extra">Өстәмә юл озынлыгы</option><option value="penalty" data-text="penalty">Чикләүләр аркасында югалтулар</option></select>
+<label id="reachRow" for="reachToggle"><span id="fadeHint" hidden data-text="fadeHint">Терсәк индексын төс белән, челтәрнең барып җитәрлек өлешен катлам куелыгы белән күрсәтергә</span><input id="reachToggle" type="checkbox" aria-controls="metric map" aria-describedby="fadeHint"><span data-text="reachToggle">Челтәрнең барып җитәрлек өлешен күрсәтү</span></label></div>
+<label id="scaleRow"><input id="logScale" type="checkbox" checked><b data-text="logScale">Логарифмик шкала</b></label>
+<div class="switch" id="saved"><button data-id="lines" data-text="lines">Сызыклар</button><button data-id="points" data-text="points">Нокталар</button></div>
+<p id="source"></p><a id="guideLink" href="methods.html" style="display:flex;justify-content:space-between;align-items:center;padding:7px 0 0;font-size:13px;font-weight:650"><span data-text="guide">Исәпләү ысулы, күрсәткечләр һәм графлар</span><span aria-hidden="true">→</span></a></section>
+<section><div class="row"><b id="what" data-text="length">Уртача юл озынлыгы</b><span id="unit" data-text="km">км</span></div><div id="bar"></div><div class="row ticks" id="ticks"></div><div id="fadeKey" hidden><div class="row ticks"><span>0 %</span><span>50 %</span><span>100 %</span></div><i aria-hidden="true"></i></div><p id="note"></p>
+<label id="restrictedRow" hidden><input id="restrictedToggle" type="checkbox" checked aria-controls="map"><i aria-hidden="true"></i><span data-text="restricted">Ябык сәнәгать зоналары</span></label></section>
+<section><div class="row"><label for="alpha" data-text="alpha">Катлам куелыгы</label><b id="pct"></b></div><input id="alpha" type="range" min="0" max="100" value="100"><div class="row"><label><input id="under" type="checkbox"><span data-text="base">Нигез картасы</span></label><label><input id="labels" type="checkbox"><span data-text="labels">Язулар</span></label></div></section>
+<section><div id="cities" class="row"><button data-place="city" data-text="city">Бөтен карта</button><button data-place="center" data-text="center">Үзәк</button><button data-place="north" data-text="north">Мәскәү районы</button><button data-place="uslon" data-text="uslon">Югары Ослан</button></div>
+<details><summary data-text="method">Карта нәрсә күрсәтә?</summary>
+<div id="method">
+<p data-text="radius">1 км радиуслы түгәрәктә төп челтәр кисемтәләрен алабыз. Дүрт җәяүле профиле өчен дә нигез уртак — тулы җәяүле челтәре. Автомобиль өчен үз челтәре бар. Маршрут түгәрәктән чыга ала. Һәр максат 20 метрга кадәр юлны күрсәтә, авырлыгы кисемтә озынлыгына тигез.</p>
+<p data-text="network">Карта 2025 елгы архив чикләрендә Казанны, Югары Осланны һәм башка торак пунктларны үз эченә ала. Кырыйда кайбер юллар карта чигендә өзелә, бу исәпләүгә тәэсир итә. Җәяүле урамнары, сукмаклар, кичүләр һәм баскычлар тротуарга керә. Тротуар юл тегында күрсәтелсә, аны юл күчәреннән 3 м ераклыкта төзибез.</p>
+<p><b data-text="side">Маршрут кайдан уза?</b></p>
+<p data-text="orientation">Ике яклы юлда маршрут күчәр буйлап уза. Гадәти берьяклы урамда күчәрдән ике якка да 1,5 м чигенәбез. Төп юлдан төшү урыннарында, боҗраларда, тиз йөрешле һәм хәрәкәт юнәлешләре аерылган юлларда машиналар барган якка карап уң кырыйны гына алабыз. oneway=-1 булса, юнәлеш кирегә үзгәрә. Һәр кырыйдан ике якка да җәяү йөреп була.</p>
+<p data-text="turns">Берьяклы юлның бер кырыеннан икенчесенә билгеләнгән кичү аша чыгарга мөмкин. Мәгълүматта киртәләр күрсәтелмәсә, модель картада булган кичүгә 15 метрга кадәр юл өсти ала. Мондый юлларны урында тикшерергә кирәк.</p>
+<p><b data-text="two">Җирле урамнар һәм юллар</b></p>
+<p data-text="original">Җәяүлеләрнең дүрт профилендә дә ике яклы service, residential һәм living_street юллары җәяүлеләр һәм автомобильләр өчен уртак урын дип санала. Бу — модель фаразы. «Тротуар гына» режимында да урында аерым тротуар булмаска мөмкин. Керү чикләүләре саклана.</p>
+<p><b data-text="cars">Автомобиль юллары гына</b></p>
+<p data-text="carsInfo">Маршрут автомобиль юлларының, шул исәптән керергә рөхсәт ителгән ишегалды юлларының күчәре буйлап уза. Гадәти урамда ике якка да йөреп була. Берьяклы хәрәкәт, боҗралар һәм бер арадаш төенле борылыш чикләүләре исәпкә алына. Юл кырые һәм җәяүле кичүе маршрутка тәэсир итми. Вакытка бәйле һәм берничә төен аша узган чикләүләр модельгә керми.</p>
+<p data-text="surface">Грунт яки unpaved дип билгеләнгән юллар грунтлы профильләргә керә. Өслеге билгесез җирле юлны гадәти җәяүле юлы кебек исәплибез. Өслеге билгесез path һәм track юлларын, grade1 булмаса, грунт дип саныйбыз. Калган автомобиль юллары юл кырые булган профильләргә керә.</p>
+<p data-text="restrictedInfo">Соргылт шәмәхә белән модель буенча керү чикләнгән сәнәгать зоналары күрсәтелә. Ябык юллар маршрутларга да, түгәрәктәге челтәрнең гомуми озынлыгына да керми. Һәркем үтә алган юллар саклана. Тамга фәкать буяуны күрсәтә яки яшерә.</p>
+<p data-text="math">Юл озынлыгы — барып җитеп булган максатларга кадәр уртача юл. Терсәк индексы — юл озынлыгының туры арага чагыштырмаларының уртачасы. 1,5 булса, юл уртача 50 % ка озынрак. Барып җитәрлек өлеш төп челтәр озынлыгыннан процентларда бирелә. Барып җитеп булмый торган кисемтәләр дә гомуми озынлыкка керә.</p>
+<p data-text="compare">Өстәмә юлны исәпләү өчен бер үк максатларга кадәрге юл озынлыгын төп челтәрдәге юл озынлыгы белән чагыштырабыз. Автомобиль өчен төп челтәрдә берьяклы хәрәкәт һәм борылыш чикләүләре юк. Тамганы куйсагыз, терсәк индексы картасында катлам куелыгы челтәрнең барып җитәрлек өлешенә бәйле була. «Нәрсәне чагыштырабыз?» исемлегеннән бу өлешнең аерым картасын да сайлап була. Анда 0 % кызыл төс белән күрсәтелә. Түгәрәктә максатлар булмаса, өлеш исәпләнми.</p>
+<p data-text="warning">Чыганак — 17.12.2026 көнендәге OSM мәгълүматы. Бөтен юллар һәм чикләүләр дә күрсәтелмәгән. Карта модельләрне чагыштыру өчен төзелгән. Аны юл күрсәткеч итеп кулланмагыз.</p></div>
+<div id="archiveInfo"><p data-text="archive">PedestrianIntensityApp архивы, 2025 елның сентябре. Сызыкларның төсләре баштагы PNG файлындагыча калды. Нокталар журналдан торгызылды. Архивта җәяүлеләргә ярамаган юллар, бер пиксельдә кушылган аралар һәм үлчәү берәмлекләрендә хаталар булырга мөмкин. Яңа профильләр белән аерма шәһәрнең вакыт узу белән ничек үзгәргәнен күрсәтми.</p></div>
+<p data-text="hint">Ноктаны беркетеп, профильләрне чагыштыру өчен картага басыгыз. Башка урынга басып яңа нокта сайлагыз; беркетелгән билгегә бассаң, ул ычкына.</p>
+<p><span data-text="credit">Нигез картасы · </span><a href="../">YOMGAQ</a> · 12.2026 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></p>
+</details></section></main></aside>
+<div id="status" role="status" data-text="loading">Карта йөкләнә…</div>
+<div id="probe"><h2 id="title" data-text="nearest">Иң якын төен</h2><strong id="value">—</strong><p id="counts" data-text="hover">Курсорны картага китерегез яки картага басыгыз</p><p id="coords"></p></div>
+<script src="leaflet.js"></script><script src="base.js"></script><script src="map.js?v=walk17-clickfix"></script>
+</html>
+
