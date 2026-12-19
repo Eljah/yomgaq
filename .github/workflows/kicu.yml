@@ -1,4 +1,4 @@
-name: KIÇÜ fresh crossing analysis
+name: KİÇÜ fresh crossing analysis
 on:
   push:
     branches: [main]
@@ -39,7 +39,7 @@ jobs:
             STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp region.osm.pbf)" || return 1
             test -n "$STAMP" || return 1
             echo "PBF OSM snapshot: $STAMP"
-            osmium extract -b 48.8205846,55.6031357,49.3812469,55.930739 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
+            osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
             osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing -o fresh.osm || return 1
             java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP"
           }
@@ -48,7 +48,8 @@ jobs:
           elif java -Xmx2g -jar "$JAR" --download fresh.osm; then
             java -Xmx2g -jar "$JAR" fresh.osm crossings.geojson
           else
-            pbf_refresh https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf
+            echo "Fresh Kazan extract unavailable; preserve published result" >&2
+            exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -59,7 +60,7 @@ jobs:
           ref: gh-pages
           path: publish
           sparse-checkout: kicu
-      - name: Publish KIÇÜ data only
+      - name: Publish KİÇÜ data only
         run: |
           test -f publish/kicu/index.html
           python3 - <<'PY'
@@ -69,7 +70,10 @@ jobs:
           source = Path("crossings.geojson")
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
-          if target.exists() and stamp(target) > stamp(source):
+          expected = [48.7235616,55.5569494,49.4521040,55.9538704]
+          if json.loads(source.read_text())["bbox"] != expected:
+              raise ValueError("Incorrect sidewalk coverage box")
+          if target.exists() and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               print("Preserving newer published snapshot:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
@@ -78,7 +82,7 @@ jobs:
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C publish add kicu/crossings.geojson
           if ! git -C publish diff --cached --quiet; then
-            git -C publish commit -m 'KIÇÜ: refresh crossing intervals from validated OSM snapshot'
+            git -C publish commit -m 'KİÇÜ: refresh crossing intervals from validated OSM snapshot'
             git -C publish push origin HEAD:gh-pages
           fi
       - name: Request Pages rebuild

@@ -11,10 +11,10 @@ import javax.xml.stream.*;
 
 /** Geometry screening, not a legal classification of roads. All distances in ground metres. */
 public final class CrossingGaps {
-    static final double MIN_LAT=55.6031357, MIN_LON=48.8205846, MAX_LAT=55.930739, MAX_LON=49.3812469;
+    static final double MIN_LAT=55.5569494, MIN_LON=48.7235616, MAX_LAT=55.9538704, MAX_LON=49.4521040;
     static final String BOX=MIN_LAT+","+MIN_LON+","+MAX_LAT+","+MAX_LON;
     static final double Y=111195.08, X=Y*Math.cos(Math.toRadians((MIN_LAT+MAX_LAT)/2));
-    static final Set<String> MAJOR=Set.of("trunk","primary","secondary","tertiary");
+    static final Set<String> SHARED_LOCAL=Set.of("service","residential","living_street");
     static final Set<String> MOTOR=Set.of("motorway","trunk","primary","secondary","tertiary","residential","unclassified","living_street","service","primary_link","secondary_link","tertiary_link","trunk_link","motorway_link");
     static final Set<String> PED=Set.of("footway","path","pedestrian","steps");
     static final double SNAP=3, DEDUP=5, SIDEWALK=20, STEP=10;
@@ -33,7 +33,17 @@ public final class CrossingGaps {
         String klass(){return tag("highway");}
         String layer(){if(tags.containsKey("layer"))return tag("layer");if(tag("bridge").matches("yes|viaduct|movable|boardwalk"))return "1";if(tag("tunnel").equals("yes"))return "-1";return "0";}
         boolean restricted(){return Set.of("no","private").contains(tag("foot"))||(!tag("foot").matches("yes|designated|permissive")&&Set.of("no","private").contains(tag("access")));}
-        boolean major(){return MAJOR.contains(klass())&&!name().isEmpty()&&!restricted()&&!tag("motorroad").equals("yes");}
+        boolean gradeOnly(){return klass().matches("motorway(_link)?")||tag("motorroad").equals("yes");}
+        boolean major(){
+            if(!MOTOR.contains(klass())||tag("area").equals("yes"))return false;
+            // Reuse the sidewalk model: ordinary two-way local roads are shared space.
+            // Do not discard public roads merely because walking is prohibited.
+            String motorAccess=tag("motorcar");if(motorAccess.isEmpty())motorAccess=tag("motor_vehicle");if(motorAccess.isEmpty())motorAccess=tag("vehicle");if(motorAccess.isEmpty())motorAccess=tag("access");
+            if(Set.of("no","private").contains(motorAccess))return false;
+            boolean explicitlyRestricted=Set.of("no","private").contains(tag("foot"))||gradeOnly()||tag("expressway").equals("yes")||tag("dual_carriageway").equals("yes");
+            return !SHARED_LOCAL.contains(klass())||one()||tag("junction").matches("roundabout|circular")||explicitlyRestricted;
+        }
+        String chainKey(){return !name().isEmpty()?"name:"+name():!tag("ref").isBlank()?"ref:"+tag("ref"):"class:"+klass();}
         boolean foot(){return PED.contains(klass())&&!restricted();}
         boolean grade(){return (!tag("bridge").isEmpty()&&!tag("bridge").equals("no"))||(!tag("tunnel").isEmpty()&&!Set.of("no","building_passage","culvert").contains(tag("tunnel")));}
         boolean explicit(){return !Set.of("no","informal").contains(tag("crossing"))&&(tag("footway").equals("crossing")||(!tag("crossing").isEmpty()));}
@@ -83,7 +93,7 @@ public final class CrossingGaps {
         Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
         for(String url:urls)for(String method:List.of("GET","POST")){try{
             System.out.println("Downloading "+method+" "+url+" bbox "+BOX);
-            String encoded="data="+URLEncoder.encode(query,StandardCharsets.UTF_8);HttpRequest.Builder builder=HttpRequest.newBuilder(URI.create(method.equals("GET")?url+"?"+encoded:url)).timeout(Duration.ofMinutes(3)).header("User-Agent","YOMGAQ-crossing-gaps/1.0 (+https://github.com/Eljah/yomgaq)");HttpRequest req=(method.equals("GET")?builder.GET():builder.header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(encoded))).build();
+            String encoded="data="+URLEncoder.encode(query,StandardCharsets.UTF_8);HttpRequest.Builder builder=HttpRequest.newBuilder(URI.create(method.equals("GET")?url+"?"+encoded:url)).timeout(Duration.ofMinutes(3)).header("User-Agent","KICU-crossing-gaps/1.1 (+https://github.com/Eljah/yomgaq)");HttpRequest req=(method.equals("GET")?builder.GET():builder.header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(encoded))).build();
             HttpResponse<Path> resp=http.send(req,HttpResponse.BodyHandlers.ofFile(tmp));
             if(resp.statusCode()!=200)throw new IOException("HTTP "+resp.statusCode());
             Data d=read(tmp);validate(d,true);Files.move(tmp,dest,StandardCopyOption.REPLACE_EXISTING);System.out.println("OSM "+d.stamp+" "+d.ways.size()+" ways / "+d.crossings.size()+" crossings");return;
@@ -109,10 +119,27 @@ public final class CrossingGaps {
         Road(Way w){this.w=w;}
     }
     static String vertex(V v){return v.id!=0?"n"+v.id:"p"+Math.round(v.p.x*100)+":"+Math.round(v.p.y*100);}
-    static String endpoint(Way w,int rev){return w.name()+"\u0000"+vertex(w.v.get(rev==0?0:w.v.size()-1));}
+    static String endpoint(Way w,int rev){return w.chainKey()+"\u0000"+vertex(w.v.get(rev==0?0:w.v.size()-1));}
     static boolean sameLevel(Way a,Way b){return a.layer().equals(b.layer());}
     static final class Hit {
         final Road r;final double pos,dist;Hit(Road r,double pos,double dist){this.r=r;this.pos=pos;this.dist=dist;}
+    }
+    static double[] clipSegment(P a,P b){
+        double dx=b.x-a.x,dy=b.y-a.y,t0=0,t1=1;
+        double[] ps={-dx,dx,-dy,dy},qs={a.x,(MAX_LON-MIN_LON)*X-a.x,a.y,(MAX_LAT-MIN_LAT)*Y-a.y};
+        for(int i=0;i<4;i++){if(Math.abs(ps[i])<1e-12){if(qs[i]<0)return null;}else{double r=qs[i]/ps[i];if(ps[i]<0)t0=Math.max(t0,r);else t1=Math.min(t1,r);if(t0>t1)return null;}}
+        return t1-t0<1e-12?null:new double[]{t0,t1};
+    }
+    static List<Way> clip(Way w){
+        List<Way> out=new ArrayList<>();Way cur=null;
+        for(int i=1;i<w.v.size();i++){V a=w.v.get(i-1),b=w.v.get(i);double[] t=clipSegment(a.p,b.p);
+            if(t==null){if(cur!=null){cur.init();out.add(cur);cur=null;}continue;}
+            V u=t[0]<1e-10?a:new V(0,a.p.at(b.p,t[0]));V v=t[1]>1-1e-10?b:new V(0,a.p.at(b.p,t[1]));
+            if(cur==null||cur.v.get(cur.v.size()-1).p.dist(u.p)>1e-5){if(cur!=null){cur.init();out.add(cur);}cur=new Way(w.id);cur.tags.putAll(w.tags);cur.v.add(u);}
+            cur.v.add(v);
+            if(t[1]<1-1e-10){cur.init();out.add(cur);cur=null;}
+        }
+        if(cur!=null){cur.init();out.add(cur);}return out;
     }
     static List<Road> prepare(Data d) {
         Grid<Seg> feet=new Grid<>(), roadSegments=new Grid<>();Map<String,Set<String>> streetAt=new HashMap<>();
@@ -120,10 +147,10 @@ public final class CrossingGaps {
         for(Way w:d.ways){
             if(MOTOR.contains(w.klass()))for(V v:w.v)streetAt.computeIfAbsent(vertex(v),k->new HashSet<>()).add(w.name().isEmpty()?"#"+w.id:w.name());
             if(w.foot())for(int i=1;i<w.v.size();i++)feet.add(new Seg(w,w.v.get(i-1).p,w.v.get(i).p,i),w.v.get(i-1).p,w.v.get(i).p);
-            if(w.major()){
-                Road r=new Road(w);roads.add(r);rmap.put(w,r);
-                for(int i=0;i<w.v.size();i++){V v=w.v.get(i);if(v.id!=0)exact.computeIfAbsent(v.id,k->new ArrayList<>()).add(new Hit(r,w.cum[i],0));}
-                for(int i=1;i<w.v.size();i++)roadSegments.add(new Seg(w,w.v.get(i-1).p,w.v.get(i).p,i),w.v.get(i-1).p,w.v.get(i).p);
+            if(w.major())for(Way part:clip(w)){
+                Road r=new Road(part);roads.add(r);rmap.put(part,r);
+                for(int i=0;i<part.v.size();i++){V v=part.v.get(i);if(v.id!=0)exact.computeIfAbsent(v.id,k->new ArrayList<>()).add(new Hit(r,part.cum[i],0));}
+                for(int i=1;i<part.v.size();i++)roadSegments.add(new Seg(part,part.v.get(i-1).p,part.v.get(i).p,i),part.v.get(i-1).p,part.v.get(i).p);
             }
         }
         for(Crossing c:d.crossings){
@@ -171,8 +198,8 @@ public final class CrossingGaps {
     static List<P> subline(List<PathPoint> points,double a,double b){List<P> out=new ArrayList<>();out.add(point(points,a));for(PathPoint p:points)if(p.at>a+0.001&&p.at<b-0.001)out.add(p.p);out.add(point(points,b));return out;}
     static boolean nearBoundary(P p){return Math.min(Math.min(p.x,(MAX_LON-MIN_LON)*X-p.x),Math.min(p.y,(MAX_LAT-MIN_LAT)*Y-p.y))<=25;}
     static final class Gap {
-        int id,group;String name,tt,klass,begin,end;double length,side,oneway,traffic;int junctions;boolean boundary;List<P> line;Set<Long> ways;boolean closed(){return !begin.equals("unknown")&&!end.equals("unknown");}
-        boolean supported(){return side>=0.5;} boolean priority(){return closed()&&supported()&&!boundary;} 
+        int id,group;String name,tt,klass,begin,end,chainKey;double length,side,oneway,traffic;int junctions;boolean boundary,gradeOnly;List<P> line;Set<Long> ways;boolean closed(){return !begin.equals("unknown")&&!end.equals("unknown");}
+        boolean supported(){return side>=0.5;} boolean priority(){return closed()&&supported()&&!boundary&&!gradeOnly;} 
     }
     static List<Gap> calculate(Data d,boolean grade){
         List<Gap> gaps=new ArrayList<>();
@@ -188,10 +215,10 @@ public final class CrossingGaps {
             events.sort(Comparator.comparingDouble(Event::at).thenComparingInt(e->rank(e.kind)));List<Event> unique=new ArrayList<>();
             for(Event e:events){if(unique.isEmpty()||e.at-unique.get(unique.size()-1).at>DEDUP)unique.add(e);else{Event old=unique.get(unique.size()-1);if(rank(e.kind)<rank(old.kind))unique.set(unique.size()-1,e);}}
             List<Event> bounds=new ArrayList<>();bounds.add(new Event(0,"unknown",0));bounds.addAll(unique);bounds.add(new Event(off,"unknown",0));
-            for(int i=1;i<bounds.size();i++){Event a=bounds.get(i-1),b=bounds.get(i);double len=b.at-a.at;if(len<0.1)continue;
-                Gap g=new Gap();g.name=chain.get(0).r.w.name();g.tt=chain.get(0).r.w.tag("name:tt");g.length=len;g.begin=a.kind;g.end=b.kind;g.line=subline(points,a.at,b.at);g.boundary=nearBoundary(g.line.get(0))||nearBoundary(g.line.get(g.line.size()-1));g.ways=new LinkedHashSet<>();
+            for(int i=1;i<bounds.size();i++){Event a=bounds.get(i-1),b=bounds.get(i);double len=b.at-a.at;if(len<0.01)continue;
+                Gap g=new Gap();g.name=chain.get(0).r.w.name();if(g.name.isEmpty())g.name=chain.get(0).r.w.tag("ref");g.chainKey=chain.get(0).r.w.chainKey();g.tt=chain.get(0).r.w.tag("name:tt");g.length=len;g.begin=a.kind;g.end=b.kind;g.line=subline(points,a.at,b.at);g.boundary=nearBoundary(g.line.get(0))||nearBoundary(g.line.get(g.line.size()-1));g.ways=new LinkedHashSet<>();
                 double totalSide=0,one=0,traffic=0;for(Sample s:samples)if(s.supported)totalSide+=Math.max(0,Math.min(b.at,s.at+s.metres/2)-Math.max(a.at,s.at-s.metres/2));g.side=Math.min(1,totalSide/len);
-                Map<String,Double> classes=new TreeMap<>();for(int j=0;j<chain.size();j++){double[] range=ranges.get(j);double n=Math.max(0,Math.min(b.at,range[1])-Math.max(a.at,range[0]));if(n<=0)continue;Way w=chain.get(j).r.w;classes.merge(w.klass(),n,Double::sum);if(w.one()){one+=n;traffic+=n*(chain.get(j).reverse?-1:1)*(w.tag("oneway").equals("-1")?-1:1);}g.ways.add(w.id);}
+                Map<String,Double> classes=new TreeMap<>();for(int j=0;j<chain.size();j++){double[] range=ranges.get(j);double n=Math.max(0,Math.min(b.at,range[1])-Math.max(a.at,range[0]));if(n<=0)continue;Way w=chain.get(j).r.w;classes.merge(w.klass(),n,Double::sum);if(w.gradeOnly())g.gradeOnly=true;if(w.one()){one+=n;traffic+=n*(chain.get(j).reverse?-1:1)*(w.tag("oneway").equals("-1")?-1:1);}g.ways.add(w.id);}
                 g.klass=classes.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();g.oneway=one/len;g.traffic=traffic/len;
                 junctions.sort(Double::compare);double last=-1e9;for(double j:junctions)if(j>a.at+3&&j<b.at-3&&j-last>5){g.junctions++;last=j;}
                 gaps.add(g);
@@ -203,22 +230,22 @@ public final class CrossingGaps {
     static int rank(String k){return switch(k){case "node"->0;case "marked_way"->1;case "snap"->2;case "grade_candidate"->3;default->4;};}
     static double distance(P p,List<P> line){double best=Double.POSITIVE_INFINITY;for(int i=1;i<line.size();i++)best=Math.min(best,project(p,line.get(i-1),line.get(i)).distance);return best;}
     static boolean pair(Gap x,Gap y){
-        if(!x.name.equals(y.name)||x.oneway<.8||y.oneway<.8||x.closed()!=y.closed()||Math.min(x.length,y.length)/Math.max(x.length,y.length)<.8)return false;
+        if(x.name.isBlank()||!x.chainKey.equals(y.chainKey)||x.oneway<.8||y.oneway<.8||x.closed()!=y.closed()||Math.min(x.length,y.length)/Math.max(x.length,y.length)<.8)return false;
         P a=x.line.get(0),b=x.line.get(x.line.size()-1),c=y.line.get(0),d=y.line.get(y.line.size()-1);
         double direct=Math.max(a.dist(c),b.dist(d)),reverse=Math.max(a.dist(d),b.dist(c));if(Math.min(direct,reverse)>60||Math.abs(x.traffic)<.8||Math.abs(y.traffic)<.8)return false; if(x.traffic*y.traffic*(direct<=reverse?1:-1)>=0)return false;
         // Close, parallel traces over most of both geometries, not just nearby endpoints.
         for(List<P> line:List.of(x.line,y.line)){List<P> other=line==x.line?y.line:x.line;int near=0,n=0;for(int i=1;i<line.size();i++){P u=line.get(i-1),v=line.get(i);int pieces=Math.max(1,(int)Math.ceil(u.dist(v)/30));for(int j=0;j<pieces;j++){n++;if(distance(u.at(v,(j+.5)/pieces),other)<=35)near++;}}if(near<.85*n)return false;}
         return true;
     }
-    static void group(List<Gap> gaps){int group=0;Map<String,List<Gap>> by=new HashMap<>();for(Gap g:gaps)by.computeIfAbsent(g.name,k->new ArrayList<>()).add(g);for(Gap g:gaps)if(g.group==0){g.group=++group;for(Gap other:by.get(g.name))if(other!=g&&other.group==0&&pair(g,other)){other.group=g.group;break;}}}
+    static void group(List<Gap> gaps){int group=0;Map<String,List<Gap>> by=new HashMap<>();for(Gap g:gaps)by.computeIfAbsent(g.chainKey,k->new ArrayList<>()).add(g);for(Gap g:gaps)if(g.group==0){g.group=++group;if(g.name.isBlank())continue;for(Gap other:by.get(g.chainKey))if(other!=g&&other.group==0&&pair(g,other)){other.group=g.group;break;}}}
     static String q(String s){StringBuilder b=new StringBuilder("\"");for(char c:s.toCharArray()){switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");default->{if(c<32)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}return b.append('"').toString();}
     static String fmt(double n){return String.format(Locale.ROOT,"%.2f",n);}
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"features\":[");
-            boolean first=true;for(Gap g:gaps){if(g.length<0.1)continue;if(!first)out.write(",");first=false;
-                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
+                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
                 for(int i=0;i<g.line.size();i++){if(i>0)out.write(",");out.write(coord(g.line.get(i)));}out.write("]}}");
             }out.write("]}\n");
         }
@@ -248,7 +275,13 @@ public final class CrossingGaps {
         Data dd=new Data(List.of(p1,p2),List.of(new Crossing(201,a,Map.of()),new Crossing(202,c,Map.of()),new Crossing(203,d1,Map.of()),new Crossing(204,d0,Map.of())),"");
         List<Gap> dual=calculate(dd,true);check(dual.size()==2&&dual.get(0).group==dual.get(1).group,"Opposite carriageways match");
         p2.tags.put("oneway","-1");dual=calculate(dd,true);check(dual.get(0).group!=dual.get(1).group,"Same-direction carriageways stay separate");
-        System.out.println("KIÇÜ self-test passed");
+        Way local=testWay(8,"Local","residential",false,va,vb);
+        check(!local.major(),"Two-way residential shared");local.tags.put("oneway","yes");check(local.major(),"One-way local not shared");
+        Way unclassified=testWay(9,"","unclassified",false,va,vb);check(unclassified.major(),"Unnamed unclassified included");
+        Way restricted=testWay(10,"","motorway",false,va,vb);restricted.tags.put("foot","no");check(restricted.major(),"Walking restriction is not a reason to drop road");
+        Way boundary=testWay(11,"Boundary","primary",true,new V(301,new P(-30,100)),new V(302,new P(40,100)));
+        List<Gap> clipped=calculate(new Data(List.of(boundary),List.of(),""),true);check(clipped.size()==1&&Math.abs(clipped.get(0).length-40)<.01&&clipped.get(0).boundary,"Clip to exact sidewalk box");
+        System.out.println("КИЧҮ / KİÇÜ self-test passed");
     }
     public static void main(String[] args) throws Exception{
         if(args.length==1&&args[0].equals("--self-test")){selfTest();return;}
