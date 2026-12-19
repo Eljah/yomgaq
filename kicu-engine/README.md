@@ -10,7 +10,7 @@ java -jar target/crossing-gaps-1.0.0.jar --download fresh.osm
 java -Xmx2g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson
 ```
 
-The fixed bounding box is south 55.6031357, west 48.8205846, north 55.930739, east 49.3812469. The downloader requests highway ways with full geometry and explicit crossing nodes from Overpass, validates coverage and OSM snapshot time (within seven days), retries other endpoints, and fails without replacing prior published results. Set OVERPASS_URL to try another authorized endpoint first.
+The fixed bounding box is south 55.6031357, west 48.8205846, north 55.930739, east 49.3812469. The refresh workflow falls back to the Geofabrik Volga Federal District PBF, extracts the same box with osmium complete_ways, preserves referenced nodes, and validates the PBF replication timestamp. The downloader requests highway ways with full geometry and explicit crossing nodes from Overpass, validates coverage and OSM snapshot time (within seven days), retries other endpoints, and fails without replacing prior published results. Set OVERPASS_URL to try another authorized endpoint first.
 
 ## Method
 - Screen named OSM trunk, primary, secondary and tertiary street axes; the OSM road class is not the official legal road category.

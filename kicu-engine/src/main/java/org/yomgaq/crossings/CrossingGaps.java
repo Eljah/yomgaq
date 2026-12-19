@@ -47,7 +47,7 @@ public final class CrossingGaps {
     static String attr(XMLStreamReader r,String name){return r.getAttributeValue(null,name);}
     static Data read(Path path) throws Exception {
         XMLInputFactory f=XMLInputFactory.newFactory();f.setProperty(XMLInputFactory.SUPPORT_DTD,false);f.setProperty("javax.xml.stream.isSupportingExternalEntities",false);
-        List<Way> ways=new ArrayList<>();List<Crossing> crossings=new ArrayList<>();String stamp="";
+        List<Way> ways=new ArrayList<>();List<Crossing> crossings=new ArrayList<>();Map<Long,P> nodes=new HashMap<>();String stamp="";
         try(InputStream in=Files.newInputStream(path)){
             XMLStreamReader r=f.createXMLStreamReader(in);Way w=null;Crossing n=null;
             while(r.hasNext()){
@@ -57,8 +57,8 @@ public final class CrossingGaps {
                         case "meta" -> {String s=attr(r,"osm_base");if(s!=null)stamp=s;}
                         case "remark" -> throw new IOException("Overpass error: "+r.getElementText());
                         case "way" -> w=new Way(Long.parseLong(attr(r,"id")));
-                        case "node" -> n=new Crossing(Long.parseLong(attr(r,"id")),P.of(Double.parseDouble(attr(r,"lat")),Double.parseDouble(attr(r,"lon"))),new HashMap<>());
-                        case "nd" -> {if(w!=null){String lat=attr(r,"lat"),lon=attr(r,"lon"),ref=attr(r,"ref");if(lat!=null&&lon!=null)w.v.add(new V(ref==null?0:Long.parseLong(ref),P.of(Double.parseDouble(lat),Double.parseDouble(lon))));else throw new IOException("Missing way geometry");}}
+                        case "node" -> {n=new Crossing(Long.parseLong(attr(r,"id")),P.of(Double.parseDouble(attr(r,"lat")),Double.parseDouble(attr(r,"lon"))),new HashMap<>());nodes.put(n.id,n.p);}
+                        case "nd" -> {if(w!=null){String lat=attr(r,"lat"),lon=attr(r,"lon"),ref=attr(r,"ref");if(lat!=null&&lon!=null)w.v.add(new V(ref==null?0:Long.parseLong(ref),P.of(Double.parseDouble(lat),Double.parseDouble(lon))));else if(ref!=null&&nodes.containsKey(Long.parseLong(ref)))w.v.add(new V(Long.parseLong(ref),nodes.get(Long.parseLong(ref))));else throw new IOException("Missing way geometry");}}
                         case "tag" -> {String k=attr(r,"k"),v=attr(r,"v");if(w!=null)w.tags.put(k,v);else if(n!=null)n.tags.put(k,v);}
                     }
                 }else if(e==XMLStreamConstants.END_ELEMENT){
@@ -81,9 +81,9 @@ public final class CrossingGaps {
         urls.addAll(List.of("https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"));
         HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
         Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
-        for(String url:urls){try{
-            System.out.println("Downloading "+url+" bbox "+BOX);
-            HttpRequest req=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(5)).header("User-Agent","YOMGAQ-crossing-gaps/1.0 (+https://github.com/Eljah/yomgaq)").header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString("data="+URLEncoder.encode(query,StandardCharsets.UTF_8))).build();
+        for(String url:urls)for(String method:List.of("GET","POST")){try{
+            System.out.println("Downloading "+method+" "+url+" bbox "+BOX);
+            String encoded="data="+URLEncoder.encode(query,StandardCharsets.UTF_8);HttpRequest.Builder builder=HttpRequest.newBuilder(URI.create(method.equals("GET")?url+"?"+encoded:url)).timeout(Duration.ofMinutes(3)).header("User-Agent","YOMGAQ-crossing-gaps/1.0 (+https://github.com/Eljah/yomgaq)");HttpRequest req=(method.equals("GET")?builder.GET():builder.header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(encoded))).build();
             HttpResponse<Path> resp=http.send(req,HttpResponse.BodyHandlers.ofFile(tmp));
             if(resp.statusCode()!=200)throw new IOException("HTTP "+resp.statusCode());
             Data d=read(tmp);validate(d,true);Files.move(tmp,dest,StandardCopyOption.REPLACE_EXISTING);System.out.println("OSM "+d.stamp+" "+d.ways.size()+" ways / "+d.crossings.size()+" crossings");return;
@@ -255,6 +255,6 @@ public final class CrossingGaps {
         if(args.length==2&&args[0].equals("--download")){download(Path.of(args[1]));return;}
         if(args.length<2||args.length>3)throw new IllegalArgumentException("Usage: --download extract.osm | extract.osm crossings.geojson [--archive|--test]");
         boolean test=args.length==3&&args[2].equals("--test"),archive=args.length==3&&args[2].equals("--archive");
-        Data d=read(Path.of(args[0]));if(!test)validate(d,!archive);List<Gap> gaps=calculate(d,true);if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
+        Data d=read(Path.of(args[0]));if(args.length==3&&args[2].startsWith("--snapshot-time=")){if(!d.stamp.isBlank())throw new IOException("Input already has a snapshot timestamp");d=new Data(d.ways,d.crossings,args[2].substring("--snapshot-time=".length()));}if(!test)validate(d,!archive);List<Gap> gaps=calculate(d,true);if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
     }
 }
