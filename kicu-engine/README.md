@@ -21,7 +21,7 @@ Coverage exactly matches the sidewalk map: south 55.5569494, west 48.7235616, no
 
 ## Thresholds
 - 150, 250 m: SP 396.1325800.2018, 7.3.3, local streets in residential and public development (range 150–250 m).
-- 200, 300 m: GOST R 52766-2007, 4.5.2.1, public motor roads in settlements (range 200–300 m, subject to conditions and exceptions).
+- 200, 500 m: GOST R 52766-2007, 4.5.2.1 as amended by Amendment No. 3 (2024), roads passing through settlements (range 200–500 m excluding crossings at intersections; streets refer to the SP standards).
 - 300, 400 m: SP 396.1325800.2018, 7.3.3, specified urban/district arterial categories (300–400 m); 7.3.13 for specified grade-separated arterial crossings. SP 42.13330.2026, 8.105–8.106 refers to these provisions.
 - The lower end of a normative range is a stricter comparison scenario, not a universal upper limit. 600/800 m are not general urban arterial thresholds; 400–800 m in SP 396.1325800.2018, 7.3.13 refers to rail/light rail, outside the present motor-road analysis.
 - OSM classes are not official normative categories. Each selected threshold is applied uniformly as a comparison scenario, not a legal finding.
