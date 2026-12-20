@@ -28,7 +28,7 @@ final class ApartmentDemand {
     }
     record WalkPart(long way,WNode a,WNode b){}
     record Label(WNode node,double cost){}
-    record Connection(P origin,P snap,WNode via,double connector,double cost,long pedestrianWay){}
+    record Connection(P origin,P snap,WNode via,double connector,double cost,long pedestrianWay,WalkPart part,double fraction){}
     record Access(long entranceId,double weight,String evidence,Anchor anchor,double metres,double connector,long pedestrianWay,List<P> path){}
     static final class House {
         final String buildingId; final double flats; final P center; final String rawGeometry; final List<List<P>> rings;
@@ -141,10 +141,14 @@ final class ApartmentDemand {
         return best;
     }
 
+    interface WalkGuard { boolean allowed(Way w,P a,P b); }
     static final class Network {
         final Grid<RoadPart> roads=new Grid<>();final Grid<WalkPart> walk=new Grid<>();final List<WNode> vertices=new ArrayList<>();
         final Map<String,WNode> shared=new HashMap<>();final Map<Integer,GEdge> edgeById=new HashMap<>();
-        Network(Data data,List<GEdge> edges){
+        Network(Data data,List<GEdge> edges){this(data,edges,null);}
+        // A separate guarded graph is used for existing-crossing catchments.
+        // The original frontage graph and its allocation remain unchanged.
+        Network(Data data,List<GEdge> edges,WalkGuard guard){
             Set<Long> assessed=new HashSet<>();
             for(GEdge e:edges){
                 edgeById.put(e.g.id,e);assessed.addAll(e.g.ways);
@@ -162,12 +166,14 @@ final class ApartmentDemand {
                     for(int j=1;j<=n;j++){
                         WNode next=j==n?shared(w,b):node(a.p().at(b.p(),j/(double)n),w.layer());
                         double l=prev.p.dist(next.p);if(l<EPS){prev=next;continue;}
-                        prev.links.add(new Link(next,l));next.links.add(new Link(prev,l));walk.add(new WalkPart(w.id,prev,next),prev.p,next.p);
-                        consider(prev,a.p(),b.p());consider(next,a.p(),b.p());prev=next;
+                        if(guard==null||guard.allowed(w,prev.p,next.p)){
+                            prev.links.add(new Link(next,l));next.links.add(new Link(prev,l));walk.add(new WalkPart(w.id,prev,next),prev.p,next.p);
+                            if(guard==null){consider(prev,a.p(),b.p());consider(next,a.p(),b.p());}
+                        }prev=next;
                     }
                 }
             }
-            dijkstra();
+            if(guard==null)dijkstra();
         }
         static boolean walking(Way w,Set<Long> assessed){
             if(w.restricted()||w.stationInterior()||w.tag("area").equals("yes"))return false;
@@ -228,7 +234,7 @@ final class ApartmentDemand {
             if(best==null)return null;
             double len=best.a.p.dist(best.b.p);double x=best.a.cost+bt*len,y=best.b.cost+(1-bt)*len;
             WNode via=x<=y?best.a:best.b;double cost=distance+Math.min(x,y);
-            return new Connection(p,snap,via,distance,cost,best.way);
+            return new Connection(p,snap,via,distance,cost,best.way,best,bt);
         }
         Connection nearestBoundary(House h){
             Connection best=null;for(P p:boundarySamples(h)){

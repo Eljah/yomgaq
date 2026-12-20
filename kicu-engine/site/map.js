@@ -46,9 +46,15 @@ function priorityUnit(){return t(apartmentMode()?'aptUnit':'m');}
 function marginalLabel(){return t(apartmentMode()?'weightedMarginal':'marginal');}
 function priorityFile(objective,weighted){return 'priorities'+(weighted?'-apartments':'')+(objective?'-'+objective:'')+'.geojson';}
 function priorityModel(weighted){return weighted?'crossing-priorities-apartments-v1':'crossing-priorities-v8';}
-function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(apartmentMode())q.set('weight','apartments');if(candidate!==null){q.set('candidate',candidate);q.set('model',priorityModel(apartmentMode()));if(priorityData){q.set('snapshot',priorityData.osmTimestamp);q.set('baseModel',priorityData.baseModel);}}return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
-function updateMethods(){for(const [id,page] of [['method-graph','graph'],['method-metrics','metrics'],['method-priorities','priorities'],['method-priority-general','priorities']])$(id).href=methodUrl(page);}
+Object.assign(dict.ru,{existingWeights:'Вес существующих переходов',showCrossingWeights:'Квартиро-эквиваленты на жёлтых кружках',walkRadius:'Длина пешего маршрута, м',crossingMetric:'Вес для окраски',reachableMetric:'Вся зона доступности',nearestMetric:'Только ближайший переход',noMappedApproach:'Нет привязки',crossingWeightNote:'Обводка — вес квартир, не соблюдение норм. Зоны перекрываются; ближайший переход учитывает каждый вход один раз.',crossingWeightMethod:'Методика веса существующих переходов',crossingWeightDownload:'Точки (GeoJSON)',crossingAuditDownload:'Связи с домами (CSV.GZ)',crossingWeightLoading:'Загружается квартирный вес переходов…',crossingWeightUnavailable:'Вес переходов не опубликован или не совпадает со снимком карты.',crossingWeightCovered:'Квартирный вес с доступом хотя бы к одному переходу',crossingWeightPoints:'Существующих точек',crossingWeightLinked:'С привязкой к пешей сети',crossingWeightHouses:'Домов',crossingWeightEntrances:'Входов / привязок домов',crossingWeightNoApproach:'Нет подтверждённой привязки к пешеходной сети; ноль не следует понимать как отсутствие спроса.',crossingWeightExisting:'Существующий переход',crossingWeightUnit:'кв.-экв.',crossingWeightRadius:'Пешее расстояние до',crossingWeightNoFlow:'Оценка доступности по OSM, не фактический пешеходный поток.'});
+Object.assign(dict.tt,{existingWeights:'Булган кичүләрнең авырлыгы',showCrossingWeights:'Сары нокталарда фатир-эквивалентлар',walkRadius:'Җәяүле маршрут озынлыгы, м',crossingMetric:'Төс өчен авырлык',reachableMetric:'Бөтен барып җитү зонасы',nearestMetric:'Иң якын кичү генә',noMappedApproach:'Бәйләнеш юк',crossingWeightNote:'Кайма — фатирлар авырлыгы, нормативка туры килү түгел. Зоналар кисешә; иң якын кичү һәр керүне бер генә тапкыр саный.',crossingWeightMethod:'Булган кичүләр авырлыгын исәпләү',crossingWeightDownload:'Нокталар (GeoJSON)',crossingAuditDownload:'Йортлар белән бәйләнешләр (CSV.GZ)',crossingWeightLoading:'Кичүләрнең фатир авырлыгы йөкләнә…',crossingWeightUnavailable:'Кичүләр авырлыгы юк яки карта снимогына туры килми.',crossingWeightCovered:'Кимендә бер кичүгә барып җитә алган фатирлар авырлыгы',crossingWeightPoints:'Булган нокталар',crossingWeightLinked:'Җәяүле челтәренә бәйләнгән',crossingWeightHouses:'Йортлар',crossingWeightEntrances:'Керүләр / йорт бәйләнешләре',crossingWeightNoApproach:'Җәяүле челтәренә бәйләнеш табылмады; нуль ихтыяҗ булмауны аңлатмый.',crossingWeightExisting:'Булган кичү',crossingWeightUnit:'фатир-экв.',crossingWeightRadius:'Җәяүле арасы',crossingWeightNoFlow:'OSM буенча барып җитү бәясе, чын җәяүле агымы түгел.'});
+Object.assign(dict.en,{existingWeights:'Existing crossing weights',showCrossingWeights:'Apartment-equivalents on yellow circles',walkRadius:'Walking-route distance, m',crossingMetric:'Colour by weight',reachableMetric:'Entire reachable catchment',nearestMetric:'Nearest crossing only',noMappedApproach:'No connection',crossingWeightNote:'The ring shows apartment weight, not compliance. Catchments overlap; nearest-crossing mode counts each entrance once.',crossingWeightMethod:'Existing crossing weight methodology',crossingWeightDownload:'Points (GeoJSON)',crossingAuditDownload:'Building access links (CSV.GZ)',crossingWeightLoading:'Loading existing crossing weights…',crossingWeightUnavailable:'Crossing weights are unavailable or do not match the map snapshot.',crossingWeightCovered:'Apartment weight with access to at least one crossing',crossingWeightPoints:'Existing points',crossingWeightLinked:'Connected to pedestrian network',crossingWeightHouses:'Buildings',crossingWeightEntrances:'Entrances / building connections',crossingWeightNoApproach:'No pedestrian-network connector found; zero does not mean no demand.',crossingWeightExisting:'Existing crossing',crossingWeightUnit:'apt-eq',crossingWeightRadius:'Walking distance up to',crossingWeightNoFlow:'OSM accessibility estimate, not observed pedestrian flow.'});
+function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(apartmentMode())q.set('weight','apartments');if($('crossing-weights').checked){q.set('crossingweights','1');q.set('radius',$('crossing-catchment-radius').value);q.set('catchment',$('crossing-catchment-metric').value);}if(candidate!==null){q.set('candidate',candidate);q.set('model',priorityModel(apartmentMode()));if(priorityData){q.set('snapshot',priorityData.osmTimestamp);q.set('baseModel',priorityData.baseModel);}}return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
+function updateMethods(){for(const [id,page] of [['method-graph','graph'],['method-metrics','metrics'],['method-priorities','priorities'],['method-priority-general','priorities']])$(id).href=methodUrl(page);$('method-existing-crossings').href=methodUrl('metrics')+'#existing-crossings';}
 $('apartment-mode').checked=params.get('weight')==='apartments';
+$('crossing-weights').checked=params.get('crossingweights')==='1';
+if([200,400,500,800].includes(Number(params.get('radius'))))$('crossing-catchment-radius').value=params.get('radius');
+if(params.get('catchment')==='nearest')$('crossing-catchment-metric').value='nearest';
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -63,6 +69,9 @@ const crossingPane=map.createPane('crossingPane');crossingPane.style.zIndex='560
 const crossingRenderer=L.canvas({pane:'crossingPane'});
 const crossingsLayer=L.layerGroup();
 const selectedCrossings=L.layerGroup().addTo(map);
+const crossingWeightPane=map.createPane('crossingWeightPane');crossingWeightPane.style.zIndex='565';crossingWeightPane.style.pointerEvents='none';
+const crossingWeightRenderer=L.svg({pane:'crossingWeightPane'}),crossingWeightLayer=L.layerGroup();
+let crossingWeightData=null,crossingWeightFailed=false,crossingWeightLoading=false;
 // A canvas in a higher pane captures clicks even on transparent pixels.
 // Use SVG for the small point layer: only its actual interactive paths receive
 // pointer events; clicks elsewhere reach the road canvas underneath.
@@ -72,7 +81,7 @@ let priorityData=null,priorityFailed=false,priorityMarkers=new Map(),priorityReq
 let featureById=new Map(),routeById=new Map(),crossingPoints=new Map(),selectedRoute=null,crossingRadius=0;
 const crossingKinds=new Set(['node','snap','marked_way','grade_candidate']);
 map.on('popupclose',clearSelection);
-map.on('zoomend',updateCrossingMarkers);
+map.on('zoomend',updateCrossingMarkers);map.on('zoomend',renderCrossingWeights);
 function num(x,d=0){return Number(x).toLocaleString(lang==='tt'?'ru':lang,{maximumFractionDigits:d});}
 function nm(p){return lang==='tt'&&p.tt?p.tt:p.name||t('unnamed')+' · '+p.class;}
 function setlang(){document.documentElement.lang=lang;document.title=t('brand')+' · '+t('title');$('brand').textContent=t('brand');$('lang').value=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));const prev=$('limit').value||'400';$('limit').replaceChildren(...norms.map(n=>new Option(n.m+' '+t('m')+' — '+n.ref,n.m)));$('limit').value=prev;updateNorm();updateMethods();render();}
@@ -115,6 +124,63 @@ function updateCrossingMarkers(){
  else if(radius!==crossingRadius)crossingsLayer.eachLayer(layer=>layer.setRadius(radius));
  crossingRadius=crossingPoints.size?radius:0;
  if(!map.hasLayer(crossingsLayer))map.addLayer(crossingsLayer);
+}
+function crossingWeightColor(weight,approaches){
+ if(!approaches)return '#777f88';
+ return weight<100?'#7697ba':weight<500?'#359b9a':weight<1000?'#e9a426':weight<2500?'#ed6631':'#c5256b';
+}
+function crossingWeightIndex(){return crossingWeightData?.radii.indexOf(Number($('crossing-catchment-radius').value))??-1;}
+function crossingWeightValue(p,i,metric){return (metric==='nearest'?p.nearestWeight:p.reachableWeight)[i];}
+function validCrossingWeights(){return crossingWeightData&&data&&crossingWeightData.osmTimestamp===data.osmTimestamp&&crossingWeightData.baseModel===data.model;}
+function crossingWeightPopup(p,i){
+ const div=document.createElement('div'),title=document.createElement('b');title.textContent=t('crossingWeightExisting')+' · #'+p.id;div.append(title);
+ const row=(label,value)=>{const el=document.createElement('div');el.textContent=label+': '+value;div.append(el);};
+ const unit=t('crossingWeightUnit');
+ row(t('crossingWeightRadius'),crossingWeightData.radii[i]+' '+t('m'));
+ row(t('reachableMetric'),num(p.reachableWeight[i],1)+' '+unit);
+ row(t('nearestMetric'),num(p.nearestWeight[i],1)+' '+unit);
+ row(t('crossingWeightHouses'),num(p.reachableBuildings[i])+' / '+t('nearestMetric')+': '+num(p.nearestBuildings[i]));
+ row(t('crossingWeightEntrances'),num(p.reachableEntrances[i]));
+ if(!p.approaches){const el=document.createElement('p');el.textContent=t('crossingWeightNoApproach');div.append(el);}
+ const note=document.createElement('p');note.textContent=t('crossingWeightNoFlow');div.append(note);
+ for(const [kind,ids] of [['node',p.nodeIds],['way',p.wayIds]])for(const id of ids){
+  const a=document.createElement('a');a.href='https://www.openstreetmap.org/'+kind+'/'+id;a.target='_blank';a.rel='noopener';a.textContent='OSM '+id;div.append(a,document.createElement('br'));
+ }
+ const a=document.createElement('a');a.href=methodUrl('metrics')+'#existing-crossings';a.textContent=t('crossingWeightMethod');div.append(a);
+ return div;
+}
+function renderCrossingWeights(){
+ const show=$('crossing-weights').checked,box=$('crossing-weight-controls'),summary=$('crossing-weight-summary');
+ box.hidden=!show;
+ crossingWeightLayer.clearLayers();if(map.hasLayer(crossingWeightLayer))map.removeLayer(crossingWeightLayer);
+ if(!show)return;
+ if(!validCrossingWeights()){summary.textContent=t(crossingWeightFailed||crossingWeightData&&data?'crossingWeightUnavailable':'crossingWeightLoading');return;}
+ const idx=crossingWeightIndex();if(idx<0)return;
+ const metric=$('crossing-catchment-metric').value,zoom=map.getZoom(),radius=zoom<13?3.5:zoom<15?4.5:6;
+ const d=crossingWeightData;
+ summary.textContent=t('crossingWeightPoints')+': '+num(d.features.length)+' · '+t('crossingWeightLinked')+': '+num(d.crossingsWithApproaches)+'. '+t('crossingWeightCovered')+': '+num(d.coveredWeight[idx],1)+' / '+num(d.knownFlats)+' '+t('crossingWeightUnit')+' ('+num(100*d.coveredWeight[idx]/d.knownFlats,1)+'%).';
+ for(const f of d.features){
+  const p=f.properties,v=crossingWeightValue(p,idx,metric),[lon,lat]=f.geometry.coordinates;
+  const marker=L.circleMarker([lat,lon],{pane:'crossingWeightPane',renderer:crossingWeightRenderer,radius,color:crossingWeightColor(v,p.approaches),weight:zoom<13?2.4:3.5,fillColor:'#ffdc00',fillOpacity:1,opacity:1});
+  marker.bindTooltip(p.approaches?num(v,1)+' '+t('crossingWeightUnit'):t('noMappedApproach'));
+  marker.bindPopup(()=>crossingWeightPopup(p,idx),{autoPan:false,maxWidth:315});marker.on('popupopen',clearSelection);
+  crossingWeightLayer.addLayer(marker);
+ }
+ crossingWeightLayer.addTo(map);
+}
+function loadCrossingWeights(){
+ if(!$('crossing-weights').checked||crossingWeightLoading||crossingWeightData){renderCrossingWeights();return;}
+ crossingWeightLoading=true;crossingWeightFailed=false;renderCrossingWeights();
+ fetch('crossing-apartments.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
+  if(d.model!=='existing-crossing-apartments-v1'||JSON.stringify(d.radii)!=='[200,400,500,800]'||!d.features?.length||!(d.knownFlats>0))throw Error('Invalid existing crossing weights');
+  crossingWeightData=d;
+ }).catch(e=>{crossingWeightFailed=true;console.warn(e);}).finally(()=>{crossingWeightLoading=false;renderCrossingWeights()});
+}
+function crossingWeightSettings(){
+ const q=new URLSearchParams(location.search);
+ if($('crossing-weights').checked){q.set('crossingweights','1');q.set('radius',$('crossing-catchment-radius').value);q.set('catchment',$('crossing-catchment-metric').value);}
+ else{q.delete('crossingweights');q.delete('radius');q.delete('catchment');}
+ history.replaceState(null,'','?'+q);updateMethods();map.closePopup();loadCrossingWeights();
 }
 function updateSelectedCrossings(){
  selectedCrossings.clearLayers();
@@ -232,7 +298,7 @@ function render(){
  $('network').textContent=t('network')+': '+num(data.networkLength/1000,1)+' '+t('km')+' · '+t('within')+': '+num(data.features.filter(f=>routeLength(f.properties)<=limit).length);
  $('stamp').textContent=t('source')+': '+data.osmTimestamp.replace('T',' ').replace('Z',' UTC');$('warning').textContent=data.features.some(f=>f.properties.searchLimited)?t('limited'):'';if(Date.now()-Date.parse(data.osmTimestamp)>7*864e5)$('warning').textContent=t('source')+' '+data.osmTimestamp.slice(0,10)+' — '+t('unavailable');
  renderPriorities();
- renderIntervals(limit);
+ renderIntervals(limit);renderCrossingWeights();
 }
 function previewSegments(p,idx){
  const segments=new Map();
@@ -356,6 +422,7 @@ $('lang').onchange=()=>{lang=$('lang').value;const q=new URLSearchParams(locatio
 $('limit').onchange=()=>{if($('priority-mode').value==='limit')loadPriorities();render();};
 $('base').onchange=()=>{$('base').checked?map.addLayer(base):map.removeLayer(base);};
 $('crossings').onchange=()=>{updateCrossingMarkers();updateSelectedCrossings();};
+for(const id of ['crossing-weights','crossing-catchment-radius','crossing-catchment-metric'])$(id).onchange=crossingWeightSettings;
 $('reset').onclick=()=>map.fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 $('fold').onclick=()=>{const hidden=$('panel').hidden=!$('panel').hidden;$('fold').textContent=hidden?'+':'−';$('fold').setAttribute('aria-expanded',String(!hidden));};
 setlang();
@@ -374,3 +441,4 @@ function loadPriorities(){
 }
 loadPriorities();
 loadHouseData();
+loadCrossingWeights();

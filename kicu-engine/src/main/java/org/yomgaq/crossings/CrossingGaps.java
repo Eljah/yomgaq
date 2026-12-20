@@ -1183,20 +1183,21 @@ public final class CrossingGaps {
         Data stopData=new Data(List.of(side,main),List.of(ca,new Crossing(vb.id,vb.p,Map.of()),new Crossing(dest.id,dest.p,Map.of())),"");
         graph=calculateGraph(stopData,true);check(graph.stream().noneMatch(x->x.routeLength>500.01),"Stop at first crossing, including at shared junction");
         Data noCross=new Data(List.of(side,main),List.of(),"");graph=calculateGraph(noCross,true);check(graph.stream().allMatch(x->Math.abs(x.routeLength-800)<.01&&!x.boundary),"No crossing: measure full reachable chain");
-        ringRegression();carriagewayRegression();decompositionTest();PriorityAnalysis.regression();ApartmentDemand.regression();
+        ringRegression();carriagewayRegression();decompositionTest();PriorityAnalysis.regression();ApartmentDemand.regression();CrossingDemand.regression();
         System.out.println("КИЧҮ self-test passed");
     }
     public static void main(String[] args) throws Exception{
         if(args.length==1&&args[0].equals("--self-test")){selfTest();return;}
         if(args.length==2&&args[0].equals("--download")){download(Path.of(args[1]));return;}
         if(args.length<2)throw new IllegalArgumentException("Usage: --download extract.osm | extract.osm crossings.geojson [--archive|--test|--snapshot-time=...] [--priorities=priorities.geojson] [--budget=30]");
-        boolean test=false,archive=false;String stamp=null,priorities=null,apartments=null,apartmentsRef="unspecified";int budget=200;boolean scenarios=false;Integer apartmentObjective=null;
+        boolean test=false,archive=false;String stamp=null,priorities=null,apartments=null,apartmentsRef="unspecified";int budget=200;boolean scenarios=false,crossingApartmentsOnly=false;Integer apartmentObjective=null;
         for(int i=2;i<args.length;i++){
             String arg=args[i];
             if(arg.equals("--test"))test=true;else if(arg.equals("--archive"))archive=true;
             else if(arg.startsWith("--snapshot-time="))stamp=arg.substring("--snapshot-time=".length());
             else if(arg.startsWith("--priorities="))priorities=arg.substring("--priorities=".length());
             else if(arg.equals("--priority-scenarios"))scenarios=true;
+            else if(arg.equals("--crossing-apartments-only"))crossingApartmentsOnly=true;
             else if(arg.startsWith("--apartments="))apartments=arg.substring("--apartments=".length());
             else if(arg.startsWith("--apartment-source-ref="))apartmentsRef=arg.substring("--apartment-source-ref=".length());
             else if(arg.startsWith("--apartment-objective="))apartmentObjective=Integer.valueOf(arg.substring("--apartment-objective=".length()));
@@ -1207,7 +1208,9 @@ public final class CrossingGaps {
         List<GEdge> edges=calculateEdges(d,true);List<Gap> gaps=edges.stream().map(e->e.g).toList();
         if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
         ApartmentDemand demand=null;
-        if(apartments!=null){demand=ApartmentDemand.build(d,edges,Path.of(apartments),apartmentsRef);demand.write(Path.of(args[1]).resolveSibling("apartment-weights.geojson"));}
+        if(apartments!=null){demand=ApartmentDemand.build(d,edges,Path.of(apartments),apartmentsRef);demand.write(Path.of(args[1]).resolveSibling("apartment-weights.geojson"));
+            CrossingDemand.calculate(d,edges,demand,Path.of(args[1]).toAbsolutePath().getParent());}
+        if(crossingApartmentsOnly){if(demand==null)throw new IllegalArgumentException("--crossing-apartments-only requires --apartments");return;}
         if(priorities!=null){
             Path dest=Path.of(priorities);
             PriorityAnalysis.run(d,edges,dest,budget,-1);

@@ -170,3 +170,46 @@ flows or actual occupancy. Only the nearest accessible assessed frontage for
 each entrance is modelled. Both modes and candidate audit are available in the
 three-language interface. The Pages publisher requires matching road snapshot
 and all fourteen complete sequences before switching datasets.
+
+## Existing crossing apartment-equivalent catchments
+
+The existing yellow crossing cuts have an independent colored-ring layer.
+No road-spacing colors, candidate geometry, or priority scoring is changed.
+The layer contains mapped crossing nodes, snapped nodes and explicit crossing
+ways on the assessed graph, deduplicated at the same displayed coordinate.
+Unconfirmed grade-separated cuts and proposed crossings are not included.
+
+The selected network distance R can be 200, 400, 500 (default), or 800 m.
+The route starts at a mapped crossing, follows OSM pedestrian geometry
+(footway/path/pedestrian/steps, walking-permitted cycleways, and public
+non-assessed local/shared vehicle roads), and ends at an entrance or a
+building-boundary/point-geocode connector. Same-level shared OSM nodes
+join edges; mere geometric overlap does not. Segments at the same level
+that touch an assessed road axis without a mapped crossing within 3 m are
+removed. Crossing connectors are ≤20 m; beyond 3 m their angle to an
+associated road axis must be ≥30°. House connectors are ≤25 m from an
+entrance or ≤30 m from a footprint/point, with no jump across an assessed
+road. The model conservatively excludes private/no-access ways, stations,
+unreliable or ambiguous geocodes, and unmatched entrance fractions.
+
+A house with q apartments and n mapped entrances supplies q/n at each
+entrance. Without mapped entrances, one boundary/point connector supplies
+q. The shortest path includes connector lengths and exact fractions of
+the first/last pedestrian edge. The overlapping catchment of c is
+Q_R(c) = sum_j w_j * 1[d(c,j) <= R]. The alternative nearest-crossing
+allocation N_R(c) assigns each entrance exclusively to the nearest
+reachable crossing within R (stable ID breaks exact-distance ties).
+The citywide sum of N_R, not Q_R, measures unique covered apartment weight.
+A grey ring denotes no approach, not proven absence of demand.
+
+Output: crossing-apartments.geojson (all four radii, both metrics, support
+counts and source hashes), crossing-apartment-access.csv.gz (every
+crossing–building-entrance relationship within 800 m, shortest distance
+and apartment contribution). test/validate-crossing-apartments.py
+independently recomputes both sets of values and verifies mass conservation.
+
+For a layer-only diagnostic, use --crossing-apartments-only along with
+--apartments and --apartment-source-ref. The full calculation also writes
+the new files. These estimates are residential accessibility proxies, not
+measured pedestrian flows, and do not include actual destinations or
+barriers not mapped in OSM.

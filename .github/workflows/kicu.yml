@@ -1,4 +1,4 @@
-name: КИЧҮ road graph, length and apartment-weighted crossing priorities
+name: КИЧҮ road graph, priorities and existing crossing apartment catchments
 on:
   push:
     branches: [main]
@@ -31,7 +31,17 @@ jobs:
           node --check kicu-engine/site/map.js
           node kicu-engine/test/methods.cjs
           node kicu-engine/test/click-selection.cjs
+          node kicu-engine/test/crossing-weights.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: publish
+          sparse-checkout: kicu
       - name: Download fresh OSM and calculate intervals
+        env:
+          # Opt-in only for a layer-only change. Reuse requires exact byte
+          # identity of both graph and frontage attribution plus all 14 queues.
+          KICU_REUSE_IDENTICAL_PRIORITIES: ${{ contains(github.event.head_commit.message || '', '[reuse-kicu-priorities]') }}
         run: |
           JAR=kicu-engine/target/crossing-gaps-1.0.0.jar
           sudo apt-get update -qq
@@ -40,28 +50,51 @@ jobs:
           APARTMENT_REF="$(python3 -c 'import json; print(json.load(open("kicu-engine/data/apartment-source.json"))["upstream"]["ref"])')"
           APARTMENT_FILE=kicu-engine/data/apartment-input.json
           cp kicu-engine/data/apartment-source.json apartment-source.json
+          run_calculation() {
+            if [ "$KICU_REUSE_IDENTICAL_PRIORITIES" = true ]; then
+              java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "$@" --crossing-apartments-only "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF" || return 1
+              if cmp -s crossings.geojson publish/kicu/crossings.geojson &&
+                 cmp -s apartment-weights.geojson publish/kicu/apartment-weights.geojson &&
+                 cmp -s apartment-source.json publish/kicu/apartment-source.json; then
+                all_present=true
+                for suffix in "" -150 -200 -250 -300 -400 -500; do
+                  for prefix in priorities priorities-apartments; do
+                    test -f "publish/kicu/$prefix$suffix.geojson" || all_present=false
+                  done
+                done
+                if [ "$all_present" = true ]; then
+                  cp publish/kicu/priorities*.geojson .
+                  echo "Byte-identical graph and frontage attribution; reusing the unchanged 14 priority scenarios"
+                  return 0
+                fi
+              fi
+              echo "Graph or frontage data changed; recalculating all 14 scenarios"
+            fi
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "$@" --priorities=priorities.geojson --budget=200 --priority-scenarios "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF"
+          }
           pbf_refresh() {
-            rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson priorities*.geojson apartment-weights.geojson
+            rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson priorities*.geojson apartment-weights.geojson crossing-apartments.geojson crossing-apartment-access.csv.gz
             curl --fail --location --retry 1 --max-time 600 --output region.osm.pbf "$1" || return 1
             STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp region.osm.pbf)" || return 1
             test -n "$STAMP" || return 1
             echo "PBF OSM snapshot: $STAMP"
             osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
             osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing n/entrance -o fresh.osm || return 1
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP" --priorities=priorities.geojson --budget=200 --priority-scenarios "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF"
+            run_calculation "--snapshot-time=$STAMP"
           }
           if pbf_refresh https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf; then
             echo "Fresh OSM France Tatarstan extract"
           elif java -Xmx5g -jar "$JAR" --download fresh.osm; then
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson --priorities=priorities.geojson --budget=200 --priority-scenarios "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF"
+            run_calculation
           else
             echo "Fresh Kazan extract unavailable; preserve published result" >&2
             exit 1
           fi
-      - name: Validate all fourteen scenarios and building-weight conservation
+      - name: Validate all fourteen scenarios, crossing catchments and building-weight conservation
         run: |
           python3 kicu-engine/test/validate-priorities.py .
           python3 kicu-engine/test/validate-apartments.py .
+          python3 kicu-engine/test/validate-crossing-apartments.py .
       - uses: actions/upload-artifact@v4
         with:
           name: kicu-fresh-results
@@ -70,11 +103,8 @@ jobs:
             priorities*.geojson
             apartment-weights.geojson
             apartment-source.json
-      - uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          path: publish
-          sparse-checkout: kicu
+            crossing-apartments.geojson
+            crossing-apartment-access.csv.gz
       - name: Publish КИЧҮ graph and interface only
         run: |
           test -f publish/kicu/index.html
@@ -179,6 +209,8 @@ jobs:
           weighted = [Path("priorities-apartments"+(f"-{x}" if x else "")+".geojson") for x in [0,150,200,250,300,400,500]]
           weights = Path("apartment-weights.geojson")
           provenance = Path("apartment-source.json")
+          crossing_demand = Path("crossing-apartments.geojson")
+          crossing_audit = Path("crossing-apartment-access.csv.gz")
           schedules.extend(weighted)
           if target.exists() and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               assert json.loads(target.read_text()).get("model") == "crossing-route-graph-v10", "A newer snapshot must be recalculated with v10, not replaced by an older extract"
@@ -189,10 +221,15 @@ jobs:
               assert existing_weights["weightSourceBlob"] == json.loads(weights.read_text())["weightSourceBlob"]
               assert existing_weights["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"]
               assert json.loads(target.with_name(provenance.name).read_text()) == json.loads(provenance.read_text())
+              existing_crossings = json.loads(target.with_name(crossing_demand.name).read_text())
+              assert existing_crossings["model"] == "existing-crossing-apartments-v1"
+              assert existing_crossings["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"]
+              assert existing_crossings["weightSourceBlob"] == existing_weights["weightSourceBlob"]
+              assert target.with_name(crossing_audit.name).exists()
               print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
-              for path in [*schedules, weights, provenance]:
+              for path in [*schedules, weights, provenance, crossing_demand, crossing_audit]:
                   target.with_name(path.name).write_bytes(path.read_bytes())
           PY
           cp kicu-engine/site/index.html publish/kicu/index.html
@@ -200,7 +237,7 @@ jobs:
           cp kicu-engine/site/method-*.html kicu-engine/site/methods.js kicu-engine/site/methods.css publish/kicu/
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C publish add kicu/apartment-source.json kicu/apartment-weights.geojson kicu/crossings.geojson kicu/index.html kicu/map.js kicu/method-*.html kicu/methods.js kicu/methods.css
+          git -C publish add kicu/crossing-apartments.geojson kicu/crossing-apartment-access.csv.gz kicu/apartment-source.json kicu/apartment-weights.geojson kicu/crossings.geojson kicu/index.html kicu/map.js kicu/method-*.html kicu/methods.js kicu/methods.css
           for file in publish/kicu/priorities*.geojson; do
             if [ -f "$file" ]; then git -C publish add "${file#publish/}"; fi
           done
