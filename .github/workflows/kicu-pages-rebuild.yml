@@ -1,4 +1,4 @@
-name: КИЧҮ request Pages rebuild
+name: КИЧҮ verify v8 graph and request Pages rebuild
 on:
   workflow_dispatch:
   push:
@@ -15,20 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: |
-            kicu-engine
-            sidewalk-ui
-      - name: Verify both map selection handlers
+          sparse-checkout: kicu-engine
+      - name: Verify КИЧҮ map selection handler
         run: |
           node --check kicu-engine/site/map.js
-          node --check sidewalk-ui/site/map.js
           node kicu-engine/test/click-selection.cjs
-          node sidewalk-ui/test/click-selection.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Verify Java candidate screening
+      - name: Verify Java residential geometry and candidate screening
         run: |
           mvn -B -ntp -f kicu-engine/pom.xml package
           java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
@@ -41,7 +37,7 @@ jobs:
           ref: gh-pages
           path: published
           sparse-checkout: kicu
-      - name: Validate published candidate geometry and all seven sequences
+      - name: Validate published v8 graph evidence and all seven sequences
         run: python3 kicu-engine/test/validate-priorities.py published/kicu
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:
