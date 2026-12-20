@@ -1,13 +1,14 @@
 """Validate all seven priority sequences against a single road graph."""
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 base = json.loads((folder / 'crossings.geojson').read_text())
 edges = {f['properties']['id']: f['properties'] for f in base['features']}
-assert base['model'] == 'crossing-route-graph-v9'
+assert base['model'] == 'crossing-route-graph-v10'
 service_exclusions = base['serviceExclusions']
 excluded_ids = {x['way'] for x in service_exclusions}
 assessed_ids = {w for e in edges.values() for w in e['ways']}
@@ -17,6 +18,9 @@ for x in service_exclusions:
     if x['reason']=='access_only_service':
         assert x['service'] in ('parking_aisle','driveway','drive-through','emergency_access')
         assert x['sharedMetres']==0 and not x['sidewalkWays'] and not x['higherRoadWays']
+    elif x['reason']=='explicit_shared_service':
+        assert x['livingStreet']=='yes' or 'living_street' in x['trafficZone'] or re.fullmatch(r'RU:living_street|[0-9]|1[0-9]|20',x['maxspeed'])
+        assert x['footAccess'] not in ('no','private') and x['sharedMetres']==0 and not x['sidewalkWays'] and not x['higherRoadWays']
     else:
         assert x['reason']=='shared_sidewalk_with_higher_road'
         assert x['sidewalkWays'] and x['higherRoadWays']
@@ -25,6 +29,7 @@ for x in service_exclusions:
 if base['osmTimestamp']=='2026-12-19T00:03:01Z':
     assert any(x['way']==396039910 and x['reason']=='access_only_service' for x in service_exclusions), 'Barudi parking aisle must be excluded'
     assert {189631235,399676715}.issubset(assessed_ids), 'Keep Barudi main street'
+    assert {413160720,104975270}.issubset(excluded_ids), 'Low-speed service regressions'
 
 for e in edges.values():
     if e['class'] != 'residential':
@@ -50,7 +55,7 @@ limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
     p = json.loads((folder / ('priorities' + ('-' + str(objective) if objective else '') + '.geojson')).read_text())
-    assert p['model'] == 'crossing-priorities-v7' and p['complete'] and p['objective'] == objective
+    assert p['model'] == 'crossing-priorities-v8' and p['complete'] and p['objective'] == objective
     assert p['baseModel'] == base['model'] and p['osmTimestamp'] == base['osmTimestamp'] and p['bbox'] == base['bbox']
     assert p['limits'] == limits and abs(p['networkLength'] - base['networkLength']) < .02
     assert p['stopReason'] in ('all_candidates_ranked','plan_budget_reached','no_positive_candidate')
