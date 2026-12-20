@@ -32,9 +32,15 @@ limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
     p = json.loads((folder / ('priorities' + ('-' + str(objective) if objective else '') + '.geojson')).read_text())
-    assert p['model'] == 'crossing-priorities-v4' and p['complete'] and p['objective'] == objective
+    assert p['model'] == 'crossing-priorities-v5' and p['complete'] and p['objective'] == objective
     assert p['baseModel'] == base['model'] and p['osmTimestamp'] == base['osmTimestamp'] and p['bbox'] == base['bbox']
     assert p['limits'] == limits and abs(p['networkLength'] - base['networkLength']) < .02
+    assert p['stopReason'] in ('all_candidates_ranked','plan_budget_reached','no_positive_candidate')
+    if p['stopReason']=='plan_budget_reached':
+        assert p['ranked']==p['budget']
+    if p['stopReason']=='no_positive_candidate':
+        assert p['ranked']<p['budget']
+
     signatures = []
     ranked = []
     features = p['features']
@@ -60,6 +66,35 @@ for objective in [0, *limits]:
             assert 0 <= j['distance'] <= 40.01
         if x['rank']:
             ranked.append(x)
+            assert x['status']=='ranked'
+            assert len(x['splitRoutes'])==2
+            for j,side in enumerate(x['splitRoutes']):
+                assert abs(side['length']-x['splitLengths'][j])<.02
+                segs=side['segments']
+                assert segs and len({e['simulationEdgeId'] for e in segs})==len(segs)
+                assert abs(sum(e['length'] for e in segs)-side['length'])<.02*(len(segs)+1)
+                adjacent=[e for e in segs if e['adjacent']]
+                assert len(adjacent)==1 and adjacent[0]['originalEdgeId']==x['edgeId']
+                assert adjacent[0]['simulationEdgeId'] in (segs[0]['simulationEdgeId'],segs[-1]['simulationEdgeId'])
+                assert f['geometry']['coordinates'] in (adjacent[0]['coordinates'][0],adjacent[0]['coordinates'][-1])
+                assert adjacent[0]['redAt']==side['redAt']
+                for i,t in enumerate(limits):
+                    assert isinstance(side['redAt'][i],bool)
+                    if abs(side['length']-t)>.011:
+                        assert side['redAt'][i]==(side['length']>t)
+                for piece in segs:
+                    assert piece['originalEdgeId'] in edges and len(piece['coordinates'])>=2
+                    assert piece['routeLength']+0.02>=piece['length']>0
+                    # Recheck the supplied geometry length in the model projection.
+                    minlon,minlat,maxlon,maxlat=base['bbox']
+                    Y=111195.08; X=Y*math.cos(math.radians((minlat+maxlat)/2))
+                    measured=sum(math.hypot((b[0]-a[0])*X,(b[1]-a[1])*Y) for a,b in zip(piece['coordinates'],piece['coordinates'][1:]))
+                    assert abs(measured-piece['length'])<.02*(len(piece['coordinates'])+1)
+                    for i,t in enumerate(limits):
+                        assert isinstance(piece['redAt'][i],bool)
+                        if abs(piece['routeLength']-t)>.011:
+                            assert piece['redAt'][i]==(piece['routeLength']>t)
+
             assert len(x['pressureLengths']) == len(x['splitLengths']) == 2
             assert all(0 < a <= b+.02 for a,b in zip(x['pressureLengths'],x['splitLengths']))
             for i,t in enumerate(limits):
@@ -73,7 +108,17 @@ for objective in [0, *limits]:
             if objective:
                 assert e['routeLength']>objective and x['beforeRouteLength']>objective
 
-        signatures.append((f['geometry'], {k:v for k,v in x.items() if k not in ('rank','redReduction','deficitReduction','cityRedAfter','beforeRouteLength','splitLengths','pressureLengths','splitPenalty','adjustedGain','objectiveScore')}))
+        else:
+            assert x['status'] in ('already_within_threshold','negative_score','worsens_other_threshold','no_positive_effect','plan_budget_reached')
+            final=x['finalAssessment']
+            if x['status']=='already_within_threshold':
+                assert final['beforeRouteLength']<=(objective or limits[0])+.01
+            elif x['status']=='negative_score':
+                assert final['score']<=.01
+            elif x['status']=='plan_budget_reached':
+                assert p['stopReason']=='plan_budget_reached'
+
+        signatures.append((f['geometry'], {k:v for k,v in x.items() if k not in ('rank','redReduction','deficitReduction','cityRedAfter','beforeRouteLength','splitLengths','pressureLengths','splitPenalty','adjustedGain','objectiveScore','splitRoutes','status','finalAssessment')}))
     if first is None:
         first = signatures
     else:

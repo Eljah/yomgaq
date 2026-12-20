@@ -19,9 +19,9 @@ const feature={"type":"Feature","properties":{"id":29,"rank":29,"edgeId":8186,"c
 for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru','en']){
  const html=read('method-'+page+'.html');assert.match(html,/methods\.js/);assert.match(html,/methods\.css/);
  const els=Object.fromEntries(['article','tabs','audit','map-link','language'].map(id=>[id,new Element()]));
- const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v4&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v4&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
+ const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v5&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v5&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
  const document={body:{dataset:{page}},documentElement:{},getElementById:id=>els[id],createElement:tag=>new Element(tag)};
- const d={model:'crossing-priorities-v4',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
+ const d={model:'crossing-priorities-v5',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
  const context=vm.createContext({URL,URLSearchParams,location,document,Node:Element,history:{replaceState(){}},fetch:async url=>{assert.equal(url,'priorities.geojson');return {ok:true,json:async()=>d}}});
  vm.runInContext(read('methods.js'),context);await new Promise(r=>setImmediate(r));
  assert.equal(document.documentElement.lang,lang);
@@ -40,7 +40,25 @@ assert.equal(test(2,1,30,-400),false);
 assert.equal(test(2,1,100,90),true);
 assert.equal(test(2,1,0,0,20),true);
 assert.match(read('index.html'),/<option value="limit" selected/);
+// Test route identity, actual ranked route selection and split colouring using
+// small Leaflet-compatible stubs (no browser download required).
+const extract=name=>mapSource.match(new RegExp('function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?\\n\\}'))[0];
+const routes=[{id:1,length:500,edgeIds:[1,2],begin:'node',end:'node'},{id:2,length:500,edgeIds:[2,1],begin:'node',end:'node'},{id:3,length:600,edgeIds:[3,4],begin:'node',end:'node'},{id:4,length:100,edgeIds:[5],begin:'node',end:'node'}];
+const f=(id,routeId)=>({properties:{id,routeId,name:'Test '+id},geometry:{coordinates:[[49+id/100,55],[49+id/100,55.001]]}});
+const features=[f(1,1),f(2,2),f(3,3),f(4,3),f(5,4)],list=new Element(),calls=[],layers=[];
+const bounds=()=>({extend(){},isValid(){return true}});
+const mapCtx=vm.createContext({data:{routes,features},featureById:new Map(features.map(x=>[x.properties.id,x])),document:{createElement:tag=>new Element(tag)},$:id=>id==='streets'?list:{value:'400'},nm:p=>p.name,t:x=>x,num:n=>String(n),LBounds:bounds,map:{closePopup(){},openPopup(){}},fitSelection(){calls.push('fit')},showRoute:p=>calls.push(p.routeId),popup:()=>new Element(),priorityData:{limits:[150,200,250,300,400,500]},clearSelection:()=>layers.splice(0),highlighted:{addLayer:l=>layers.push(l)},selectionRenderer:{},L:{polyline:(latlngs,options)=>({latlngs,options})}});
+vm.runInContext(['canonicalRouteKey','longestIntervals','renderIntervals','previewSegments','showPrioritySplit'].map(extract).join('\n'),mapCtx);
+assert.deepEqual(Array.from(mapCtx.longestIntervals(routes,400),r=>r.id),[3,1]);
+mapCtx.renderIntervals(400);assert.equal(list.children.length,2);
+list.children[0].children[0].onclick();assert.deepEqual(calls,['fit',3]);
+const split={splitRoutes:[{segments:[{simulationEdgeId:1,coordinates:[[49,55],[49.01,55]],redAt:[true,true,true,true,false,false],adjacent:true}]},{segments:[{simulationEdgeId:2,coordinates:[[49,55],[49,55.01]],redAt:[true,true,true,true,true,false],adjacent:true}]}]};
+mapCtx.showPrioritySplit(split);assert.equal(layers.length,4);
+assert.deepEqual(layers.map(l=>l.options.color),['#fff','#fff','#20d463','#ff1736']);
+assert.match(mapSource,/bindTooltip\(String\(p.rank\),\{permanent:true/);
+assert.match(mapSource,/marker.on\('popupopen',\(\)=>showPrioritySplit\(p\)\)/);
+
 assert.match(read('map.js'),/methodUrl\('priorities',p\.id\)/);
 for(const p of ['graph','metrics','priorities'])assert.match(read('index.html'),new RegExp('method-'+p+'\\.html'));
-console.log('КИЧҮ: 9 localized method screens and v4 priority audit passed');
+console.log('КИЧҮ: 9 localized method screens and v5 priority audit passed');
 })().catch(e=>{console.error(e);process.exitCode=1})

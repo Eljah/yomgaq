@@ -1,4 +1,4 @@
-name: КИЧҮ verify v4 interval-pressure priorities and request Pages rebuild
+name: КИЧҮ verify v5 interval previews and priorities and request Pages rebuild
 on:
   workflow_dispatch:
   push:
@@ -49,7 +49,7 @@ jobs:
           ref: gh-pages
           path: published
           sparse-checkout: kicu
-      - name: Validate published v8 graph and all seven v4 sequences
+      - name: Validate published v8 graph and all seven v5 sequences
         run: python3 kicu-engine/test/validate-priorities.py published/kicu
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:

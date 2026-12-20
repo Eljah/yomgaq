@@ -1060,7 +1060,7 @@ public final class CrossingGaps {
         // Endpoint look-back and ray tolerance are geometry-screening parameters,
         // not design standards or an assertion of feasibility.
         static final double LOOKBACK=5, MIN_TANGENT=2, MAX_RAY=25, MAX_SHIFT=8;
-        static final String MODEL="crossing-priorities-v4";
+        static final String MODEL="crossing-priorities-v5";
         record Approach(double at,double lateral,long way,long node,P point,double rayMetres,double angle,String kind,JunctionHit junction){}
         record Arm(Way way,P from,P to){}
         record Junction(double at,long node,long way,String highway,P from,P to){}
@@ -1200,6 +1200,7 @@ public final class CrossingGaps {
         static final class Candidate {
             final GEdge base; final double at; final P p; final long left,right; final String evidence;
             int id,rank; double[] reduction,after,deficitReduction,splitLengths,pressureLengths,splitPenalty,adjustedGain;double beforeRouteLength,objectiveScore;
+            String splitRoutes,status="pending";Trial finalTrial;double finalBefore;
             List<Long> approachNodes=List.of();List<String> approachKinds=List.of();double[] approachMetres=new double[0],approachAngles=new double[0];JunctionHit junction;
             Candidate geometry(JunctionHit j,List<Long> nodes,double[] metres,double[] angles,String... kinds){
                 junction=j;approachNodes=nodes;approachKinds=List.of(kinds);approachMetres=metres;approachAngles=angles;return this;
@@ -1417,9 +1418,12 @@ public final class CrossingGaps {
             // sliver next to an existing crossing carries a substantial cost.
             return 2*(dl*dl+dr*dr)/target;
         }
+        static GEdge currentEdge(State s,Candidate c){
+            return s.current.edges.stream().filter(e->s.current.originals.get(e.g.id).id==c.base.g.id&&c.at>e.g.sourceFrom&&c.at<e.g.sourceTo).findFirst().orElseThrow();
+        }
         static Trial trial(State s,Candidate c,int objective){
             Simulation sim=simulate(s,c);double[] gain=diff(s.current.metrics.red,sim.metrics.red),severity=diff(s.current.metrics.deficit,sim.metrics.deficit);
-            double before=s.current.edges.stream().filter(e->s.current.originals.get(e.g.id).id==c.base.g.id&&c.at>e.g.sourceFrom&&c.at<e.g.sourceTo).findFirst().orElseThrow().best.length;
+            double before=currentEdge(s,c).best.length;
             double[] sides={-1,-1},pressure={-1,-1};String key="proposal:"+c.id;
             for(GEdge edge:sim.edges){
                 int i=edge.b.key.equals(key)?0:edge.a.key.equals(key)?1:-1;
@@ -1441,6 +1445,38 @@ public final class CrossingGaps {
                 if(before>target){penalty[i]=splitPenalty(pressure[0],pressure[1],target);adjusted[i]=gain[i]-penalty[i];}
             }
             return new Trial(c,sim,gain,severity,sides,pressure,before,penalty,adjusted,objective<0?sum(adjusted):adjusted[objective],objective<0?sum(severity):severity[objective]);
+        }
+        static String redMask(double length){
+            return "["+String.join(",",Arrays.stream(LIMITS).mapToObj(t->Boolean.toString(length>t)).toList())+"]";
+        }
+        // Record the real counterfactual witnesses from the two new terminal
+        // ports, not a straight line or a client-side interpolation of the old
+        // witness. Each physical piece also has its own maximum witness and
+        // binary status, which can differ where alternate routes overlap.
+        static String splitRoutes(Simulation sim,Candidate c){
+            Map<Integer,GEdge> byId=new HashMap<>();GEdge[] ports=new GEdge[2];
+            String key="proposal:"+c.id;
+            for(GEdge e:sim.edges){
+                byId.put(e.g.id,e);
+                if(e.b.key.equals(key))ports[0]=e;
+                if(e.a.key.equals(key))ports[1]=e;
+            }
+            StringJoiner sides=new StringJoiner(",","[","]");
+            for(GEdge port:ports){
+                if(port==null)throw new IllegalStateException("Missing split route");
+                Route r=port.best;
+                StringJoiner segments=new StringJoiner(",","[","]");
+                for(int id:r.edges){
+                    GEdge e=byId.get(id);
+                    if(e==null)throw new IllegalStateException("Missing witness geometry");
+                    String coordinates="["+String.join(",",e.g.line.stream().map(CrossingGaps::coord).toList())+"]";
+                    segments.add("{\"simulationEdgeId\":"+id+",\"originalEdgeId\":"+sim.originals.get(id).id+
+                        ",\"length\":"+fmt(e.g.length)+",\"routeLength\":"+fmt(e.best.length)+
+                        ",\"redAt\":"+redMask(e.best.length)+",\"adjacent\":"+(e==port)+",\"coordinates\":"+coordinates+"}");
+                }
+                sides.add("{\"length\":"+fmt(r.length)+",\"redAt\":"+redMask(r.length)+",\"begin\":"+q(r.begin)+",\"end\":"+q(r.end)+",\"segments\":"+segments+"}");
+            }
+            return sides.toString();
         }
         // Optimistic improvement bound: an edge with an intact maximum witness
         // cannot become green merely because another part of the graph was cut.
@@ -1494,6 +1530,8 @@ public final class CrossingGaps {
             Bound bound=bounds(s,-1).get(0);check(bound.red+1e-6>=t.score,"Witness red bound dominates simulated gain");
             check(Math.abs(t.sim.metrics.deficit[5])<.001,"500m severity after split");
             check(Math.abs(t.sides[0]-500)<.001&&Math.abs(t.sides[1]-500)<.001&&t.penalty[5]==0,"Balanced target-sized split has no penalty");
+            String preview=splitRoutes(t.sim,cs.get(0));
+            check(preview.contains("\"adjacent\":true")&&preview.contains("\"redAt\":[true,true,true,true,true,false]"),"Split preview records true counterfactual geometry and threshold statuses");
             check(splitPenalty(30,230,250)>splitPenalty(130,130,250),"Two-sided pressure favours balanced cuts of the same interval");
             check(30-splitPenalty(30,600,400)<0,"Tiny slice rejected even if its own red length disappears");
             check(401-splitPenalty(200.5,200.5,400)>0,"Balanced split just over target remains worthwhile");
@@ -1578,45 +1616,64 @@ public final class CrossingGaps {
             System.out.printf("Priority candidates: %d in %d components (budget %d, objective %d)%n",candidates.size(),states.size(),budget,objective<0?0:LIMITS[objective]);
             List<Candidate> order=new ArrayList<>();int evaluations=0;
             for(int step=0;step<budget;step++){
-                List<Bound> bounds=new ArrayList<>();for(State s:states.values())bounds.addAll(bounds(s,objective));
-                bounds.sort(Comparator.comparingDouble(Bound::red).reversed().thenComparing(Comparator.comparingDouble(Bound::severity).reversed()).thenComparingInt(b->b.candidate.id));
                 Trial best=null;State bestState=null;int tested=0;
-                for(Bound b:bounds){
-                    if(best!=null&&b.red<best.score-.001)break;
-                    if(b.red<.001&&b.severity<.001)continue;
-                    Trial t=b.state.cache.get(b.candidate);
+                // The candidate set is small. Evaluate EVERY currently relevant
+                // unranked candidate; do not rely on a pruning bound or time cap.
+                // Reuse exact simulations only while that component is unchanged.
+                for(Candidate candidate:candidates){
+                    if(candidate.rank>0)continue;
+                    State state=states.get(candidate.base.g.component);
+                    if(currentEdge(state,candidate).best.length<=LIMITS[objective<0?0:objective])continue;
+                    Trial t=state.cache.get(candidate);
                     if(t==null){
-                        t=trial(b.state,b.candidate,objective);
-                        // Store only scores, not large simulated graphs, for other components.
-                        b.state.cache.put(b.candidate,new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore));evaluations++;tested++;
-                        if(evaluations%25==0)System.out.printf("Priority evaluations %d (step %d)%n",evaluations,step+1);
+                        t=trial(state,candidate,objective);
+                        state.cache.put(candidate,new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore));evaluations++;tested++;
                     }
                     // A new cut must not worsen any of the six binary metrics.
                     if(Arrays.stream(t.gain).anyMatch(x->x<-.01)||t.score<-.001)continue;
                     if(best==null||t.score>best.score+.001||Math.abs(t.score-best.score)<=.001&&(t.severityScore>best.severityScore+.001||Math.abs(t.severityScore-best.severityScore)<=.001&&t.candidate.id<best.candidate.id)){
-                        best=t;bestState=b.state;
+                        best=t;bestState=state;
                     }
                 }
                 if(best==null||best.score<=.001&&best.severityScore<=.001)break;
                 Simulation sim=best.sim==null?simulate(bestState,best.candidate):best.sim;
                 Candidate c=best.candidate;c.rank=order.size()+1;c.reduction=best.gain;c.deficitReduction=best.severity;c.splitLengths=best.sides;c.pressureLengths=best.pressure;c.beforeRouteLength=best.before;c.splitPenalty=best.penalty;c.adjustedGain=best.adjusted;c.objectiveScore=best.score;
+                c.splitRoutes=splitRoutes(sim,c);c.status="ranked";
                 red=diff(red,best.gain);deficit=diff(deficit,best.severity);c.after=red.clone();
                 order.add(c);bestState.selected.add(c);bestState.current=sim;bestState.cache.clear();
                 System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg adjusted score %.2f m, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),tested);
-                save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective);
+                save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective,"running");
             }
-            save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective);
+            String stop=order.size()==candidates.size()?"all_candidates_ranked":order.size()==budget?"plan_budget_reached":"no_positive_candidate";
+            for(Candidate c:candidates)if(c.rank==0){
+                State state=states.get(c.base.g.component);c.finalBefore=currentEdge(state,c).best.length;
+                if(c.finalBefore<=LIMITS[objective<0?0:objective])c.status="already_within_threshold";
+                else{
+                    Trial t=state.cache.get(c);
+                    if(t==null){t=trial(state,c,objective);evaluations++;}
+                    c.finalTrial=new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore);
+                    c.status=Arrays.stream(t.gain).anyMatch(x->x<-.01)?"worsens_other_threshold":t.score<-.001?"negative_score":t.score<=.001&&t.severityScore<=.001?"no_positive_effect":"plan_budget_reached";
+                    if(!stop.equals("plan_budget_reached")&&c.status.equals("plan_budget_reached"))throw new IllegalStateException("Positive unranked candidate after exhaustive search");
+                }
+            }
+            save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective,stop);
         }
-        static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective)throws IOException{
+        static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective,String stop)throws IOException{
             Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
             try(BufferedWriter out=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){
-                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":"+q(GRAPH_MODEL)+",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
+                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":"+q(GRAPH_MODEL)+",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"stopReason\":"+q(stop)+",\"ranked\":"+order.size()+",\"features\":[");
                 boolean first=true;for(Candidate c:candidates){
                     if(!first)out.write(",");first=false;Gap g=c.base.g;
                     out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");
                     out.write(",\"siteVerification\":\"not_surveyed\",\"approachNodes\":"+c.approachNodes+",\"approachKinds\":["+String.join(",",c.approachKinds.stream().map(CrossingGaps::q).toList())+"],\"approachMetres\":"+arr(c.approachMetres)+",\"approachAngles\":"+arr(c.approachAngles));
                     if(c.junction!=null){Junction j=c.junction.junction;out.write(",\"junction\":{\"node\":"+j.node+",\"way\":"+j.way+",\"highway\":"+q(j.highway)+",\"distance\":"+fmt(c.junction.distance)+"}");}
-                    if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after)+",\"beforeRouteLength\":"+fmt(c.beforeRouteLength)+",\"splitLengths\":"+arr(c.splitLengths)+",\"pressureLengths\":"+arr(c.pressureLengths)+",\"splitPenalty\":"+arr(c.splitPenalty)+",\"adjustedGain\":"+arr(c.adjustedGain)+",\"objectiveScore\":"+fmt(c.objectiveScore));
+                    out.write(",\"status\":"+q(c.status));
+                    if(c.rank==0&&complete){
+                        out.write(",\"finalAssessment\":{\"beforeRouteLength\":"+fmt(c.finalBefore));
+                        if(c.finalTrial!=null){Trial t=c.finalTrial;out.write(",\"score\":"+fmt(t.score)+",\"redReduction\":"+arr(t.gain)+",\"deficitReduction\":"+arr(t.severity)+",\"splitLengths\":"+arr(t.sides)+",\"pressureLengths\":"+arr(t.pressure)+",\"splitPenalty\":"+arr(t.penalty)+",\"adjustedGain\":"+arr(t.adjusted));}
+                        out.write("}");
+                    }
+                    if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after)+",\"beforeRouteLength\":"+fmt(c.beforeRouteLength)+",\"splitLengths\":"+arr(c.splitLengths)+",\"pressureLengths\":"+arr(c.pressureLengths)+",\"splitPenalty\":"+arr(c.splitPenalty)+",\"adjustedGain\":"+arr(c.adjustedGain)+",\"objectiveScore\":"+fmt(c.objectiveScore)+",\"splitRoutes\":"+c.splitRoutes);
                     out.write("},\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(c.p)+"}}");
                 }
                 out.write("]}");
