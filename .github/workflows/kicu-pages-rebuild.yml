@@ -16,8 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            kicu-engine/site
-            kicu-engine/test
+            kicu-engine
             sidewalk-ui
       - name: Verify both map selection handlers
         run: |
@@ -25,10 +24,25 @@ jobs:
           node --check sidewalk-ui/site/map.js
           node kicu-engine/test/click-selection.cjs
           node sidewalk-ui/test/click-selection.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify Java candidate screening
+        run: |
+          mvn -B -ntp -f kicu-engine/pom.xml package
+          java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
       - name: Verify methodology screens and candidate audit
         run: |
           node --check kicu-engine/site/methods.js
           node kicu-engine/test/methods.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+          sparse-checkout: kicu
+      - name: Validate published candidate geometry and all seven sequences
+        run: python3 kicu-engine/test/validate-priorities.py published/kicu
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
