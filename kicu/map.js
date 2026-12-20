@@ -38,8 +38,17 @@ Object.assign(dict.en,{priorityExplanation:'Each step simulates one cut and subt
 Object.assign(dict.ru,{corridors:'Уникальных интервалов-свидетелей',corridorKm:'Самый длинный интервал',streets:'Длиннейшие интервалы без переходов',intervalListNote:'До 15 отдельных маршрутов, по убыванию длины. Одинаковые цепочки не повторяются.',splitPreview:'После добавления этого перехода',splitPreviewNote:'Расчётный вид после этого шага очереди, включая ранее выбранные переходы. Яркие линии — физические участки после разреза, цвет учитывает также альтернативные маршруты.',sideA:'Первая сторона',sideB:'Вторая сторона',bothRoutes:'Оба интервала',candidateOnRed:'На исходно красных участках',stopNoPositive:'Все подходящие варианты проверены: нет положительного следующего шага.',stopBudget:'Достигнут лимит плана.',stopAll:'Все кандидаты включены.',already_within_threshold:'Интервал уже соответствует порогу',negative_score:'Отрицательный балл',worsens_other_threshold:'Ухудшение другого норматива',no_positive_effect:'Нет положительного эффекта',plan_budget_reached:'Лимит плана'});
 Object.assign(dict.tt,{corridors:'Кабатланмаган дәлил маршрутлар',corridorKm:'Иң озын ара',streets:'Кичүсез иң озын аралар',intervalListNote:'Озынлыгы буенча 15 кә кадәр аерым маршрут. Бер үк чылбыр кабатланмый.',splitPreview:'Бу кичүне өстәгәннән соң',splitPreviewNote:'Чиратның бу адымыннан соңгы исәп (алдагы кичүләр дә исәптә). Ачык сызыклар — бүленгән юллар; төстә башка маршрутлар да исәпләнә.',sideA:'Беренче як',sideB:'Икенче як',bothRoutes:'Ике ара',candidateOnRed:'Башта кызыл булган юлларда',stopNoPositive:'Барлык яраклы урыннар тикшерелде: уңай киләсе адым юк.',stopBudget:'План чикләренә җитте.',stopAll:'Барлык урыннар сайланды.',already_within_threshold:'Ара чиккә туры килә',negative_score:'Тискәре балл',worsens_other_threshold:'Башка чик начарая',no_positive_effect:'Уңай нәтиҗә юк',plan_budget_reached:'План чиге'});
 Object.assign(dict.en,{corridors:'Unique interval witnesses',corridorKm:'Longest interval',streets:'Longest crossing-free intervals',intervalListNote:'Up to 15 distinct routes, sorted by length. Identical chains appear once.',splitPreview:'After adding this crossing',splitPreviewNote:'Counterfactual after this step, including earlier ranked crossings. Bright lines are the actual road pieces after splitting; their colours also account for alternative routes.',sideA:'First side',sideB:'Second side',bothRoutes:'Both intervals',candidateOnRed:'On initially red roads',stopNoPositive:'All eligible alternatives evaluated: no positive next step.',stopBudget:'Plan limit reached.',stopAll:'All candidates ranked.',already_within_threshold:'Interval already within threshold',negative_score:'Negative score',worsens_other_threshold:'Worsens another threshold',no_positive_effect:'No positive effect',plan_budget_reached:'Plan limit'});
-function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(candidate!==null){q.set('candidate',candidate);q.set('model','crossing-priorities-v8');if(priorityData){q.set('snapshot',priorityData.osmTimestamp);q.set('baseModel',priorityData.baseModel);}}return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
+Object.assign(dict.ru,{apartmentMode:'Учитывать число квартир в домах',aptUnit:'кв.-экв.',weightCoverage:'Привязано к сети квартир',unknownCounts:'Адресов без числа квартир',downloadWeights:'Скачать веса и связи домов (GeoJSON)',houseLinks:'Показывать связи домов с выбранным интервалом',attachedWeight:'Вес квартир на данном фрагменте',routeWeight:'Вес квартир на всём интервале',weightedMarginal:'Сокращение веса квартир в красной сети после предыдущих шагов',physicalGain:'Также сокращение красной длины',weightUnavailable:'Связи домов не загружены или не совпадают с расчётом.',weightMeaning:'Доля квартир, привязанных к исходно красным фрагментам; не наблюдаемый пешеходный поток.'});
+Object.assign(dict.tt,{apartmentMode:'Йортлардагы фатир санын исәпкә алу',aptUnit:'фатир-экв.',weightCoverage:'Челтәргә бәйләнгән фатирлар',unknownCounts:'Фатир саны билгесез адреслар',downloadWeights:'Йортларның авырлыклары һәм бәйләнешләре (GeoJSON)',houseLinks:'Сайланган ара белән йортлар бәйләнешләрен күрсәтү',attachedWeight:'Бу кисемтәдәге фатир авырлыгы',routeWeight:'Бөтен арадагы фатир авырлыгы',weightedMarginal:'Алдагы адымнардан соң кызыл челтәрдәге фатир авырлыгы кимүе',physicalGain:'Кызыл озынлыкның да кимүе',weightUnavailable:'Йорт бәйләнешләре йөкләнмәгән яки исәпкә туры килми.',weightMeaning:'Башлангыч кызыл кисемтәләргә бәйләнгән фатирлар өлеше; күзәтелгән җәяүле агымы түгел.'});
+Object.assign(dict.en,{apartmentMode:'Weight by apartments in buildings',aptUnit:'apt-eq',weightCoverage:'Apartments linked to the network',unknownCounts:'Addresses with unknown apartment counts',downloadWeights:'Download building weights and access links (GeoJSON)',houseLinks:'Show building links to the selected interval',attachedWeight:'Apartment weight on this fragment',routeWeight:'Apartment weight on the entire interval',weightedMarginal:'Reduction in apartment weight on red roads after preceding steps',physicalGain:'Also reduces red road length',weightUnavailable:'Building links are unavailable or do not match this calculation.',weightMeaning:'Share of linked apartments on initially red road fragments; not observed pedestrian flow.'});
+function apartmentMode(){return $('apartment-mode').checked;}
+function priorityUnit(){return t(apartmentMode()?'aptUnit':'m');}
+function marginalLabel(){return t(apartmentMode()?'weightedMarginal':'marginal');}
+function priorityFile(objective,weighted){return 'priorities'+(weighted?'-apartments':'')+(objective?'-'+objective:'')+'.geojson';}
+function priorityModel(weighted){return weighted?'crossing-priorities-apartments-v1':'crossing-priorities-v8';}
+function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(apartmentMode())q.set('weight','apartments');if(candidate!==null){q.set('candidate',candidate);q.set('model',priorityModel(apartmentMode()));if(priorityData){q.set('snapshot',priorityData.osmTimestamp);q.set('baseModel',priorityData.baseModel);}}return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
 function updateMethods(){for(const [id,page] of [['method-graph','graph'],['method-metrics','metrics'],['method-priorities','priorities'],['method-priority-general','priorities']])$(id).href=methodUrl(page);}
+$('apartment-mode').checked=params.get('weight')==='apartments';
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -48,6 +57,8 @@ const group=L.layerGroup().addTo(map);
 const selectionPane=map.createPane('selectionPane');selectionPane.style.zIndex='550';selectionPane.style.pointerEvents='none';
 const selectionRenderer=L.canvas({pane:'selectionPane'});
 const highlighted=L.layerGroup().addTo(map);
+const houseLayer=L.layerGroup().addTo(map);
+let houseData=null,houseByEdge=new Map(),houseRequest=0,houseFailed=false;
 const crossingPane=map.createPane('crossingPane');crossingPane.style.zIndex='560';crossingPane.style.pointerEvents='none';
 const crossingRenderer=L.canvas({pane:'crossingPane'});
 const crossingsLayer=L.layerGroup();
@@ -113,7 +124,7 @@ function updateSelectedCrossings(){
  const features=selectedRoute.edgeIds.map(id=>featureById.get(id)).filter(Boolean);
  for(const point of collectCrossingPoints(features).values())selectedCrossings.addLayer(crossingMarker(point,6));
 }
-function clearSelection(){highlighted.clearLayers();selectedCrossings.clearLayers();selectedRoute=null;}
+function clearSelection(){houseLayer.clearLayers();highlighted.clearLayers();selectedCrossings.clearLayers();selectedRoute=null;}
 function showRoute(p){
  clearSelection();
  const r=routeById.get(p.routeId);if(!r)return;
@@ -125,7 +136,28 @@ function showRoute(p){
   const f=featureById.get(id);
   if(f)highlighted.addLayer(L.geoJSON(f,{interactive:false,pane:'selectionPane',renderer:selectionRenderer,style:{color:selectedColor,weight:id===p.id?11:7,opacity:1}}));
  }
- updateSelectedCrossings();
+ updateSelectedCrossings();drawHouseLinks();
+}
+function validHouseData(){return apartmentMode()&&houseData&&data&&priorityData&&houseData.osmTimestamp===data.osmTimestamp&&houseData.baseModel===data.model&&houseData.weightSourceBlob===priorityData.weightSourceBlob&&Math.abs(houseData.weightTotal-priorityData.weightTotal)<.01;}
+function drawHouseLinks(){
+ houseLayer.clearLayers();
+ if(!selectedRoute||!$('house-links').checked||!validHouseData())return;
+ for(const id of selectedRoute.edgeIds)for(const entry of houseByEdge.get(id)||[]){
+  const a=entry.access;
+  houseLayer.addLayer(L.polyline(a.coordinates.map(c=>[c[1],c[0]]),{pane:'selectionPane',renderer:selectionRenderer,interactive:false,color:'#1976d2',weight:2,opacity:.85,dashArray:'4 4'}));
+  const c=entry.house.geometry.coordinates;
+  houseLayer.addLayer(L.circleMarker([c[1],c[0]],{pane:'selectionPane',renderer:selectionRenderer,interactive:false,radius:4,color:'#115ca2',fillColor:'#8ed6ff',fillOpacity:.9,weight:1}));
+ }
+}
+function loadHouseData(){
+ const token=++houseRequest;houseData=null;houseByEdge.clear();houseFailed=false;houseLayer.clearLayers();
+ if(!apartmentMode())return;
+ fetch('apartment-weights.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
+  if(token!==houseRequest)return;
+  if(d.model!=='apartment-access-v1'||!d.features||!d.edgeWeights)throw Error('Invalid apartment access weights');
+  houseData=d;for(const house of d.features)for(const access of house.properties.accesses){if(!houseByEdge.has(access.edgeId))houseByEdge.set(access.edgeId,[]);houseByEdge.get(access.edgeId).push({house,access});}
+  renderPriorities();drawHouseLinks();
+ }).catch(e=>{if(token!==houseRequest)return;houseFailed=true;console.warn(e);renderPriorities()});
 }
 function popup(p,L){
  const el=document.createElement('div'),h=document.createElement('b');h.textContent=nm(p);el.append(h);const len=routeLength(p);
@@ -138,6 +170,7 @@ function popup(p,L){
  }if(sw.crossingCorroboration){const row=document.createElement('div');row.textContent=t('crossingCorroboration');el.append(row);}
  for(const id of sw.ways){const row=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/way/'+id;a.target='_blank';a.rel='noopener';a.textContent=t('sidewalkWay')+' · OSM '+id;row.append(a);el.append(row);}}
  const r=routeById.get(p.routeId);
+ if(validHouseData()){for(const [k,v] of [['attachedWeight',houseData.edgeWeights[p.id]||0],['routeWeight',(r?.edgeIds||[p.id]).reduce((a,id)=>a+(houseData.edgeWeights[id]||0),0)]]){const row=document.createElement('div');row.textContent=t(k)+': '+num(v,1)+' '+priorityUnit();el.append(row);}}
  if(r){const row=document.createElement('div');row.textContent=t('routeFragments')+': '+num(r.edgeIds.length);el.append(row);}
  if(p.component){const row=document.createElement('div');row.textContent=({tt:'Граф өлеше',ru:'Компонент графа',en:'Graph component'}[lang])+': '+p.component+' · #'+p.routeId;el.append(row);}
  if(r&&r.sameCrossing){const note=document.createElement('p');note.textContent={tt:'Юл шул ук кичүгә кайта.',ru:'Цепочка возвращается к тому же переходу.',en:'The route returns to the same crossing.'}[lang];el.append(note);}
@@ -252,9 +285,9 @@ function priorityPopup(p){
   }
 
   meta(t('pressureLengths'),p.pressureLengths.map(meters).join(' / '));
-  if(i>=0){meta(t('balancePenalty'),meters(p.splitPenalty[i]));meta(t('adjustedGain'),meters(p.adjustedGain[i]));}
-  const title=document.createElement('p');title.textContent=t('marginal');el.append(title);
-  priorityData.limits.forEach((limit,i)=>{const x=document.createElement('div');x.textContent=limit+' '+t('m')+': '+num(p.redReduction[i],1)+' '+t('m');el.append(x);});
+  if(i>=0){const unit=v=>num(v,1)+' '+priorityUnit();meta(t('balancePenalty'),unit(p.splitPenalty[i]));meta(t('adjustedGain'),unit(p.adjustedGain[i]));if(p.physicalRedReduction)meta(t('physicalGain'),meters(p.physicalRedReduction[i]));}
+  const title=document.createElement('p');title.textContent=marginalLabel();el.append(title);
+  priorityData.limits.forEach((limit,i)=>{const x=document.createElement('div');x.textContent=limit+' '+t('m')+': '+num(p.redReduction[i],1)+' '+priorityUnit();el.append(x);});
  }
  for(const [id,label] of [[p.way,t('roadClass')],...[...new Set(p.approachWays)].map(id=>[id,t('approach')])]){
   const x=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/way/'+id;a.target='_blank';a.rel='noopener';a.textContent=label+' · '+id;x.append(a);el.append(x);
@@ -275,13 +308,15 @@ function renderPriorities(){
  const budget=$('proposal-budget'),list=$('priorities');list.replaceChildren();proposalLayer.clearLayers();priorityMarkers.clear();
  const valid=priorityData&&data&&priorityData.osmTimestamp===data.osmTimestamp&&priorityData.baseModel===data.model&&Math.abs(priorityData.networkLength-data.networkLength)<2;
  budget.disabled=!valid;
+ $('weight-coverage').hidden=!apartmentMode();$('weight-download').hidden=!apartmentMode();$('house-link-toggle').hidden=!apartmentMode();
+ $('weight-coverage').textContent=apartmentMode()&&valid?t('weightCoverage')+': '+num(priorityData.weightTotal,1)+' / '+num(priorityData.knownFlats)+' · '+num(100*priorityData.weightTotal/priorityData.knownFlats,2)+'%. '+t('unknownCounts')+': '+num(priorityData.unknownFlatsRecords)+'. '+t('weightMeaning')+(houseFailed?' '+t('weightUnavailable'):''):'';
  if(!data)return;
- const network=data.networkLength,limit=Number($('limit').value),pct=n=>num(100*n/network,2)+'%';
+ const weighted=apartmentMode(),network=weighted&&valid?priorityData.weightTotal:data.networkLength,limit=Number($('limit').value),pct=n=>num(100*n/network,2)+'%';
  const base=norms.map(n=>data.features.reduce((a,f)=>a+(routeLength(f.properties)>n.m?f.properties.length:0),0));
  if(!valid){
   $('proposal-status').textContent=priorityFailed||priorityData?t('priorityUnavailable'):t('priorityLoading');
   $('deficit-score').textContent='';
-  norms.forEach((n,i)=>{const tr=document.createElement('tr');if(n.m===limit)tr.className='active';for(const val of [n.m+' '+t('m'),pct(base[i]),'—','—']){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
+  norms.forEach((n,i)=>{const tr=document.createElement('tr');if(n.m===limit)tr.className='active';for(const val of [n.m+' '+t('m'),weighted?'—':pct(base[i]),'—','—']){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
   if(map.hasLayer(proposalLayer))map.removeLayer(proposalLayer);return;
  }
  const ranked=priorityData.features.filter(f=>f.properties.rank>0).sort((a,b)=>a.properties.rank-b.properties.rank);
@@ -290,7 +325,7 @@ function renderPriorities(){
  budget.replaceChildren(...counts.map(n=>new Option(n===max?n+' · '+t('proposalBudgetAll'):String(n),n)));budget.value=String(selected);budget.dataset.initialized='1';
  const included=ranked.slice(0,selected),after=included.length?included.at(-1).properties.cityRedAfter:priorityData.baselineRed;
 
- priorityData.limits.forEach((n,i)=>{const tr=document.createElement('tr');if(n===limit)tr.className='active';for(const val of [n+' '+t('m'),pct(priorityData.baselineRed[i]),pct(after[i]),num((priorityData.baselineRed[i]-after[i])/1000,2)+' '+t('km')]){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
+ priorityData.limits.forEach((n,i)=>{const tr=document.createElement('tr');if(n===limit)tr.className='active';for(const val of [n+' '+t('m'),pct(priorityData.baselineRed[i]),pct(after[i]),weighted?num(priorityData.baselineRed[i]-after[i],1)+' '+priorityUnit():num((priorityData.baselineRed[i]-after[i])/1000,2)+' '+t('km')]){const td=document.createElement('td');td.textContent=val;tr.append(td)}tbody.append(tr);});
  const idx=priorityData.limits.indexOf(limit),defAfter=priorityData.baselineDeficit[idx]-included.reduce((a,f)=>a+f.properties.deficitReduction[idx],0);
  const visible=ranked.filter(f=>visiblePriority(f,limit,idx)),visiblePlan=included.filter(f=>visiblePriority(f,limit,idx));
  const redCandidates=priorityData.features.filter(f=>routeLength(featureById.get(f.properties.edgeId)?.properties||{routeLength:0})>limit).length;
@@ -306,12 +341,14 @@ function renderPriorities(){
   proposalLayer.addLayer(marker);priorityMarkers.set(p.id,marker);
  }
  for(const f of visiblePlan){
-  const p=f.properties,li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),v=document.createElement('span');n.textContent='#'+p.rank+' · '+nm(p);v.textContent=t('adjustedGain')+': '+num(p.adjustedGain[idx],1)+' '+t('m');v.title=t('marginal')+': −'+num(p.redReduction[idx],1)+' '+t('m');b.append(n,v);b.onclick=()=>{if(!$('proposals').checked){$('proposals').checked=true;map.addLayer(proposalLayer)}const m=priorityMarkers.get(p.id);m.openPopup();};li.append(b);list.append(li);
+  const p=f.properties,li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),v=document.createElement('span');n.textContent='#'+p.rank+' · '+nm(p);v.textContent=t('adjustedGain')+': '+num(p.adjustedGain[idx],1)+' '+priorityUnit();v.title=marginalLabel()+': −'+num(p.redReduction[idx],1)+' '+priorityUnit();b.append(n,v);b.onclick=()=>{if(!$('proposals').checked){$('proposals').checked=true;map.addLayer(proposalLayer)}const m=priorityMarkers.get(p.id);m.openPopup();};li.append(b);list.append(li);
  }
  if($('proposals').checked){if(!map.hasLayer(proposalLayer))map.addLayer(proposalLayer);}else if(map.hasLayer(proposalLayer))map.removeLayer(proposalLayer);
 }
 $('proposal-budget').onchange=renderPriorities;
 $('priority-mode').onchange=loadPriorities;
+$('apartment-mode').onchange=()=>{const q=new URLSearchParams(location.search);if(apartmentMode())q.set('weight','apartments');else q.delete('weight');history.replaceState(null,'','?'+q);map.closePopup();clearSelection();loadPriorities();loadHouseData();};
+$('house-links').onchange=drawHouseLinks;
 $('proposals').onchange=()=>{$('proposals').checked?map.addLayer(proposalLayer):map.removeLayer(proposalLayer);};
 function LBounds(){return L.latLngBounds([]);}
 let failed=false;
@@ -327,13 +364,13 @@ fetch('crossings.geojson',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.st
 function loadPriorities(){
  updateMethods();
  const token=++priorityRequest,objective=$('priority-mode').value==='limit'?Number($('limit').value):0;
- const url=objective?'priorities-'+objective+'.geojson':'priorities.geojson';
+ const weighted=apartmentMode(),url=priorityFile(objective,weighted);
  $('download-proposals').href=url;priorityData=null;priorityFailed=false;renderPriorities();
  fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
   if(token!==priorityRequest)return;
-  if(d.model!=='crossing-priorities-v8'||!d.complete||!d.features||!d.limits||(d.objective||0)!==objective)throw Error('Incomplete priority analysis');
+  if(d.model!==priorityModel(weighted)||weighted&&!(d.weightTotal>0)||!d.complete||!d.features||!d.limits||(d.objective||0)!==objective)throw Error('Incomplete priority analysis');
   priorityData=d;renderPriorities();
  }).catch(e=>{if(token!==priorityRequest)return;console.warn(e);priorityFailed=true;renderPriorities()});
 }
 loadPriorities();
-
+loadHouseData();
