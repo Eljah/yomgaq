@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),num=x=>Math.round(x).toLocaleString('ru-RU'),names={now:'Тоннель',old:'Хлебозаводская',none:'Без переходов'},map=L.map('map',{preferCanvas:true}).setView([55.824,48.96],12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 let manifest,forest,selected=null,cache={},layers=L.layerGroup().addTo(map),generation=0;
-const get=async url=>{let r=await fetch(url);if(!r.ok)throw Error(url+': '+r.status);return r.json()};
+const get=async url=>{let r=await fetch(url+'?revision='+(manifest?.yomgaqCommit||'full-v3-20261220'),{cache:'no-store'});if(!r.ok)throw Error(url+': '+r.status);return r.json()};
 const polys=f=>f.features.flatMap(x=>x.geometry.type==='Polygon'?[x.geometry.coordinates]:x.geometry.coordinates);
 map.createPane('forestHeat');map.getPane('forestHeat').style.zIndex=350;map.createPane('treeHeat');map.getPane('treeHeat').style.zIndex=380;
 let gradient=L.layerGroup().addTo(map);let treeLayer=L.layerGroup().addTo(map);
