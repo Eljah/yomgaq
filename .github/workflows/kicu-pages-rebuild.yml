@@ -1,4 +1,4 @@
-name: КИЧҮ verify v5 previews, exhaustive candidate audit and Pages rebuild
+name: КИЧҮ verify v10 service exclusions and v8 crossings, exhaustive candidate audit and Pages rebuild
 on:
   workflow_dispatch:
   push:
@@ -35,7 +35,7 @@ jobs:
             # The actual project build and fresh-data workflow remain Maven.
             echo "::warning::Maven Central rate limited; verifying Java 17 source directly"
             mkdir -p /tmp/kicu-classes
-            javac --release 17 -d /tmp/kicu-classes kicu-engine/src/main/java/org/yomgaq/crossings/CrossingGaps.java
+            javac --release 17 -d /tmp/kicu-classes kicu-engine/src/main/java/org/yomgaq/crossings/*.java
             java -cp /tmp/kicu-classes org.yomgaq.crossings.CrossingGaps --self-test
           else
             exit 1
@@ -49,7 +49,7 @@ jobs:
           ref: gh-pages
           path: published
           sparse-checkout: kicu
-      - name: Validate published v8 graph and all seven v5 sequences
+      - name: Validate published v10 graph and all seven v8 sequences
         run: python3 kicu-engine/test/validate-priorities.py published/kicu
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:

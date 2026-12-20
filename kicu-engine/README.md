@@ -116,3 +116,44 @@ Regression against 2026-12-19T00:03:01Z: OSM way 396039910 (service=parking_aisl
 The v9 trial revealed another concrete legacy one-way exception: way 413160720 has living_street=yes and maxspeed=RU:living_street, yet was ranked first for the joint objective; way 104975270 is a service road with maxspeed=5. A one-way sign does not by itself make an explicitly shared area a separate crossing-spacing street. Exclude an otherwise selected service way if living_street=yes, zone:traffic includes living_street, maxspeed=RU:living_street or its numeric maxspeed is 0–20 km/h. Explicit foot=no/private, motorroad, expressway or dual_carriageway overrides the shared-regime inference, but the earlier access-only and duplicate-sidewalk screens still apply. The audit uses reason explicit_shared_service and records the relevant speed/traffic/foot tags. The filter is general, not a name-based exception. All v9 access-only and shared-sidewalk corridor rules remain; the v9 counts above document the intermediate test, not the final v10 scope.
 
 Final v10 geometry regression on the identical 2026-12-19 snapshot: 379 excluded formerly assessed service ways, 33.67 km (97 access-only, 237 explicit shared regime, 45 shared sidewalk with a higher road; reasons are mutually exclusive, with access-only checked first). The physical network has 13,958 edges, 2,725 components, 8,320 witness routes and 2,328.45 km; no limited searches. 541 previously eligible independent/unresolved service ways remain, not a blanket service ban. 228 geometrically screened candidate locations in 139 components, including the Saban shared crossing node. Barudi's remaining tertiary witness lengths are unchanged from the v9 correction.
+
+## Apartment-weighted crossing priorities (optional, parallel to length-based analysis)
+
+The road graph and all seven existing length-based priority sequences are preserved.
+The additional sequences use public building apartment counts from
+`Eljah/kazan-parking-etl-http@2597391c2a88296e1ee20adff4b70de931877722/osm-cache-big/codificator-geo.json`
+(Git blob `55660c485c17e383ddec509666791e5b4be12b20`).
+For reproducibility the workflow downloads this pinned source and checks its blob
+hash. OSM extraction must include highway ways, crossing nodes and entrance nodes.
+
+Run the usual Maven-built JAR with the extra options:
+
+```sh
+java -Xmx5g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson \
+  --priorities=priorities.geojson --priority-scenarios --budget=200 \
+  --apartments=codificator-geo.json \
+  --apartment-source-ref=2597391c2a88296e1ee20adff4b70de931877722
+```
+
+Use `--apartment-objective=400` to calculate only one apartment-weighted queue
+for diagnosis (omit it for the full publication). The original graph model and
+length-based schema remain unchanged. Seven separate weighted GeoJSON sequences
+are named `priorities-apartments*.geojson`. `apartment-weights.geojson` contains
+house-to-graph attribution, source hashes, coverage, exact anchoring positions,
+all entrance weights and access geometry. A house with multiple mapped entrances
+is split equally; unavailable fractions are not reassigned. A mapped pedestrian
+network shortest path to an assessed frontage within 500 m is used rather than
+an arbitrary radius or nearest road across traffic. Unknown, ambiguous or
+unconnected source records are excluded and reported. A cut divides attached
+weight according to actual along-road positions, not road-length proportion.
+
+The binary metric for threshold T is the weight of linked apartments on red
+fragments divided by all linked apartment weight. The objective maximizes marginal
+red-weight reduction minus the existing two-sided interval penalty translated
+to apartment units by local witness density. Every chosen step must preserve or
+improve both red length and red apartment weight for all six thresholds. This is
+an apartment-equivalent proxy for residential demand, not observed pedestrian
+flows or actual occupancy. Only the nearest accessible assessed frontage for
+each entrance is modelled. Both modes and candidate audit are available in the
+three-language interface. The Pages publisher requires matching road snapshot
+and all fourteen complete sequences before switching datasets.

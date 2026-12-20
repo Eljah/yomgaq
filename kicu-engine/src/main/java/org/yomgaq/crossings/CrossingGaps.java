@@ -108,11 +108,14 @@ public final class CrossingGaps {
         double len(){return cum[cum.length-1];}
     }
     record Crossing(long id,P p,Map<String,String> tags) {}
-    record Data(List<Way> ways,List<Crossing> crossings,String stamp) {}
+    record Entrance(long id,P p) {}
+    record Data(List<Way> ways,List<Crossing> crossings,String stamp,List<Entrance> entrances) {
+        Data(List<Way> ways,List<Crossing> crossings,String stamp){this(ways,crossings,stamp,List.of());}
+    }
     static String attr(XMLStreamReader r,String name){return r.getAttributeValue(null,name);}
     static Data read(Path path) throws Exception {
         XMLInputFactory f=XMLInputFactory.newFactory();f.setProperty(XMLInputFactory.SUPPORT_DTD,false);f.setProperty("javax.xml.stream.isSupportingExternalEntities",false);
-        List<Way> ways=new ArrayList<>();List<Crossing> crossings=new ArrayList<>();Map<Long,P> nodes=new HashMap<>();String stamp="";
+        List<Way> ways=new ArrayList<>();List<Crossing> crossings=new ArrayList<>();Map<Long,Entrance> entrances=new TreeMap<>();Map<Long,P> nodes=new HashMap<>();String stamp="";
         try(InputStream in=Files.newInputStream(path)){
             XMLStreamReader r=f.createXMLStreamReader(in);Way w=null;Crossing n=null;
             while(r.hasNext()){
@@ -128,12 +131,17 @@ public final class CrossingGaps {
                     }
                 }else if(e==XMLStreamConstants.END_ELEMENT){
                     if(r.getLocalName().equals("way")&&w!=null){if(w.v.size()>1&&w.tags.containsKey("highway")){w.init();if(w.len()>0.01)ways.add(w);}w=null;}
-                    if(r.getLocalName().equals("node")&&n!=null){if("crossing".equals(n.tags.get("highway"))&&!Set.of("no","informal").contains(n.tags.getOrDefault("crossing",""))&&!"no".equals(n.tags.get("foot")))crossings.add(n);n=null;}
+                    if(r.getLocalName().equals("node")&&n!=null){
+                        if("crossing".equals(n.tags.get("highway"))&&!Set.of("no","informal").contains(n.tags.getOrDefault("crossing",""))&&!"no".equals(n.tags.get("foot")))crossings.add(n);
+                        String entrance=n.tags.getOrDefault("entrance","");
+                        if(!entrance.isBlank()&&!Set.of("no","emergency","exit","service","garage").contains(entrance))entrances.put(n.id,new Entrance(n.id,n.p));
+                        n=null;
+                    }
                 }
             }
             r.close();
         }
-        return new Data(ways,crossings,stamp);
+        return new Data(ways,crossings,stamp,List.copyOf(entrances.values()));
     }
     static void validate(Data d,boolean fresh) throws IOException {
         if(d.ways.size()<10000||d.crossings.size()<1000)throw new IOException("Incomplete Kazan extract: "+d.ways.size()+" ways, "+d.crossings.size()+" crossings");
@@ -141,7 +149,7 @@ public final class CrossingGaps {
         if(fresh&&(t.isBefore(Instant.now().minus(Duration.ofDays(7)))||t.isAfter(Instant.now().plus(Duration.ofDays(1)))))throw new IOException("Not a fresh OSM snapshot: "+t);
     }
     static void download(Path dest) throws Exception {
-        String query="[out:xml][timeout:180];(way[highway]("+BOX+");node[highway=crossing]("+BOX+"););out body geom;";
+        String query="[out:xml][timeout:180];(way[highway]("+BOX+");node[highway=crossing]("+BOX+");node[entrance]("+BOX+"););out body geom;";
         List<String> urls=new ArrayList<>();String custom=System.getenv("OVERPASS_URL");if(custom!=null&&!custom.isBlank())urls.add(custom);
         urls.addAll(List.of("https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"));
         HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -1175,32 +1183,45 @@ public final class CrossingGaps {
         Data stopData=new Data(List.of(side,main),List.of(ca,new Crossing(vb.id,vb.p,Map.of()),new Crossing(dest.id,dest.p,Map.of())),"");
         graph=calculateGraph(stopData,true);check(graph.stream().noneMatch(x->x.routeLength>500.01),"Stop at first crossing, including at shared junction");
         Data noCross=new Data(List.of(side,main),List.of(),"");graph=calculateGraph(noCross,true);check(graph.stream().allMatch(x->Math.abs(x.routeLength-800)<.01&&!x.boundary),"No crossing: measure full reachable chain");
-        ringRegression();carriagewayRegression();decompositionTest();PriorityAnalysis.regression();
+        ringRegression();carriagewayRegression();decompositionTest();PriorityAnalysis.regression();ApartmentDemand.regression();
         System.out.println("КИЧҮ self-test passed");
     }
     public static void main(String[] args) throws Exception{
         if(args.length==1&&args[0].equals("--self-test")){selfTest();return;}
         if(args.length==2&&args[0].equals("--download")){download(Path.of(args[1]));return;}
         if(args.length<2)throw new IllegalArgumentException("Usage: --download extract.osm | extract.osm crossings.geojson [--archive|--test|--snapshot-time=...] [--priorities=priorities.geojson] [--budget=30]");
-        boolean test=false,archive=false;String stamp=null,priorities=null;int budget=200;boolean scenarios=false;
+        boolean test=false,archive=false;String stamp=null,priorities=null,apartments=null,apartmentsRef="unspecified";int budget=200;boolean scenarios=false;Integer apartmentObjective=null;
         for(int i=2;i<args.length;i++){
             String arg=args[i];
             if(arg.equals("--test"))test=true;else if(arg.equals("--archive"))archive=true;
             else if(arg.startsWith("--snapshot-time="))stamp=arg.substring("--snapshot-time=".length());
             else if(arg.startsWith("--priorities="))priorities=arg.substring("--priorities=".length());
             else if(arg.equals("--priority-scenarios"))scenarios=true;
+            else if(arg.startsWith("--apartments="))apartments=arg.substring("--apartments=".length());
+            else if(arg.startsWith("--apartment-source-ref="))apartmentsRef=arg.substring("--apartment-source-ref=".length());
+            else if(arg.startsWith("--apartment-objective="))apartmentObjective=Integer.valueOf(arg.substring("--apartment-objective=".length()));
             else if(arg.startsWith("--budget="))budget=Integer.parseInt(arg.substring("--budget=".length()));
             else throw new IllegalArgumentException("Unknown option "+arg);
         }
-        Data d=read(Path.of(args[0]));if(stamp!=null){if(!d.stamp.isBlank())throw new IOException("Input already has a snapshot timestamp");d=new Data(d.ways,d.crossings,stamp);}if(!test)validate(d,!archive);
+        Data d=read(Path.of(args[0]));if(stamp!=null){if(!d.stamp.isBlank())throw new IOException("Input already has a snapshot timestamp");d=new Data(d.ways,d.crossings,stamp,d.entrances);}if(!test)validate(d,!archive);
         List<GEdge> edges=calculateEdges(d,true);List<Gap> gaps=edges.stream().map(e->e.g).toList();
         if(!test&&gaps.size()<100)throw new IOException("Insufficient result coverage");output(d,gaps,Path.of(args[1]));report(gaps);
+        ApartmentDemand demand=null;
+        if(apartments!=null){demand=ApartmentDemand.build(d,edges,Path.of(apartments),apartmentsRef);demand.write(Path.of(args[1]).resolveSibling("apartment-weights.geojson"));}
         if(priorities!=null){
             Path dest=Path.of(priorities);
             PriorityAnalysis.run(d,edges,dest,budget,-1);
             if(scenarios)for(int i=0;i<PriorityAnalysis.LIMITS.length;i++){
                 String name=dest.getFileName().toString().replaceFirst("\\.geojson$","");
                 PriorityAnalysis.run(d,edges,dest.resolveSibling(name+"-"+PriorityAnalysis.LIMITS[i]+".geojson"),budget,i);
+            }
+        }
+        if(demand!=null){
+            Path dest=Path.of(args[1]).resolveSibling("priorities-apartments.geojson");
+            if(apartmentObjective==null||apartmentObjective==0)PriorityAnalysis.run(d,edges,dest,budget,-1,demand);
+            if(scenarios||apartmentObjective!=null&&apartmentObjective!=0)for(int i=0;i<PriorityAnalysis.LIMITS.length;i++){
+                int limit=PriorityAnalysis.LIMITS[i];if(apartmentObjective!=null&&apartmentObjective!=limit)continue;
+                PriorityAnalysis.run(d,edges,dest.resolveSibling("priorities-apartments-"+limit+".geojson"),budget,i,demand);
             }
         }
     }
@@ -1351,7 +1372,7 @@ public final class CrossingGaps {
         static final class Candidate {
             final GEdge base; final double at; final P p; final long left,right; final String evidence;
             int id,rank; double[] reduction,after,deficitReduction,splitLengths,pressureLengths,splitPenalty,adjustedGain;double beforeRouteLength,objectiveScore;
-            String splitRoutes,status="pending";Trial finalTrial;double finalBefore;
+            String splitRoutes,status="pending";Trial finalTrial;double finalBefore;double[] physicalReduction,physicalAfter;double penaltyDensity=1;
             List<Long> approachNodes=List.of();List<String> approachKinds=List.of();double[] approachMetres=new double[0],approachAngles=new double[0];JunctionHit junction;
             Candidate geometry(JunctionHit j,List<Long> nodes,double[] metres,double[] angles,String... kinds){
                 junction=j;approachNodes=nodes;approachKinds=List.of(kinds);approachMetres=metres;approachAngles=angles;return this;
@@ -1361,21 +1382,26 @@ public final class CrossingGaps {
             }
         }
         record Metrics(double[] red,double[] deficit,double total){
-            static Metrics of(List<GEdge> edges){
+            static Metrics of(List<GEdge> edges){return of(edges,null,null);}
+            static Metrics of(List<GEdge> edges,Map<Integer,Gap> originals,ApartmentDemand demand){
                 double[] red=new double[LIMITS.length],deficit=new double[LIMITS.length];double total=0;
-                for(GEdge e:edges){double l=e.g.length,r=e.best.length;total+=l;
+                for(GEdge e:edges){double l=demand==null?e.g.length:demand.mass(originals==null?e.g.id:originals.get(e.g.id).id,e.g),r=e.best.length;total+=l;
                     for(int i=0;i<LIMITS.length;i++)if(r>LIMITS[i]){red[i]+=l;deficit[i]+=l*(1-LIMITS[i]/r);}
                 }
                 return new Metrics(red,deficit,total);
             }
         }
-        record Simulation(List<GEdge> edges,Map<Integer,Gap> originals,Metrics metrics){}
+        record Simulation(List<GEdge> edges,Map<Integer,Gap> originals,Metrics metrics,Metrics physical){}
         static final class State {
-            final List<GEdge> base; final List<Candidate> candidates=new ArrayList<>(),selected=new ArrayList<>();
+            final List<GEdge> base; final List<Candidate> candidates=new ArrayList<>(),selected=new ArrayList<>(); final ApartmentDemand demand;
             Simulation current; final Map<Candidate,Trial> cache=new IdentityHashMap<>();
-            State(List<GEdge> edges){base=edges;Map<Integer,Gap> original=new HashMap<>();for(GEdge e:edges)original.put(e.g.id,e.g);current=new Simulation(edges,original,Metrics.of(edges));}
+            State(List<GEdge> edges){this(edges,null);}
+            State(List<GEdge> edges,ApartmentDemand demand){
+                base=edges;this.demand=demand;Map<Integer,Gap> original=new HashMap<>();for(GEdge e:edges)original.put(e.g.id,e.g);
+                Metrics physical=Metrics.of(edges);current=new Simulation(edges,original,demand==null?physical:Metrics.of(edges,original,demand),physical);
+            }
         }
-        record Trial(Candidate candidate,Simulation sim,double[] gain,double[] severity,double[] sides,double[] pressure,double before,double[] penalty,double[] adjusted,double score,double severityScore){}
+        record Trial(Candidate candidate,Simulation sim,double[] gain,double[] severity,double[] sides,double[] pressure,double before,double[] penalty,double[] adjusted,double score,double severityScore,double[] physicalGain,double penaltyDensity){}
         record Bound(State state,Candidate candidate,double red,double severity){}
         static double sum(double[] a){return Arrays.stream(a).sum();}
         static double[] diff(double[] a,double[] b){double[] d=new double[a.length];for(int i=0;i<d.length;i++)d[i]=a[i]-b[i];return d;}
@@ -1596,9 +1622,10 @@ public final class CrossingGaps {
                 }
                 for(GEdge e:cc.edges)if(e.best==null)throw new IllegalStateException("Uncovered proposal edge");
             }
-            Metrics m=Metrics.of(edges);
-            if(Math.abs(m.total-s.current.metrics.total)>.001)throw new IllegalStateException("Proposal changed network length!");
-            return new Simulation(edges,originals,m);
+            Metrics physical=Metrics.of(edges),m=s.demand==null?physical:Metrics.of(edges,originals,s.demand);
+            if(Math.abs(physical.total-s.current.physical.total)>.001)throw new IllegalStateException("Proposal changed network length!");
+            if(Math.abs(m.total-s.current.metrics.total)>.001)throw new IllegalStateException("Proposal changed apartment mass!");
+            return new Simulation(edges,originals,m,physical);
         }
         static double splitPenalty(double left,double right,double target){
             double dl=Math.max(0,target-left),dr=Math.max(0,target-right);
@@ -1612,7 +1639,14 @@ public final class CrossingGaps {
         }
         static Trial trial(State s,Candidate c,int objective){
             Simulation sim=simulate(s,c);double[] gain=diff(s.current.metrics.red,sim.metrics.red),severity=diff(s.current.metrics.deficit,sim.metrics.deficit);
-            double before=currentEdge(s,c).best.length;
+            GEdge beforeEdge=currentEdge(s,c);double before=beforeEdge.best.length;
+            double[] physicalGain=diff(s.current.physical.red,sim.physical.red);
+            double density=1;
+            if(s.demand!=null){
+                Set<Integer> witness=new HashSet<>();for(int id:beforeEdge.best.edges)witness.add(id);
+                double localMass=0;for(GEdge e:s.current.edges)if(witness.contains(e.g.id))localMass+=s.demand.mass(s.current.originals.get(e.g.id).id,e.g);
+                density=localMass>0?localMass/before:s.demand.baselineDensity();
+            }
             double[] sides={-1,-1},pressure={-1,-1};String key="proposal:"+c.id;
             for(GEdge edge:sim.edges){
                 int i=edge.b.key.equals(key)?0:edge.a.key.equals(key)?1:-1;
@@ -1631,9 +1665,9 @@ public final class CrossingGaps {
                 int target=LIMITS[i];
                 // Do not reward or penalise a cut for scenarios where the
                 // affected edge was already compliant before this step.
-                if(before>target){penalty[i]=splitPenalty(pressure[0],pressure[1],target);adjusted[i]=gain[i]-penalty[i];}
+                if(before>target){penalty[i]=splitPenalty(pressure[0],pressure[1],target)*density;adjusted[i]=gain[i]-penalty[i];}
             }
-            return new Trial(c,sim,gain,severity,sides,pressure,before,penalty,adjusted,objective<0?sum(adjusted):adjusted[objective],objective<0?sum(severity):severity[objective]);
+            return new Trial(c,sim,gain,severity,sides,pressure,before,penalty,adjusted,objective<0?sum(adjusted):adjusted[objective],objective<0?sum(severity):severity[objective],physicalGain,density);
         }
         static String redMask(double length){
             return "["+String.join(",",Arrays.stream(LIMITS).mapToObj(t->Boolean.toString(length>t)).toList())+"]";
@@ -1820,12 +1854,16 @@ public final class CrossingGaps {
             System.out.println("Priority candidate and counterfactual regression passed");
         }
         static void run(Data d,List<GEdge> edges,Path dest,int budget,int objective)throws IOException{
+            run(d,edges,dest,budget,objective,null);
+        }
+        static void run(Data d,List<GEdge> edges,Path dest,int budget,int objective,ApartmentDemand demand)throws IOException{
             if(budget<1)throw new IllegalArgumentException("Positive budget required");
             List<Candidate> candidates=find(d,edges);
             Map<Integer,State> states=new LinkedHashMap<>();Map<Integer,List<GEdge>> grouped=new LinkedHashMap<>();
             for(GEdge e:edges)grouped.computeIfAbsent(e.g.component,k->new ArrayList<>()).add(e);
-            for(Candidate c:candidates)states.computeIfAbsent(c.base.g.component,k->new State(grouped.get(k))).candidates.add(c);
-            Metrics baseline=Metrics.of(edges);double[] red=baseline.red.clone(),deficit=baseline.deficit.clone();
+            for(Candidate c:candidates)states.computeIfAbsent(c.base.g.component,k->new State(grouped.get(k),demand)).candidates.add(c);
+            Metrics physicalBaseline=Metrics.of(edges),baseline=demand==null?physicalBaseline:Metrics.of(edges,null,demand);
+            double[] red=baseline.red.clone(),deficit=baseline.deficit.clone(),physicalRed=physicalBaseline.red.clone();
             System.out.printf("Priority candidates: %d in %d components (budget %d, objective %d)%n",candidates.size(),states.size(),budget,objective<0?0:LIMITS[objective]);
             List<Candidate> order=new ArrayList<>();int evaluations=0;
             for(int step=0;step<budget;step++){
@@ -1840,10 +1878,10 @@ public final class CrossingGaps {
                     Trial t=state.cache.get(candidate);
                     if(t==null){
                         t=trial(state,candidate,objective);
-                        state.cache.put(candidate,new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore));evaluations++;tested++;
+                        state.cache.put(candidate,new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore,t.physicalGain,t.penaltyDensity));evaluations++;tested++;
                     }
                     // A new cut must not worsen any of the six binary metrics.
-                    if(Arrays.stream(t.gain).anyMatch(x->x<-.01)||t.score<-.001)continue;
+                    if(Arrays.stream(t.gain).anyMatch(x->x<-.01)||Arrays.stream(t.physicalGain).anyMatch(x->x<-.01)||t.score<-.001)continue;
                     if(best==null||t.score>best.score+.001||Math.abs(t.score-best.score)<=.001&&(t.severityScore>best.severityScore+.001||Math.abs(t.severityScore-best.severityScore)<=.001&&t.candidate.id<best.candidate.id)){
                         best=t;bestState=state;
                     }
@@ -1853,9 +1891,10 @@ public final class CrossingGaps {
                 Candidate c=best.candidate;c.rank=order.size()+1;c.reduction=best.gain;c.deficitReduction=best.severity;c.splitLengths=best.sides;c.pressureLengths=best.pressure;c.beforeRouteLength=best.before;c.splitPenalty=best.penalty;c.adjustedGain=best.adjusted;c.objectiveScore=best.score;
                 c.splitRoutes=splitRoutes(sim,c);c.status="ranked";
                 red=diff(red,best.gain);deficit=diff(deficit,best.severity);c.after=red.clone();
+                physicalRed=diff(physicalRed,best.physicalGain);c.physicalReduction=best.physicalGain;c.physicalAfter=physicalRed.clone();c.penaltyDensity=best.penaltyDensity;
                 order.add(c);bestState.selected.add(c);bestState.current=sim;bestState.cache.clear();
-                System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg adjusted score %.2f m, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),tested);
-                save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective,"running");
+                System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg adjusted score %.2f %s, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),demand==null?"m":"apt-eq",tested);
+                save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective,"running",demand,physicalBaseline,physicalRed);
             }
             String stop=order.size()==candidates.size()?"all_candidates_ranked":order.size()==budget?"plan_budget_reached":"no_positive_candidate";
             for(Candidate c:candidates)if(c.rank==0){
@@ -1864,17 +1903,17 @@ public final class CrossingGaps {
                 else{
                     Trial t=state.cache.get(c);
                     if(t==null){t=trial(state,c,objective);evaluations++;}
-                    c.finalTrial=new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore);
-                    c.status=Arrays.stream(t.gain).anyMatch(x->x<-.01)?"worsens_other_threshold":t.score<-.001?"negative_score":t.score<=.001&&t.severityScore<=.001?"no_positive_effect":"plan_budget_reached";
+                    c.finalTrial=new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore,t.physicalGain,t.penaltyDensity);
+                    c.status=Arrays.stream(t.gain).anyMatch(x->x<-.01)||Arrays.stream(t.physicalGain).anyMatch(x->x<-.01)?"worsens_other_threshold":t.score<-.001?"negative_score":t.score<=.001&&t.severityScore<=.001?"no_positive_effect":"plan_budget_reached";
                     if(!stop.equals("plan_budget_reached")&&c.status.equals("plan_budget_reached"))throw new IllegalStateException("Positive unranked candidate after exhaustive search");
                 }
             }
-            save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective,stop);
+            save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective,stop,demand,physicalBaseline,physicalRed);
         }
-        static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective,String stop)throws IOException{
+        static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective,String stop,ApartmentDemand demand,Metrics physicalBaseline,double[] physicalRed)throws IOException{
             Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
             try(BufferedWriter out=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){
-                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":"+q(GRAPH_MODEL)+",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"stopReason\":"+q(stop)+",\"ranked\":"+order.size()+",\"features\":[");
+                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(demand==null?MODEL:ApartmentDemand.PRIORITY_MODEL)+",\"baseModel\":"+q(GRAPH_MODEL)+",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(physicalBaseline.total)+(demand==null?"":","+demand.metadata()+",\"baselinePhysicalRed\":"+arr(physicalBaseline.red)+",\"finalPhysicalRed\":"+arr(physicalRed))+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"stopReason\":"+q(stop)+",\"ranked\":"+order.size()+",\"features\":[");
                 boolean first=true;for(Candidate c:candidates){
                     if(!first)out.write(",");first=false;Gap g=c.base.g;
                     out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");
@@ -1883,10 +1922,12 @@ public final class CrossingGaps {
                     out.write(",\"status\":"+q(c.status));
                     if(c.rank==0&&complete){
                         out.write(",\"finalAssessment\":{\"beforeRouteLength\":"+fmt(c.finalBefore));
-                        if(c.finalTrial!=null){Trial t=c.finalTrial;out.write(",\"score\":"+fmt(t.score)+",\"redReduction\":"+arr(t.gain)+",\"deficitReduction\":"+arr(t.severity)+",\"splitLengths\":"+arr(t.sides)+",\"pressureLengths\":"+arr(t.pressure)+",\"splitPenalty\":"+arr(t.penalty)+",\"adjustedGain\":"+arr(t.adjusted));}
+                        if(c.finalTrial!=null){Trial t=c.finalTrial;out.write(",\"score\":"+fmt(t.score)+",\"redReduction\":"+arr(t.gain)+",\"deficitReduction\":"+arr(t.severity)+",\"splitLengths\":"+arr(t.sides)+",\"pressureLengths\":"+arr(t.pressure)+",\"splitPenalty\":"+arr(t.penalty)+",\"adjustedGain\":"+arr(t.adjusted));
+                            if(demand!=null)out.write(",\"physicalRedReduction\":"+arr(t.physicalGain)+",\"penaltyDensity\":"+ApartmentDemand.f6(t.penaltyDensity));}
                         out.write("}");
                     }
                     if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after)+",\"beforeRouteLength\":"+fmt(c.beforeRouteLength)+",\"splitLengths\":"+arr(c.splitLengths)+",\"pressureLengths\":"+arr(c.pressureLengths)+",\"splitPenalty\":"+arr(c.splitPenalty)+",\"adjustedGain\":"+arr(c.adjustedGain)+",\"objectiveScore\":"+fmt(c.objectiveScore)+",\"splitRoutes\":"+c.splitRoutes);
+                    if(demand!=null&&c.rank>0)out.write(",\"physicalRedReduction\":"+arr(c.physicalReduction)+",\"cityPhysicalRedAfter\":"+arr(c.physicalAfter)+",\"penaltyDensity\":"+ApartmentDemand.f6(c.penaltyDensity));
                     out.write("},\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(c.p)+"}}");
                 }
                 out.write("]}");
