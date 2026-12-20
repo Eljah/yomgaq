@@ -1060,7 +1060,7 @@ public final class CrossingGaps {
         // Endpoint look-back and ray tolerance are geometry-screening parameters,
         // not design standards or an assertion of feasibility.
         static final double LOOKBACK=5, MIN_TANGENT=2, MAX_RAY=25, MAX_SHIFT=8;
-        static final String MODEL="crossing-priorities-v5";
+        static final String MODEL="crossing-priorities-v6";
         record Approach(double at,double lateral,long way,long node,P point,double rayMetres,double angle,String kind,JunctionHit junction){}
         record Arm(Way way,P from,P to){}
         record Junction(double at,long node,long way,String highway,P from,P to){}
@@ -1278,15 +1278,49 @@ public final class CrossingGaps {
             }
             return true;
         }
-        static int approachRank(Candidate c){return (int)c.approachKinds.stream().filter(k->!k.equals("terminal")).count();}
+        static int approachRank(Candidate c){return (int)c.approachKinds.stream().filter(k->!k.equals("terminal")&&!k.equals("shared_node")).count();}
         static int evidenceRank(String e){return switch(e){case "unmarked_path"->0;case "paired_approaches"->1;default->2;};}
+        // A transverse pedestrian path can be digitised as two segments meeting
+        // exactly on the road axis. Test the connected pedestrian topology at
+        // that vertex rather than asking either segment alone to span both sides.
+        static double lateral(P a,P b,P p){
+            return ((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x))/a.dist(b);
+        }
+        static List<Candidate> vertexCrossings(GEdge e,double at,P a,P b,Seg f,
+                                               Map<String,List<Seg>> pedestrianAt){
+            List<Candidate> result=new ArrayList<>();
+            P center=point(e.g.sourcePoints,at);
+            for(int index:new int[]{f.i-1,f.i}){
+                V vertex=f.w.v.get(index);
+                if(vertex.id==0||vertex.p.dist(center)>.03)continue;
+                P far=f.w.v.get(index==f.i?f.i-1:f.i).p;
+                double side=lateral(a,b,far);
+                if(Math.abs(side)<.5)continue;
+                for(Seg other:pedestrianAt.getOrDefault(levelVertex(f.w,vertex),List.of())){
+                    if(other==f||!sameLevel(e.g.sourceRoad.w,other.w))continue;
+                    P opposite=other.a.dist(vertex.p)<.03?other.b:other.a;
+                    double oppositeSide=lateral(a,b,opposite),angle=sin(a,b,vertex.p,opposite);
+                    if(side*oppositeSide>=0||Math.abs(oppositeSide)<.5||angle<.5)continue;
+                    result.add(new Candidate(e,at,f.w.id,other.w.id,"unmarked_path").geometry(null,List.of(vertex.id),
+                        new double[]{Math.abs(side),Math.abs(oppositeSide)},
+                        new double[]{Math.toDegrees(Math.asin(Math.min(1,sin(a,b,vertex.p,far)))),Math.toDegrees(Math.asin(Math.min(1,angle)))},
+                        "shared_node"));
+                }
+            }
+            return result;
+        }
         static List<Candidate> find(Data d,List<GEdge> edges){
             Grid<Seg> feet=new Grid<>(),roads=new Grid<>();Grid<Terminal> ends=new Grid<>();
             Map<String,List<Arm>> arms=streetArms(d);Map<Way,List<Junction>> junctions=new IdentityHashMap<>();
+            Map<String,List<Seg>> pedestrianAt=new HashMap<>();
             for(Terminal end:pedestrianTerminals(d))ends.add(end,end.vertex.p,end.vertex.p);
             for(Way w:d.ways)for(int i=1;i<w.v.size();i++){
                 P a=w.v.get(i-1).p,b=w.v.get(i).p;
-                if(footSegment(w))feet.add(new Seg(w,a,b,i),a,b);
+                if(footSegment(w)){
+                    Seg f=new Seg(w,a,b,i);feet.add(f,a,b);
+                    pedestrianAt.computeIfAbsent(levelVertex(w,w.v.get(i-1)),k->new ArrayList<>()).add(f);
+                    pedestrianAt.computeIfAbsent(levelVertex(w,w.v.get(i)),k->new ArrayList<>()).add(f);
+                }
                 if(w.publicMotorRoad())roads.add(new Seg(w,a,b,i),a,b);
             }
             List<Candidate> out=new ArrayList<>();
@@ -1313,9 +1347,13 @@ public final class CrossingGaps {
                             // it will be handled as paired approaches below.
                             double lat1=((b.x-a.x)*(f.a.y-a.y)-(b.y-a.y)*(f.a.x-a.x))/len;
                             double lat2=((b.x-a.x)*(f.b.y-a.y)-(b.y-a.y)*(f.b.x-a.x))/len;
-                            if(lat1*lat2<0&&Math.min(Math.abs(lat1),Math.abs(lat2))>=.5&&allowed(e,at)&&singleAxis(w,a,b,point(g.sourcePoints,at),roads))
-                                local.add(new Candidate(e,at,f.w.id,f.w.id,"unmarked_path").geometry(null,List.of(),
-                                    new double[]{Math.abs(lat1),Math.abs(lat2)},new double[]{Math.toDegrees(Math.asin(Math.min(1,sin(a,b,f.a,f.b))))}));
+                            if(allowed(e,at)&&singleAxis(w,a,b,point(g.sourcePoints,at),roads)){
+                                if(lat1*lat2<0&&Math.min(Math.abs(lat1),Math.abs(lat2))>=.5)
+                                    local.add(new Candidate(e,at,f.w.id,f.w.id,"unmarked_path").geometry(null,List.of(),
+                                        new double[]{Math.abs(lat1),Math.abs(lat2)},new double[]{Math.toDegrees(Math.asin(Math.min(1,sin(a,b,f.a,f.b))))}));
+                                else if(Math.min(Math.abs(lat1),Math.abs(lat2))<=.03)
+                                    local.addAll(vertexCrossings(e,at,a,b,f,pedestrianAt));
+                            }
                         }
                     }
                     for(Terminal terminal:ends.query(a,b,MAX_APPROACH)){
@@ -1524,6 +1562,30 @@ public final class CrossingGaps {
             Data d=new Data(List.of(road,desire),List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vb.id,vb.p,Map.of())),"");
             List<GEdge> edges=calculateEdges(d,true);List<Candidate> cs=find(d,edges);
             check(cs.size()==1,"Detect single unmarked approach crossing");
+            // A real transverse footway may share an ordinary road node,
+            // either within one way or at the boundary of two pedestrian ways.
+            V onAxis=new V(806,new P(5500,5000));
+            Way nodeRoad=testWay(807,"Node axis","secondary",true,va,onAxis,vb);
+            Way leftPath=testWay(808,"","footway",false,desire.v.get(0),onAxis);
+            Way rightPath=testWay(809,"","footway",false,onAxis,desire.v.get(1));
+            Way through=testWay(852,"","footway",false,desire.v.get(0),onAxis,desire.v.get(1));
+            for(List<Way> crossingWays:List.of(List.of(nodeRoad,through),List.of(nodeRoad,leftPath,rightPath))){
+                Data nodeData=new Data(crossingWays,d.crossings,"");
+                List<Candidate> proposed=find(nodeData,calculateEdges(nodeData,true));
+                check(proposed.size()==1&&proposed.get(0).approachNodes.equals(List.of(onAxis.id))
+                    &&proposed.get(0).approachKinds.equals(List.of("shared_node")),"Transverse footway connected at axis node qualifies");
+            }
+            Data onlyTouches=new Data(List.of(nodeRoad,leftPath),d.crossings,"");
+            check(find(onlyTouches,calculateEdges(onlyTouches,true)).isEmpty(),"Touching axis without a transverse continuation is not a candidate");
+            Way sameSide=testWay(853,"","footway",false,onAxis,new V(854,new P(5503,4990)));
+            Data vBend=new Data(List.of(nodeRoad,leftPath,sameSide),d.crossings,"");
+            check(find(vBend,calculateEdges(vBend,true)).isEmpty(),"Two branches on the same side do not cross");
+            List<Crossing> already=new ArrayList<>(d.crossings);already.add(new Crossing(onAxis.id,onAxis.p,Map.of()));
+            Data existingNode=new Data(List.of(nodeRoad,through),already,"");
+            check(find(existingNode,calculateEdges(existingNode,true)).isEmpty(),"Existing tagged crossing at shared node is not proposed again");
+            rightPath.tags.put("layer","1");
+            Data otherLevel=new Data(List.of(nodeRoad,leftPath,rightPath),d.crossings,"");
+            check(find(otherLevel,calculateEdges(otherLevel,true)).isEmpty(),"Different-level continuation does not cross at shared node");
             State s=new State(edges);s.candidates.addAll(cs);Trial t=trial(s,cs.get(0),-1);
             check(Math.abs(t.sim.metrics.total-1000)<.001,"Preserve physical length after candidate cut");
             check(Math.abs(t.gain[5]-1000)<.001&&Math.abs(t.gain[4])<.001,"1000m interval split into two 500m intervals");

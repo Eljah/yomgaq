@@ -19,9 +19,9 @@ const feature={"type":"Feature","properties":{"id":29,"rank":29,"edgeId":8186,"c
 for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru','en']){
  const html=read('method-'+page+'.html');assert.match(html,/methods\.js/);assert.match(html,/methods\.css/);
  const els=Object.fromEntries(['article','tabs','audit','map-link','language'].map(id=>[id,new Element()]));
- const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v5&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v5&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
+ const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v6&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v6&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
  const document={body:{dataset:{page}},documentElement:{},getElementById:id=>els[id],createElement:tag=>new Element(tag)};
- const d={model:'crossing-priorities-v5',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
+ const d={model:'crossing-priorities-v6',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
  const context=vm.createContext({URL,URLSearchParams,location,document,Node:Element,history:{replaceState(){}},fetch:async url=>{assert.equal(url,'priorities.geojson');return {ok:true,json:async()=>d}}});
  vm.runInContext(read('methods.js'),context);await new Promise(r=>setImmediate(r));
  assert.equal(document.documentElement.lang,lang);
@@ -60,5 +60,5 @@ assert.match(mapSource,/marker.on\('popupopen',\(\)=>showPrioritySplit\(p\)\)/);
 
 assert.match(read('map.js'),/methodUrl\('priorities',p\.id\)/);
 for(const p of ['graph','metrics','priorities'])assert.match(read('index.html'),new RegExp('method-'+p+'\\.html'));
-console.log('КИЧҮ: 9 localized method screens and v5 priority audit passed');
+console.log('КИЧҮ: 9 localized method screens and v6 priority audit passed');
 })().catch(e=>{console.error(e);process.exitCode=1})

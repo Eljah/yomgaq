@@ -32,7 +32,7 @@ limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
     p = json.loads((folder / ('priorities' + ('-' + str(objective) if objective else '') + '.geojson')).read_text())
-    assert p['model'] == 'crossing-priorities-v5' and p['complete'] and p['objective'] == objective
+    assert p['model'] == 'crossing-priorities-v6' and p['complete'] and p['objective'] == objective
     assert p['baseModel'] == base['model'] and p['osmTimestamp'] == base['osmTimestamp'] and p['bbox'] == base['bbox']
     assert p['limits'] == limits and abs(p['networkLength'] - base['networkLength']) < .02
     assert p['stopReason'] in ('all_candidates_ranked','plan_budget_reached','no_positive_candidate')
@@ -45,17 +45,26 @@ for objective in [0, *limits]:
     ranked = []
     features = p['features']
     assert [f['properties']['id'] for f in features] == list(range(1, len(features) + 1))
+    if p['osmTimestamp']=='2026-12-19T00:03:01Z':
+        saban = [f['properties'] for f in features
+                 if 1710045375 in f['properties']['approachNodes'] and f['properties']['way']==73583510]
+        assert len(saban)==1 and saban[0]['approachKinds']==['shared_node'], 'Snapshot transverse footway regression at Saban'
+        assert 73860193 in saban[0]['approachWays']
     for f in features:
         x = f['properties']
         e = edges[x['edgeId']]
         assert x['component'] == e['component'] and x['way'] in e['ways']
         assert x['siteVerification'] == 'not_surveyed'
         assert len(x['approachNodes']) == len(x['approachKinds'])
-        assert all(k in ('terminal','street_corner','street_branch') for k in x['approachKinds'])
+        assert all(k in ('terminal','street_corner','street_branch','shared_node') for k in x['approachKinds'])
         assert all(29.99 <= a <= 90.01 for a in x['approachAngles'])
         assert len(x['approachMetres']) == 2 and all(m >= .49 for m in x['approachMetres'])
         if x['evidence'] == 'unmarked_path':
-            assert not x['approachNodes'] and 'junction' not in x
+            assert 'junction' not in x
+            if x['approachNodes']:
+                assert x['approachKinds']==['shared_node'] and len(x['approachNodes'])==1 and len(x['approachAngles'])==2
+            else:
+                assert len(x['approachAngles'])==1
         else:
             assert x['evidence'] in ('paired_approaches', 'approach_to_sidewalk')
             n = 2 if x['evidence'] == 'paired_approaches' else 1

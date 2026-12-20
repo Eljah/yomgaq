@@ -129,7 +129,7 @@ jobs:
               filename = "priorities.geojson" if objective == 0 else f"priorities-{objective}.geojson"
               path = Path(filename)
               p = json.loads(path.read_text())
-              assert p["model"] == "crossing-priorities-v5" and p["complete"] and p["objective"] == objective
+              assert p["model"] == "crossing-priorities-v6" and p["complete"] and p["objective"] == objective
               assert p["osmTimestamp"] == result["osmTimestamp"] and p["baseModel"] == result["model"]
               assert p["bbox"] == expected and p["limits"] == [150,200,250,300,400,500]
               assert isclose(p["networkLength"],result["networkLength"],abs_tol=.02)
@@ -156,7 +156,7 @@ jobs:
               assert json.loads(target.read_text()).get("model") == "crossing-route-graph-v8", "A newer snapshot must be recalculated with v8, not replaced by an older extract"
               for path in schedules:
                   existing = json.loads(target.with_name(path.name).read_text())
-                  assert existing["model"] == "crossing-priorities-v5" and existing["baseModel"] == "crossing-route-graph-v8" and existing["complete"] and existing["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"], "Newer graph must have matching v5 priorities before publishing UI"
+                  assert existing["model"] == "crossing-priorities-v6" and existing["baseModel"] == "crossing-route-graph-v8" and existing["complete"] and existing["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"], "Newer graph must have matching v6 priorities before publishing UI"
               print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
