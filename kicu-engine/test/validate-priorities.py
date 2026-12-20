@@ -7,7 +7,25 @@ from pathlib import Path
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 base = json.loads((folder / 'crossings.geojson').read_text())
 edges = {f['properties']['id']: f['properties'] for f in base['features']}
-assert base['model'] == 'crossing-route-graph-v8'
+assert base['model'] == 'crossing-route-graph-v9'
+service_exclusions = base['serviceExclusions']
+excluded_ids = {x['way'] for x in service_exclusions}
+assessed_ids = {w for e in edges.values() for w in e['ways']}
+assert len(excluded_ids)==len(service_exclusions) and not excluded_ids.intersection(assessed_ids)
+for x in service_exclusions:
+    assert 0 < x['lengthInBox'] <= x['sourceWayLength'] + .02
+    if x['reason']=='access_only_service':
+        assert x['service'] in ('parking_aisle','driveway','drive-through','emergency_access')
+        assert x['sharedMetres']==0 and not x['sidewalkWays'] and not x['higherRoadWays']
+    else:
+        assert x['reason']=='shared_sidewalk_with_higher_road'
+        assert x['sidewalkWays'] and x['higherRoadWays']
+        assert x['sharedMetres'] >= .60*x['sourceWayLength']-.02
+        assert min(20,.60*x['sourceWayLength'])-.02 <= x['longestSharedMetres'] <= x['sharedMetres']+.02
+if base['osmTimestamp']=='2026-12-19T00:03:01Z':
+    assert any(x['way']==396039910 and x['reason']=='access_only_service' for x in service_exclusions), 'Barudi parking aisle must be excluded'
+    assert {189631235,399676715}.issubset(assessed_ids), 'Keep Barudi main street'
+
 for e in edges.values():
     if e['class'] != 'residential':
         continue
@@ -32,7 +50,7 @@ limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
     p = json.loads((folder / ('priorities' + ('-' + str(objective) if objective else '') + '.geojson')).read_text())
-    assert p['model'] == 'crossing-priorities-v6' and p['complete'] and p['objective'] == objective
+    assert p['model'] == 'crossing-priorities-v7' and p['complete'] and p['objective'] == objective
     assert p['baseModel'] == base['model'] and p['osmTimestamp'] == base['osmTimestamp'] and p['bbox'] == base['bbox']
     assert p['limits'] == limits and abs(p['networkLength'] - base['networkLength']) < .02
     assert p['stopReason'] in ('all_candidates_ranked','plan_budget_reached','no_positive_candidate')
@@ -50,6 +68,7 @@ for objective in [0, *limits]:
                  if 1710045375 in f['properties']['approachNodes'] and f['properties']['way']==73583510]
         assert len(saban)==1 and saban[0]['approachKinds']==['shared_node'], 'Snapshot transverse footway regression at Saban'
         assert 73860193 in saban[0]['approachWays']
+        assert all(10783836563 not in f['properties']['approachNodes'] or f['properties']['way']!=396039910 for f in features)
     for f in features:
         x = f['properties']
         e = edges[x['edgeId']]

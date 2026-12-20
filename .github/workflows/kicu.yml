@@ -1,4 +1,4 @@
-name: КИЧҮ v6 fresh crossing analysis (shared pedestrian nodes)
+name: КИЧҮ v9 road graph and v7 crossing priorities
 on:
   push:
     branches: [main]
@@ -77,7 +77,7 @@ jobs:
           target = Path("publish/kicu/crossings.geojson")
           stamp = lambda p: datetime.fromisoformat(json.loads(p.read_text())["osmTimestamp"].replace("Z", "+00:00"))
           expected = [48.7235616,55.5569494,49.4521040,55.9538704]
-          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v8":
+          if json.loads(source.read_text()).get("model") != "crossing-route-graph-v9":
               raise ValueError("Incorrect crossing graph model")
           result = json.loads(source.read_text())
           features = result["features"]
@@ -91,15 +91,19 @@ jobs:
           expected_streets = {"улица Сабан", "Бакалейная улица"}
           names = {f["properties"]["name"] for f in features}
           observed = set()
+          access_only = set()
           for _, element in ET.iterparse("fresh.osm", events=("end",)):
               if element.tag == "way":
                   tags = {t.get("k"): t.get("v") for t in element.findall("tag")}
+                  if tags.get("highway") == "service" and tags.get("service") in {"parking_aisle","driveway","drive-through","emergency_access"}:
+                      access_only.add(int(element.attrib["id"]))
                   if tags.get("name") in expected_streets and tags.get("highway") in {"residential", "unclassified", "tertiary", "secondary", "primary"}:
                       observed.add(tags["name"])
                   element.clear()
               elif element.tag == "node":
                   element.clear()
           assert observed <= names, f"Missing regression streets: {observed - names}"
+          assert access_only.isdisjoint({w for f in features for w in f["properties"]["ways"]}), "Access-only service way leaked into graph"
 
           by_id = {f["properties"]["id"]: f["properties"] for f in features}
           # Conflict pairs must be symmetric, and no published route may
@@ -129,7 +133,7 @@ jobs:
               filename = "priorities.geojson" if objective == 0 else f"priorities-{objective}.geojson"
               path = Path(filename)
               p = json.loads(path.read_text())
-              assert p["model"] == "crossing-priorities-v6" and p["complete"] and p["objective"] == objective
+              assert p["model"] == "crossing-priorities-v7" and p["complete"] and p["objective"] == objective
               assert p["osmTimestamp"] == result["osmTimestamp"] and p["baseModel"] == result["model"]
               assert p["bbox"] == expected and p["limits"] == [150,200,250,300,400,500]
               assert isclose(p["networkLength"],result["networkLength"],abs_tol=.02)
@@ -153,10 +157,10 @@ jobs:
                   assert abs(previous-p["finalRed"][i]) < .03
               schedules.append(path)
           if target.exists() and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
-              assert json.loads(target.read_text()).get("model") == "crossing-route-graph-v8", "A newer snapshot must be recalculated with v8, not replaced by an older extract"
+              assert json.loads(target.read_text()).get("model") == "crossing-route-graph-v9", "A newer snapshot must be recalculated with v9, not replaced by an older extract"
               for path in schedules:
                   existing = json.loads(target.with_name(path.name).read_text())
-                  assert existing["model"] == "crossing-priorities-v6" and existing["baseModel"] == "crossing-route-graph-v8" and existing["complete"] and existing["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"], "Newer graph must have matching v6 priorities before publishing UI"
+                  assert existing["model"] == "crossing-priorities-v7" and existing["baseModel"] == "crossing-route-graph-v9" and existing["complete"] and existing["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"], "Newer graph must have matching v7 priorities before publishing UI"
               print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())

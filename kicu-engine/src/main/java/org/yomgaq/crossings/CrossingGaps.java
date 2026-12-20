@@ -18,7 +18,7 @@ public final class CrossingGaps {
     static final Set<String> MOTOR=Set.of("motorway","trunk","primary","secondary","tertiary","residential","unclassified","living_street","service","primary_link","secondary_link","tertiary_link","trunk_link","motorway_link");
     static final Set<String> PED=Set.of("footway","path","pedestrian","steps");
     static final double SNAP=3, DEDUP=5, SIDEWALK=20, STEP=10;
-    static final String GRAPH_MODEL="crossing-route-graph-v8";
+    static final String GRAPH_MODEL="crossing-route-graph-v9";
     // Conservative, auditable inference of a separately mapped sidewalk.
     static final double SW_STEP=5, SW_MIN_OFFSET=1.5, SW_MAX_OFFSET=20, SW_SIN=.5, SW_COMPETE=2;
     record SideEvidence(double length,double tagged,double taggedRun,double inferred,double inferredRun,
@@ -26,6 +26,11 @@ public final class CrossingGaps {
         static SideEvidence none(double length){return new SideEvidence(length,0,0,0,0,false,false,false,List.of());}
         boolean qualified(){return taggedQualified||inferredQualified;}
     }
+    // A service road can share a sidewalk with an already assessed, higher
+    // status street. Record the exclusion and its actual geometric evidence.
+    static final double SERVICE_SHARED_FRACTION=.60, SERVICE_SHARED_RUN=20;
+    static final Set<String> ACCESS_ONLY_SERVICE=Set.of("parking_aisle","driveway","drive-through","emergency_access");
+    record ServiceExclusion(String reason,double shared,double longest,List<Long> sidewalks,List<Long> mainRoads){}
     record P(double x,double y) {
         static P of(double lat,double lon){return new P((lon-MIN_LON)*X,(lat-MIN_LAT)*Y);}
         double lat(){return y/Y+MIN_LAT;} double lon(){return x/X+MIN_LON;}
@@ -35,7 +40,7 @@ public final class CrossingGaps {
     record V(long id,P p) {}
     static final class Way {
         long id; List<V> v=new ArrayList<>(); Map<String,String> tags=new HashMap<>(); double[] cum;
-        SideEvidence geometry;boolean continuedResidential;
+        SideEvidence geometry;boolean continuedResidential;ServiceExclusion serviceExclusion;
         Way(long id){this.id=id;}
         String tag(String k){return tags.getOrDefault(k,"");}
         String name(){return tag("name").strip();}
@@ -75,9 +80,14 @@ public final class CrossingGaps {
         }
         boolean major(){return major(false);}
         boolean major(boolean sameStreetContinuation){
+            return baseMajor(sameStreetContinuation)&&serviceExclusion==null&&!accessOnlyService();
+        }
+        boolean accessOnlyService(){return klass().equals("service")&&ACCESS_ONLY_SERVICE.contains(tag("service"));}
+        boolean baseMajor(boolean sameStreetContinuation){
             if(!publicMotorRoad())return false;
             // Keep the existing explicit access/direction exceptions, but also
             // include ordinary two-way residential streets with street evidence.
+            // Service-access and shared-corridor filtering is applied by major().
             boolean explicitlyRestricted=Set.of("no","private").contains(tag("foot"))||gradeOnly()||tag("expressway").equals("yes")||tag("dual_carriageway").equals("yes");
             return !SHARED_LOCAL.contains(klass())||one()||tag("junction").matches("roundabout|circular")||explicitlyRestricted||residentialStreet()||sameStreetContinuation&&residentialCandidate();
         }
@@ -265,12 +275,73 @@ public final class CrossingGaps {
         }
         return included;
     }
+    // Require longitudinal overlap of the SAME sidewalk at the SAME
+    // sampled location on both road axes. Merely being near a junction or
+    // having a major road somewhere nearby is insufficient.
+    static ServiceExclusion sharedServiceCorridor(Way w,Grid<Seg> feet,Grid<Seg> superior){
+        if(w.grade())return null;
+        double covered=0,run=0,longest=0;
+        Set<Long> sidewalks=new TreeSet<>(),mainRoads=new TreeSet<>();
+        for(int i=1;i<w.v.size();i++){
+            P a=w.v.get(i-1).p,b=w.v.get(i).p;double len=a.dist(b);if(len<1e-6)continue;
+            Set<Seg> nearby=feet.query(a,b,SW_MAX_OFFSET);
+            int n=Math.max(1,(int)Math.ceil(len/SW_STEP));double piece=len/n;
+            for(int j=0;j<n;j++){
+                P p=a.at(b,(j+.5)/n);boolean shared=false;
+                for(Seg f:nearby){
+                    if(!sameLevel(w,f.w)||sin(a,b,f.a,f.b)>SW_SIN)continue;
+                    double t=rawProjection(p,f.a,f.b);if(Double.isNaN(t)||t<0||t>1)continue;
+                    P q=f.a.at(f.b,t);double offset=p.dist(q);
+                    if(offset<SW_MIN_OFFSET||offset>SW_MAX_OFFSET)continue;
+                    for(Seg main:superior.query(q,q,SW_MAX_OFFSET)){
+                        if(!sameLevel(w,main.w)||sin(f.a,f.b,main.a,main.b)>SW_SIN||sin(a,b,main.a,main.b)>SW_SIN)continue;
+                        double u=rawProjection(q,main.a,main.b);if(Double.isNaN(u)||u<0||u>1)continue;
+                        double dist=q.dist(main.a.at(main.b,u));
+                        if(dist<SW_MIN_OFFSET||dist>SW_MAX_OFFSET)continue;
+                        // The same local footway segment is parallel to both
+                        // eligible road axes, within the normal sidewalk band.
+                        shared=true;sidewalks.add(f.w.id);mainRoads.add(main.w.id);
+                    }
+                }
+                if(shared){covered+=piece;run+=piece;longest=Math.max(longest,run);}else run=0;
+            }
+        }
+        double need=SERVICE_SHARED_FRACTION*w.len();
+        if(covered+1e-6<need||longest+1e-6<Math.min(SERVICE_SHARED_RUN,need))return null;
+        return new ServiceExclusion("shared_sidewalk_with_higher_road",covered,longest,List.copyOf(sidewalks),List.copyOf(mainRoads));
+    }
+    static void classifyServiceCorridors(Data d,Set<Way> residential){
+        Grid<Seg> feet=new Grid<>(),superior=new Grid<>();
+        for(Way w:d.ways){
+            w.serviceExclusion=null;
+            boolean foot=separateFootway(w),main=!w.klass().equals("service")&&!w.klass().equals("living_street")
+                &&!w.klass().endsWith("_link")&&!w.grade()&&w.baseMajor(residential.contains(w));
+            if(!foot&&!main)continue;
+            for(int i=1;i<w.v.size();i++){
+                P a=w.v.get(i-1).p,b=w.v.get(i).p;if(a.dist(b)<1e-6)continue;
+                Seg s=new Seg(w,a,b,i);if(foot)feet.add(s,a,b);if(main)superior.add(s,a,b);
+            }
+        }
+        for(Way w:d.ways)if(w.klass().equals("service")&&w.baseMajor(false)){
+            if(w.accessOnlyService())w.serviceExclusion=new ServiceExclusion("access_only_service",0,0,List.of(),List.of());
+            else w.serviceExclusion=sharedServiceCorridor(w,feet,superior);
+        }
+        if(d.ways.size()>10000)for(String reason:List.of("access_only_service","shared_sidewalk_with_higher_road")){
+            List<Way> excluded=d.ways.stream().filter(w->w.serviceExclusion!=null&&w.serviceExclusion.reason.equals(reason)).toList();
+            double metres=excluded.stream().flatMap(w->clip(w).stream()).mapToDouble(Way::len).sum();
+            System.out.printf(Locale.ROOT,"Service exclusions %s: %d source ways, %.2f m within box%n",reason,excluded.size(),metres);
+        }
+    }
     static List<Road> prepare(Data d) {
         Grid<Seg> feet=new Grid<>(), roadSegments=new Grid<>();Map<String,Set<String>> streetAt=new HashMap<>();
         Map<Long,List<Hit>> exact=new HashMap<>();List<Road> roads=new ArrayList<>();Map<Way,Road> rmap=new IdentityHashMap<>();
         classifyResidential(d);
         Set<Way> residential= residentialContinuations(d.ways);
         for(Way w:residential)w.continuedResidential=!w.residentialStreet();
+        classifyServiceCorridors(d,residential);
+        Set<Long> excludedServiceNodes=new HashSet<>();
+        for(Way w:d.ways)if(w.serviceExclusion!=null||w.accessOnlyService())
+            for(V v:w.v)if(v.id!=0)excludedServiceNodes.add(v.id);
         long inferred=d.ways.stream().filter(w->w.geometry!=null&&w.geometry.qualified()).count();
         if(d.ways.size()>10000)System.out.println("Residential longitudinal-sidewalk evidence: "+inferred+" source ways; "+residential.size()+" directly supported/continued named ways");
         for(Way w:d.ways){
@@ -285,6 +356,9 @@ public final class CrossingGaps {
         for(Crossing c:d.crossings){
             List<Hit> hits=exact.get(c.id);
             if(hits!=null&&!hits.isEmpty()){for(Hit h:hits)h.r.events.add(new Event(h.pos,"node",c.id));continue;}
+            // A crossing explicitly attached to a removed parking/frontage
+            // axis is not an unattached node on the neighbouring street.
+            if(excludedServiceNodes.contains(c.id))continue;
             // Unattached nodes: only nearest road(s) within 3 metres; no 20 m blanket projection.
             Map<Way,Hit> near=new IdentityHashMap<>();double best=SNAP+0.001;
             for(Seg seg:roadSegments.query(c.p,c.p,SNAP)){
@@ -806,7 +880,17 @@ public final class CrossingGaps {
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":"+q(GRAPH_MODEL)+",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":"+q(GRAPH_MODEL)+",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"serviceExclusions\":[");
+            boolean firstExclusion=true;
+            for(Way w:d.ways.stream().filter(w->w.serviceExclusion!=null).sorted(Comparator.comparingLong(w->w.id)).toList()){
+                double inBox=clip(w).stream().mapToDouble(Way::len).sum();if(inBox<.01)continue;
+                ServiceExclusion e=w.serviceExclusion;
+                if(!firstExclusion)out.write(",");firstExclusion=false;
+                out.write("{\"way\":"+w.id+",\"service\":"+q(w.tag("service"))+",\"reason\":"+q(e.reason)+",\"sourceWayLength\":"+fmt(w.len())+
+                    ",\"lengthInBox\":"+fmt(inBox)+",\"sharedMetres\":"+fmt(e.shared)+",\"longestSharedMetres\":"+fmt(e.longest)+
+                    ",\"sidewalkWays\":"+e.sidewalks+",\"higherRoadWays\":"+e.mainRoads+"}");
+            }
+            out.write("],\"features\":[");
             boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
                 out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+",\"oppositeEdges\":"+g.oppositeEdges);
                 if(g.sourceRoad!=null&&g.klass.equals("residential")){
@@ -1013,6 +1097,58 @@ public final class CrossingGaps {
         classifyResidential(new Data(List.of(geom,longWalk),List.of(),""));check(geom.major()&&geom.geometry.inferredQualified,"Long untagged parallel footway can qualify without mapped crossing");
         System.out.println("Residential v8: separate sidewalk, crossing corroboration, closest axis, private/grade/shared and unnamed regressions passed");
         Way service=testWay(85,"Drive","service",true,va,vb);service.tags.put("lanes","2");check(!service.major(),"Two-way service still treated as shared");
+        service.tags.put("oneway","yes");service.tags.put("service","parking_aisle");
+        check(!service.major(),"One-way parking aisle is not an assessed street");
+        // Model the same footway serving a local access road and a higher
+        // road, with the main road actually included in the graph.
+        Way frontage=testWay(870,"","service",true,new V(871,new P(8200,8200)),new V(872,new P(8300,8200)));
+        frontage.tags.put("oneway","yes");
+        Way sharedWalk=testWay(873,"","footway",false,new V(874,new P(8200,8205)),new V(875,new P(8300,8205)));
+        sharedWalk.tags.put("footway","sidewalk");
+        Way higher=testWay(876,"","tertiary",false,new V(877,new P(8200,8216)),new V(878,new P(8300,8216)));
+        Data sharedCorridor=new Data(List.of(frontage,sharedWalk,higher),List.of(),"");
+        List<Gap> sharedGraph=calculateGraph(sharedCorridor,true);
+        check(sharedGraph.size()==1&&sharedGraph.get(0).ways.contains(higher.id)&&frontage.serviceExclusion!=null
+            &&frontage.serviceExclusion.mainRoads.equals(List.of(higher.id)),"Exclude shared sidewalk frontage road, retain independent higher road");
+        Data independent=new Data(List.of(frontage,sharedWalk),List.of(),"");
+        check(calculateGraph(independent,true).stream().anyMatch(x->x.ways.contains(frontage.id))&&frontage.serviceExclusion==null,
+            "Keep independent service axis with no included parallel higher road");
+        higher.tags.put("layer","1");
+        check(calculateGraph(sharedCorridor,true).stream().anyMatch(x->x.ways.contains(frontage.id)),"Different-level higher road cannot duplicate a service sidewalk");
+        higher.tags.remove("layer");higher.tags.put("access","private");
+        check(calculateGraph(sharedCorridor,true).stream().anyMatch(x->x.ways.contains(frontage.id)),"Non-assessed private road cannot duplicate the service axis");
+        higher.tags.remove("access");
+        Way shortMain=testWay(879,"","tertiary",false,new V(880,new P(8240,8216)),new V(881,new P(8260,8216)));
+        check(calculateGraph(new Data(List.of(frontage,sharedWalk,shortMain),List.of(),""),true).stream().anyMatch(x->x.ways.contains(frontage.id)),
+           "A short local parallel overlap cannot remove the entire service way");
+        Way transverse=testWay(882,"","tertiary",false,new V(883,new P(8250,8180)),new V(884,new P(8250,8230)));
+        check(calculateGraph(new Data(List.of(frontage,sharedWalk,transverse),List.of(),""),true).stream().anyMatch(x->x.ways.contains(frontage.id)),
+            "Perpendicular nearby road does not share the longitudinal sidewalk");
+        // A real through pedestrian path crossing an excluded parking aisle
+        // should not be promoted to a missing crossing on the parking aisle.
+        Way lot=testWay(885,"","service",false,new V(886,new P(8250,8180)),new V(887,new P(8250,8205)),new V(888,new P(8250,8230)));
+        lot.tags.put("service","parking_aisle");lot.tags.put("oneway","yes");
+        Way lotPath=testWay(889,"","footway",false,sharedWalk.v.get(0),lot.v.get(1),sharedWalk.v.get(1));
+        Data lotData=new Data(List.of(lot,lotPath,higher),List.of(),"");
+        List<GEdge> lotEdges=calculateEdges(lotData,true);
+        check(lotEdges.stream().noneMatch(x->x.g.ways.contains(lot.id))
+            &&PriorityAnalysis.find(lotData,lotEdges).stream().noneMatch(x->x.base.g.ways.contains(lot.id)),
+            "Parking aisle is absent from graph and proposal queue");
+        Way nearbyMain=testWay(890,"","tertiary",false,new V(891,new P(8400,8400)),new V(892,new P(8500,8400)));
+        nearbyMain.tags.put("oneway","yes");
+        Way parkingParallel=testWay(893,"","service",false,new V(894,new P(8400,8410)),new V(895,new P(8500,8410)));
+        parkingParallel.tags.put("service","parking_aisle");parkingParallel.tags.put("oneway","yes");
+        Way transverseWalk=testWay(896,"","footway",false,new V(897,new P(8450,8395)),new V(898,new P(8450,8405)));
+        Data mainCrossing=new Data(List.of(nearbyMain,parkingParallel,transverseWalk),List.of(),"");
+        check(PriorityAnalysis.find(mainCrossing,calculateEdges(mainCrossing,true)).size()==1,
+            "Excluded parallel parking aisle does not masquerade as an opposing main carriageway");
+        V parkingCross=new V(899,new P(8450,8402));
+        Way nearParking=testWay(900,"","service",false,new V(901,new P(8400,8402)),parkingCross,new V(902,new P(8500,8402)));
+        nearParking.tags.put("service","parking_aisle");nearParking.tags.put("oneway","yes");
+        Data noSnap=new Data(List.of(nearbyMain,nearParking),List.of(new Crossing(parkingCross.id,parkingCross.p,Map.of())),"");
+        check(calculateGraph(noSnap,true).size()==1&&calculateGraph(noSnap,true).get(0).length>99.99,
+            "A crossing tagged on a removed service axis cannot snap to the adjacent main street");
+        System.out.println("Service v9: access-only and shared-sidewalk corridor regressions passed");
         Way unclassified=testWay(9,"","unclassified",false,va,vb);check(unclassified.major(),"Unnamed unclassified included");
         Way restricted=testWay(10,"","motorway",false,va,vb);restricted.tags.put("foot","no");check(restricted.major(),"Walking restriction is not a reason to drop road");
         Way boundary=testWay(11,"Boundary","primary",true,new V(301,new P(-30,100)),new V(302,new P(40,100)));
@@ -1060,7 +1196,7 @@ public final class CrossingGaps {
         // Endpoint look-back and ray tolerance are geometry-screening parameters,
         // not design standards or an assertion of feasibility.
         static final double LOOKBACK=5, MIN_TANGENT=2, MAX_RAY=25, MAX_SHIFT=8;
-        static final String MODEL="crossing-priorities-v6";
+        static final String MODEL="crossing-priorities-v7";
         record Approach(double at,double lateral,long way,long node,P point,double rayMetres,double angle,String kind,JunctionHit junction){}
         record Arm(Way way,P from,P to){}
         record Junction(double at,long node,long way,String highway,P from,P to){}
@@ -1271,7 +1407,7 @@ public final class CrossingGaps {
         static boolean singleAxis(Way road,P a,P b,P center,Grid<Seg> roads){
             // Do not estimate a full-width crossing on just one carriageway of a divided road.
             for(Seg s:roads.query(center,center,35)){
-                if(s.w.id==road.id||!sameLevel(road,s.w)||!s.w.one()||!road.one())continue;
+                if(s.w.id==road.id||s.w.accessOnlyService()||s.w.serviceExclusion!=null||!sameLevel(road,s.w)||!s.w.one()||!road.one())continue;
                 if(sin(a,b,s.a,s.b)>.35)continue;
                 Projection q=project(center,s.a,s.b);
                 if(q.distance>=4&&q.distance<=35&&q.t>0.02&&q.t<.98)return false;
