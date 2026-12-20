@@ -18,6 +18,14 @@ public final class CrossingGaps {
     static final Set<String> MOTOR=Set.of("motorway","trunk","primary","secondary","tertiary","residential","unclassified","living_street","service","primary_link","secondary_link","tertiary_link","trunk_link","motorway_link");
     static final Set<String> PED=Set.of("footway","path","pedestrian","steps");
     static final double SNAP=3, DEDUP=5, SIDEWALK=20, STEP=10;
+    static final String GRAPH_MODEL="crossing-route-graph-v8";
+    // Conservative, auditable inference of a separately mapped sidewalk.
+    static final double SW_STEP=5, SW_MIN_OFFSET=1.5, SW_MAX_OFFSET=20, SW_SIN=.5, SW_COMPETE=2;
+    record SideEvidence(double length,double tagged,double taggedRun,double inferred,double inferredRun,
+                        boolean crossing,boolean taggedQualified,boolean inferredQualified,List<Long> ways){
+        static SideEvidence none(double length){return new SideEvidence(length,0,0,0,0,false,false,false,List.of());}
+        boolean qualified(){return taggedQualified||inferredQualified;}
+    }
     record P(double x,double y) {
         static P of(double lat,double lon){return new P((lon-MIN_LON)*X,(lat-MIN_LAT)*Y);}
         double lat(){return y/Y+MIN_LAT;} double lon(){return x/X+MIN_LON;}
@@ -27,6 +35,7 @@ public final class CrossingGaps {
     record V(long id,P p) {}
     static final class Way {
         long id; List<V> v=new ArrayList<>(); Map<String,String> tags=new HashMap<>(); double[] cum;
+        SideEvidence geometry;boolean continuedResidential;
         Way(long id){this.id=id;}
         String tag(String k){return tags.getOrDefault(k,"");}
         String name(){return tag("name").strip();}
@@ -47,12 +56,22 @@ public final class CrossingGaps {
                 &&!tag("zone:traffic").contains("living_street")
                 &&!tag("maxspeed").matches("RU:living_street|[0-9]|1[0-9]|20");
         }
+        boolean urbanSpeed(){return List.of("maxspeed","maxspeed:forward","maxspeed:backward").stream()
+            .map(this::tag).anyMatch(s->s.matches("RU:urban|[3-9][0-9]|[1-9][0-9][0-9]"));}
+        List<String> residentialEvidence(){
+            List<String> evidence=new ArrayList<>();
+            if(!residentialCandidate())return evidence;
+            if(tag("lanes").matches("[2-9][0-9]*"))evidence.add("lanes");
+            if(side())evidence.add("sidewalk_tag");
+            if(urbanSpeed())evidence.add("urban_speed");
+            if(geometry!=null&&geometry.taggedQualified)evidence.add("sidewalk_geometry_tagged");
+            if(geometry!=null&&geometry.inferredQualified)evidence.add("sidewalk_geometry_inferred");
+            if(continuedResidential&&evidence.isEmpty())evidence.add("connected_street");
+            return evidence;
+        }
         boolean residentialStreet(){
             if(!residentialCandidate())return false;
-            // Ordinary public street evidence, rather than name alone.
-            return tag("lanes").matches("[2-9][0-9]*")||side()||
-                List.of("maxspeed","maxspeed:forward","maxspeed:backward").stream()
-                    .map(this::tag).anyMatch(s->s.matches("RU:urban|[3-9][0-9]|[1-9][0-9][0-9]"));
+            return tag("lanes").matches("[2-9][0-9]*")||side()||urbanSpeed()||geometry!=null&&geometry.qualified();
         }
         boolean major(){return major(false);}
         boolean major(boolean sameStreetContinuation){
@@ -155,11 +174,75 @@ public final class CrossingGaps {
         for(int i=1;i<w.v.size();i++){V a=w.v.get(i-1),b=w.v.get(i);double[] t=clipSegment(a.p,b.p);
             if(t==null){if(cur!=null){cur.init();out.add(cur);cur=null;}continue;}
             V u=t[0]<1e-10?a:new V(0,a.p.at(b.p,t[0]));V v=t[1]>1-1e-10?b:new V(0,a.p.at(b.p,t[1]));
-            if(cur==null||cur.v.get(cur.v.size()-1).p.dist(u.p)>1e-5){if(cur!=null){cur.init();out.add(cur);}cur=new Way(w.id);cur.tags.putAll(w.tags);cur.v.add(u);}
+            if(cur==null||cur.v.get(cur.v.size()-1).p.dist(u.p)>1e-5){if(cur!=null){cur.init();out.add(cur);}cur=new Way(w.id);cur.tags.putAll(w.tags);cur.geometry=w.geometry;cur.continuedResidential=w.continuedResidential;cur.v.add(u);}
             cur.v.add(v);
             if(t[1]<1-1e-10){cur.init();out.add(cur);cur=null;}
         }
         if(cur!=null){cur.init();out.add(cur);}return out;
+    }
+    static boolean separateFootway(Way w){
+        return w.foot()&&w.klass().equals("footway")&&!w.tag("area").equals("yes")&&!w.grade()&&!w.explicit()
+            &&w.tag("crossing").isEmpty()&&(w.tag("footway").isEmpty()||w.tag("footway").equals("sidewalk"));
+    }
+    // True projection onto a segment, not a clamped endpoint: this avoids
+    // inventing several metres of sidewalk past a short perpendicular branch.
+    static double rawProjection(P p,P a,P b){
+        double dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+        return den<1e-9?Double.NaN:((p.x-a.x)*dx+(p.y-a.y)*dy)/den;
+    }
+    static boolean belongsToRoad(Way w,Seg foot,P q,double offset,Grid<Seg> motor){
+        // Prefer the closest parallel public motor axis. A sidewalk along an
+        // adjacent road must not qualify this road merely through proximity.
+        for(Seg other:motor.query(q,q,SW_MAX_OFFSET)){
+            if(other.w.id==w.id||!sameLevel(w,other.w)||other.w.grade()||sin(foot.a,foot.b,other.a,other.b)>SW_SIN)continue;
+            double t=rawProjection(q,other.a,other.b);
+            if(!Double.isNaN(t)&&t>=0&&t<=1&&q.dist(other.a.at(other.b,t))+SW_COMPETE<offset)return false;
+        }
+        return true;
+    }
+    static SideEvidence longitudinalSidewalk(Way w,Grid<Seg> foot,Grid<Seg> motor,Set<Long> crossingNodes){
+        double length=w.len();
+        boolean crossing=w.v.stream().anyMatch(v->crossingNodes.contains(v.id));
+        if(!w.residentialCandidate()||w.grade()||w.tag("sidewalk").equals("no"))return SideEvidence.none(length);
+        double tagged=0,all=0,tagRun=0,allRun=0,maxTag=0,maxAll=0;
+        Set<Long> matched=new TreeSet<>();
+        for(int i=1;i<w.v.size();i++){
+            P a=w.v.get(i-1).p,b=w.v.get(i).p;double len=a.dist(b);if(len<1e-6)continue;
+            Set<Seg> nearby=foot.query(a,b,SW_MAX_OFFSET);int n=Math.max(1,(int)Math.ceil(len/SW_STEP));double piece=len/n;
+            for(int j=0;j<n;j++){
+                P p=a.at(b,(j+.5)/n);boolean explicit=false,any=false;
+                for(Seg f:nearby){
+                    if(!sameLevel(w,f.w)||sin(a,b,f.a,f.b)>SW_SIN)continue;
+                    double t=rawProjection(p,f.a,f.b);if(Double.isNaN(t)||t<0||t>1)continue;
+                    P q=f.a.at(f.b,t);double offset=p.dist(q);
+                    if(offset<SW_MIN_OFFSET||offset>SW_MAX_OFFSET||!belongsToRoad(w,f,q,offset,motor))continue;
+                    any=true;explicit|=f.w.tag("footway").equals("sidewalk");matched.add(f.w.id);
+                }
+                if(explicit){tagged+=piece;tagRun+=piece;maxTag=Math.max(maxTag,tagRun);}else tagRun=0;
+                if(any){all+=piece;allRun+=piece;maxAll=Math.max(maxAll,allRun);}else allRun=0;
+            }
+        }
+        double taggedNeed=Math.max(5,Math.min(20,.30*length));
+        boolean tq=tagged>=taggedNeed-1e-6&&maxTag>=taggedNeed-1e-6;
+        // An untagged footway is weaker evidence. Require a substantial section
+        // and either an actual crossing on this road or majority-long sidewalk geometry.
+        boolean iq=!tq&&all>=Math.max(25,.30*length)-1e-6&&maxAll>=25-1e-6
+            &&(crossing||all>=.60*length-1e-6&&maxAll>=30-1e-6);
+        return new SideEvidence(length,tagged,maxTag,all,maxAll,crossing,tq,iq,List.copyOf(matched));
+    }
+    static void classifyResidential(Data d){
+        Grid<Seg> feet=new Grid<>(),motor=new Grid<>();
+        for(Way w:d.ways){
+            w.geometry=null;w.continuedResidential=false;
+            boolean pedestrian=separateFootway(w),road=w.publicMotorRoad();
+            if(!pedestrian&&!road)continue;
+            for(int i=1;i<w.v.size();i++){
+                P a=w.v.get(i-1).p,b=w.v.get(i).p;if(a.dist(b)<1e-6)continue;
+                Seg seg=new Seg(w,a,b,i);if(pedestrian)feet.add(seg,a,b);if(road)motor.add(seg,a,b);
+            }
+        }
+        Set<Long> crossings=new HashSet<>();for(Crossing c:d.crossings)crossings.add(c.id);
+        for(Way w:d.ways)if(w.residentialCandidate())w.geometry=longitudinalSidewalk(w,feet,motor,crossings);
     }
     // OSM sometimes changes lane/speed/sidewalk tags mid-street. Propagate
     // qualifying evidence only along topologically connected residential ways
@@ -185,7 +268,11 @@ public final class CrossingGaps {
     static List<Road> prepare(Data d) {
         Grid<Seg> feet=new Grid<>(), roadSegments=new Grid<>();Map<String,Set<String>> streetAt=new HashMap<>();
         Map<Long,List<Hit>> exact=new HashMap<>();List<Road> roads=new ArrayList<>();Map<Way,Road> rmap=new IdentityHashMap<>();
+        classifyResidential(d);
         Set<Way> residential= residentialContinuations(d.ways);
+        for(Way w:residential)w.continuedResidential=!w.residentialStreet();
+        long inferred=d.ways.stream().filter(w->w.geometry!=null&&w.geometry.qualified()).count();
+        if(d.ways.size()>10000)System.out.println("Residential longitudinal-sidewalk evidence: "+inferred+" source ways; "+residential.size()+" directly supported/continued named ways");
         for(Way w:d.ways){
             if(MOTOR.contains(w.klass()))for(V v:w.v)streetAt.computeIfAbsent(vertex(v),k->new HashSet<>()).add(w.name().isEmpty()?"#"+w.id:w.name());
             if(w.foot())for(int i=1;i<w.v.size();i++)feet.add(new Seg(w,w.v.get(i-1).p,w.v.get(i).p,i),w.v.get(i-1).p,w.v.get(i).p);
@@ -719,9 +806,15 @@ public final class CrossingGaps {
     static String coord(P p){return String.format(Locale.ROOT,"[%.7f,%.7f]",p.lon(),p.lat());}
     static void output(Data d,List<Gap> gaps,Path path) throws IOException{
         try(BufferedWriter out=Files.newBufferedWriter(path,StandardCharsets.UTF_8)){
-            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":\"crossing-route-graph-v7\",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
+            out.write("{\"type\":\"FeatureCollection\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"ways\":"+d.ways.size()+",\"crossingNodes\":"+d.crossings.size()+",\"model\":"+q(GRAPH_MODEL)+",\"networkLength\":"+fmt(gaps.stream().mapToDouble(g->g.length).sum())+",\"features\":[");
             boolean first=true;for(Gap g:gaps){if(g.length<0.01)continue;if(!first)out.write(",");first=false;
-                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+",\"oppositeEdges\":"+g.oppositeEdges+"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+                out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+g.id+",\"component\":"+g.component+",\"group\":"+g.group+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"length\":"+fmt(g.length)+",\"routeLength\":"+fmt(g.routeLength)+",\"routeId\":"+(g.route==null?0:g.route.id)+",\"searchLimited\":"+g.searchLimited+",\"fromKind\":"+q(g.fromKind==null?"":g.fromKind)+",\"toKind\":"+q(g.toKind==null?"":g.toKind)+",\"sidewalk\":"+fmt(g.side*100)+",\"begin\":"+q(g.begin)+",\"end\":"+q(g.end)+",\"closed\":"+g.closed()+",\"priority\":"+g.priority()+",\"edge\":"+g.boundary+",\"roundabout\":"+g.roundabout+",\"gradeOnly\":"+g.gradeOnly+",\"junctions\":"+g.junctions+",\"ways\":"+g.ways+",\"oppositeEdges\":"+g.oppositeEdges);
+                if(g.sourceRoad!=null&&g.klass.equals("residential")){
+                    Way w=g.sourceRoad.w;SideEvidence ev=w.geometry;
+                    out.write(",\"residentialEvidence\":["+String.join(",",w.residentialEvidence().stream().map(CrossingGaps::q).toList())+"]");
+                    if(ev!=null&&ev.qualified())out.write(",\"longitudinalSidewalk\":{\"sourceWayLength\":"+fmt(ev.length)+",\"taggedMetres\":"+fmt(ev.tagged)+",\"taggedLongest\":"+fmt(ev.taggedRun)+",\"supportedMetres\":"+fmt(ev.inferred)+",\"longest\":"+fmt(ev.inferredRun)+",\"crossingCorroboration\":"+ev.crossing+",\"ways\":"+ev.ways+"}");
+                }
+                out.write("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
                 for(int i=0;i<g.line.size();i++){if(i>0)out.write(",");out.write(coord(g.line.get(i)));}out.write("]}}");
             }out.write("],\"routes\":[");Set<Integer> emitted=new HashSet<>();boolean firstRoute=true;
             for(Gap g:gaps)if(g.route!=null&&emitted.add(g.route.id)){Route r=g.route;if(!firstRoute)out.write(",");firstRoute=false;out.write("{\"id\":"+r.id+",\"length\":"+fmt(r.length)+",\"begin\":"+q(r.begin)+",\"end\":"+q(r.end)+",\"sameCrossing\":"+r.sameCrossing+",\"beginOsmId\":"+r.beginOsmId+",\"endOsmId\":"+r.endOsmId+",\"edgeIds\":"+Arrays.toString(r.edges)+"}");}
@@ -894,6 +987,31 @@ public final class CrossingGaps {
         check(additions.contains(local)&&additions.contains(continuation)&&!additions.contains(other)&&!additions.contains(isolated)&&!additions.contains(shared),"Propagate ordinary street evidence along the connected same named street only");
         List<Gap> residentialGraph=calculateGraph(new Data(List.of(local,continuation,other,isolated,shared),List.of(ca,cc),""),true);
         check(residentialGraph.size()==2&&residentialGraph.stream().allMatch(x->Math.abs(x.routeLength-650)<.01),"Include the full two-way residential chain");
+        // Residential geometry selection is independent of street names.
+        V ga=new V(850,new P(8000,8000)),gb=new V(851,new P(8100,8000));
+        Way geom=testWay(852,"","residential",false,ga,gb);
+        Way walkway=testWay(853,"","footway",false,new V(854,new P(8000,8008)),new V(855,new P(8045,8008)));
+        Crossing cross=new Crossing(ga.id,ga.p,Map.of("highway","crossing"));
+        Data weak=new Data(List.of(geom,walkway),List.of(),"");
+        classifyResidential(weak);check(!geom.major(),"Untagged partial footway without corroboration is not enough");
+        Data corroborated=new Data(List.of(geom,walkway),List.of(cross),"");
+        classifyResidential(corroborated);check(geom.major()&&geom.geometry.inferredQualified&&!geom.geometry.taggedQualified,"Longitudinal footway plus actual crossing qualifies unnamed residential");
+        check(calculateGraph(corroborated,true).stream().anyMatch(x->x.ways.contains(geom.id)),"Geometrically supported unnamed residential reaches the graph");
+        walkway.tags.put("footway","sidewalk");classifyResidential(weak);
+        check(geom.major()&&geom.geometry.taggedQualified&&!geom.geometry.inferredQualified,"Separate tagged sidewalk qualifies without crossing");
+        geom.tags.put("sidewalk","no");classifyResidential(weak);check(!geom.major(),"Explicit sidewalk=no blocks geometric inference");geom.tags.remove("sidewalk");
+        geom.tags.put("maxspeed","20");classifyResidential(weak);check(!geom.major(),"Explicit low-speed shared street stays excluded");geom.tags.remove("maxspeed");
+        walkway.tags.put("access","private");classifyResidential(weak);check(!geom.major(),"Private footway is not evidence");walkway.tags.remove("access");
+        walkway.tags.put("area","yes");classifyResidential(weak);check(!geom.major(),"Footway area perimeter is not a sidewalk centerline");walkway.tags.remove("area");
+        walkway.tags.put("layer","1");classifyResidential(weak);check(!geom.major(),"Different-level footway does not qualify road");walkway.tags.remove("layer");
+        Way closer=testWay(856,"Other","service",false,new V(857,new P(8000,8006)),new V(858,new P(8100,8006)));
+        classifyResidential(new Data(List.of(geom,walkway,closer),List.of(),""));check(!geom.major(),"Sidewalk belonging to nearer parallel road does not qualify target");
+        Way acrossWalk=testWay(859,"","footway",false,new V(860,new P(8050,7990)),new V(861,new P(8050,8010)));
+        acrossWalk.tags.put("footway","sidewalk");classifyResidential(new Data(List.of(geom,acrossWalk),List.of(cross),""));
+        check(!geom.major(),"Perpendicular footway or crossing is not longitudinal sidewalk evidence");
+        Way longWalk=testWay(862,"","footway",false,new V(863,new P(8000,8008)),new V(864,new P(8080,8008)));
+        classifyResidential(new Data(List.of(geom,longWalk),List.of(),""));check(geom.major()&&geom.geometry.inferredQualified,"Long untagged parallel footway can qualify without mapped crossing");
+        System.out.println("Residential v8: separate sidewalk, crossing corroboration, closest axis, private/grade/shared and unnamed regressions passed");
         Way service=testWay(85,"Drive","service",true,va,vb);service.tags.put("lanes","2");check(!service.major(),"Two-way service still treated as shared");
         Way unclassified=testWay(9,"","unclassified",false,va,vb);check(unclassified.major(),"Unnamed unclassified included");
         Way restricted=testWay(10,"","motorway",false,va,vb);restricted.tags.put("foot","no");check(restricted.major(),"Walking restriction is not a reason to drop road");
@@ -1401,7 +1519,7 @@ public final class CrossingGaps {
         static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective)throws IOException{
             Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
             try(BufferedWriter out=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){
-                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":\"crossing-route-graph-v7\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
+                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":"+q(GRAPH_MODEL)+",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
                 boolean first=true;for(Candidate c:candidates){
                     if(!first)out.write(",");first=false;Gap g=c.base.g;
                     out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");

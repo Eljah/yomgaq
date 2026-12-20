@@ -7,6 +7,27 @@ from pathlib import Path
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 base = json.loads((folder / 'crossings.geojson').read_text())
 edges = {f['properties']['id']: f['properties'] for f in base['features']}
+assert base['model'] == 'crossing-route-graph-v8'
+for e in edges.values():
+    if e['class'] != 'residential':
+        continue
+    evidence = e['residentialEvidence']
+    assert isinstance(evidence, list)
+    sw = e.get('longitudinalSidewalk')
+    if sw is None:
+        assert not {'sidewalk_geometry_tagged','sidewalk_geometry_inferred'}.intersection(evidence)
+        continue
+    length, tagged, tagged_run, supported, run = [sw[k] for k in ('sourceWayLength','taggedMetres','taggedLongest','supportedMetres','longest')]
+    assert length > 0 and 0 <= tagged_run <= tagged + .02 <= supported + .04 <= length + .06
+    assert 0 <= run <= supported + .02
+    assert sw['ways'] and all(w > 0 for w in sw['ways'])
+    if 'sidewalk_geometry_tagged' in evidence:
+        threshold = max(5,min(20,.30*length))
+        assert min(tagged,tagged_run) >= threshold-.03
+    else:
+        assert 'sidewalk_geometry_inferred' in evidence
+        assert supported >= max(25,.30*length)-.03 and run>=25-.03
+        assert sw['crossingCorroboration'] or (supported>=.60*length-.03 and run>=30-.03)
 limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
