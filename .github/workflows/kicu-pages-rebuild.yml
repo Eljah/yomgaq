@@ -1,4 +1,4 @@
-name: КИЧҮ verify v8 graph and request Pages rebuild
+name: КИЧҮ verify v4 interval-pressure priorities and request Pages rebuild
 on:
   workflow_dispatch:
   push:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   rebuild:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,7 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Verify Java residential geometry and candidate screening
+      - name: Verify Java residential geometry, candidate screening and bilateral pressure
         run: |
           mvn -B -ntp -f kicu-engine/pom.xml package
           java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
@@ -37,7 +37,7 @@ jobs:
           ref: gh-pages
           path: published
           sparse-checkout: kicu
-      - name: Validate published v8 graph evidence and all seven sequences
+      - name: Validate published v8 graph and all seven v4 sequences
         run: python3 kicu-engine/test/validate-priorities.py published/kicu
       - name: Request GitHub Pages rebuild from committed gh-pages
         env:
