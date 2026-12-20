@@ -26,8 +26,20 @@ jobs:
           java-version: '17'
       - name: Verify Java residential geometry, candidate screening and bilateral pressure
         run: |
-          mvn -B -ntp -f kicu-engine/pom.xml package
-          java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
+          set -o pipefail
+          if mvn -B -ntp -f kicu-engine/pom.xml package 2>&1 | tee /tmp/kicu-maven.log; then
+            java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
+          elif grep -q 'status code: 429' /tmp/kicu-maven.log; then
+            # The dependency-free generator can be smoke-tested with the JDK
+            # when an external Maven Central rate limit blocks the Maven build.
+            # The actual project build and fresh-data workflow remain Maven.
+            echo "::warning::Maven Central rate limited; verifying Java 17 source directly"
+            mkdir -p /tmp/kicu-classes
+            javac --release 17 -d /tmp/kicu-classes kicu-engine/src/main/java/org/yomgaq/crossings/CrossingGaps.java
+            java -cp /tmp/kicu-classes org.yomgaq.crossings.CrossingGaps --self-test
+          else
+            exit 1
+          fi
       - name: Verify methodology screens and candidate audit
         run: |
           node --check kicu-engine/site/methods.js
