@@ -1,4 +1,4 @@
-name: КИЧҮ fresh crossing analysis
+name: КИЧҮ v6 fresh crossing analysis (shared pedestrian nodes)
 on:
   push:
     branches: [main]
