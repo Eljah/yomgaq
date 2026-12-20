@@ -28,7 +28,7 @@ for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru',
  assert.equal(document.documentElement.lang,lang);
  assert.equal(els.tabs.children.length,3);
  assert.ok(els.article.children.filter(e=>e.tagName==='h2').length>=5);
- if(page==='priorities'){assert.match(els.article.textContent,/1112\.38/);assert.match(els.audit.textContent,/#29/);assert.match(els.audit.textContent,/116[.,]52/);assert.match(els.audit.textContent,/1667680807/);assert.match(els.audit.textContent,/295856386/);if(weighted)assert.match(els.audit.textContent,/apt-eq|фатир-экв|кв.-экв/);}
+ if(page==='priorities'){assert.ok(els.article.children.some(e=>e.id==='length-priorities'));assert.ok(els.article.children.some(e=>e.id==='apartment-demand'));assert.ok(els.article.children.some(e=>e.id==='comparison'));assert.ok(!els.article.children.some(e=>e.id==='example'||e.id==='serov'));assert.match(els.article.textContent,/675/);assert.match(els.article.textContent,/337[.,]5/);assert.match(els.article.textContent,/684[.,]5/);assert.match(els.article.textContent,/29[.,]75/);assert.match(els.article.textContent,/ρ · P/);assert.doesNotMatch(els.article.textContent,/1112\.38|11173609406|597187435/);assert.match(els.audit.textContent,/#29/);assert.match(els.audit.textContent,/116[.,]52/);assert.match(els.audit.textContent,/1667680807/);assert.match(els.audit.textContent,/295856386/);if(weighted)assert.match(els.audit.textContent,/apt-eq|фатир-экв|кв.-экв/);}
 }
 const mapSource=read('map.js');
 const filter=mapSource.match(/function visiblePriority\(f,limit,idx\)\{[\s\S]*?\n\}/)[0];
