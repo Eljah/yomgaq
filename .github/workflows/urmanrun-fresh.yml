@@ -1,0 +1,88 @@
+name: UrmanRun — Lebyazhye on current YOMGAQ graph
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/java/org/yomgaq/urmanrun/**'
+      - 'urmanrun/**'
+      - '.github/workflows/urmanrun-fresh.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: urmanrun-refresh
+  cancel-in-progress: true
+jobs:
+  calculate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Java and validate UI
+        run: |
+          mvn -B -ntp package
+          node --check urmanrun/site/fresh.js
+      - name: Download same latest regional source and bbox as YOMGAQ KICU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          curl -fL --retry 2 --max-time 600 -o region.osm.pbf https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf
+          STAMP="$(osmium fileinfo -g header.option.osmosis_replication_timestamp region.osm.pbf)"
+          test -n "$STAMP"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf
+      - name: Calculate three scenarios, 1–10 km
+        run: |
+          mkdir -p build/fresh
+          java -Xmx5g -cp target/yomgaq.jar org.yomgaq.urmanrun.LebyazhyeRun kazan.osm.pbf urmanrun/forest.geojson examples/kazan/codificator-geo.json build/fresh "$STAMP" "$GITHUB_SHA"
+          cp urmanrun/forest.geojson build/fresh/
+          sha256sum kazan.osm.pbf examples/kazan/codificator-geo.json urmanrun/forest.geojson > build/fresh/input-sha256.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('build/fresh')
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['codificatorMatched']>0 and m['tunnelEdges']>0
+          assert m['oldConnectorLengthM']>0 and m['attachedHomes']>0
+          for mode in ['now','old','none']:
+              s=m['scenarios'][mode]
+              assert s['weight'][-1]>0 and s['edges']>0
+              d=json.loads((p/(mode+'.json')).read_text())
+              assert len(d['entries'])==s['entrances']
+              assert len(d['edges'])==s['edges']
+              assert all(len(e)==15 for e in d['edges'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urmanrun-reproducible-snapshot
+          path: |
+            kazan.osm.pbf
+            build/fresh/
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: publish
+          sparse-checkout: UrmanRun
+      - name: Publish validated UrmanRun only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -f publish/UrmanRun/index.html
+          if [ ! -f publish/UrmanRun/legacy.html ]; then cp publish/UrmanRun/index.html publish/UrmanRun/legacy.html; fi
+          cp urmanrun/site/* publish/UrmanRun/
+          mkdir -p publish/UrmanRun/fresh
+          cp build/fresh/* publish/UrmanRun/fresh/
+          cd publish
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add UrmanRun
+          git diff --cached --quiet && exit 0
+          git commit -m "UrmanRun: fresh YOMGAQ WALK results for three rail scenarios"
+          git pull --rebase origin gh-pages
+          git push origin HEAD:gh-pages
+          gh api --method POST repos/"$GITHUB_REPOSITORY"/pages/builds || echo "Pages build API unavailable; check branch publication"
