@@ -36,9 +36,10 @@ jobs:
           JAR=kicu-engine/target/crossing-gaps-1.0.0.jar
           sudo apt-get update -qq
           sudo apt-get install -y osmium-tool
-          APARTMENT_REF=2597391c2a88296e1ee20adff4b70de931877722
-          curl --fail --location --retry 3 --max-time 180 --output codificator-geo.json "https://raw.githubusercontent.com/Eljah/kazan-parking-etl-http/$APARTMENT_REF/osm-cache-big/codificator-geo.json"
-          test "$(git hash-object codificator-geo.json)" = 55660c485c17e383ddec509666791e5b4be12b20
+          python3 kicu-engine/tools/apartment_input.py verify
+          APARTMENT_REF="$(python3 -c 'import json; print(json.load(open("kicu-engine/data/apartment-source.json"))["upstream"]["ref"])')"
+          APARTMENT_FILE=kicu-engine/data/apartment-input.json
+          cp kicu-engine/data/apartment-source.json apartment-source.json
           pbf_refresh() {
             rm -f region.osm.pbf kazan.osm.pbf fresh.osm crossings.geojson priorities*.geojson apartment-weights.geojson
             curl --fail --location --retry 1 --max-time 600 --output region.osm.pbf "$1" || return 1
@@ -47,12 +48,12 @@ jobs:
             echo "PBF OSM snapshot: $STAMP"
             osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf || return 1
             osmium tags-filter kazan.osm.pbf w/highway n/highway=crossing n/entrance -o fresh.osm || return 1
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP" --priorities=priorities.geojson --budget=200 --priority-scenarios --apartments=codificator-geo.json "--apartment-source-ref=$APARTMENT_REF"
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson "--snapshot-time=$STAMP" --priorities=priorities.geojson --budget=200 --priority-scenarios "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF"
           }
           if pbf_refresh https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf; then
             echo "Fresh OSM France Tatarstan extract"
           elif java -Xmx5g -jar "$JAR" --download fresh.osm; then
-            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson --priorities=priorities.geojson --budget=200 --priority-scenarios --apartments=codificator-geo.json "--apartment-source-ref=$APARTMENT_REF"
+            java -Xmx5g -jar "$JAR" fresh.osm crossings.geojson --priorities=priorities.geojson --budget=200 --priority-scenarios "--apartments=$APARTMENT_FILE" "--apartment-source-ref=$APARTMENT_REF"
           else
             echo "Fresh Kazan extract unavailable; preserve published result" >&2
             exit 1
@@ -68,6 +69,7 @@ jobs:
             crossings.geojson
             priorities*.geojson
             apartment-weights.geojson
+            apartment-source.json
       - uses: actions/checkout@v4
         with:
           ref: gh-pages
@@ -176,6 +178,7 @@ jobs:
               schedules.append(path)
           weighted = [Path("priorities-apartments"+(f"-{x}" if x else "")+".geojson") for x in [0,150,200,250,300,400,500]]
           weights = Path("apartment-weights.geojson")
+          provenance = Path("apartment-source.json")
           schedules.extend(weighted)
           if target.exists() and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
               assert json.loads(target.read_text()).get("model") == "crossing-route-graph-v10", "A newer snapshot must be recalculated with v10, not replaced by an older extract"
@@ -185,10 +188,11 @@ jobs:
               existing_weights = json.loads(target.with_name(weights.name).read_text())
               assert existing_weights["weightSourceBlob"] == json.loads(weights.read_text())["weightSourceBlob"]
               assert existing_weights["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"]
+              assert json.loads(target.with_name(provenance.name).read_text()) == json.loads(provenance.read_text())
               print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
-              for path in [*schedules, weights]:
+              for path in [*schedules, weights, provenance]:
                   target.with_name(path.name).write_bytes(path.read_bytes())
           PY
           cp kicu-engine/site/index.html publish/kicu/index.html
@@ -196,7 +200,7 @@ jobs:
           cp kicu-engine/site/method-*.html kicu-engine/site/methods.js kicu-engine/site/methods.css publish/kicu/
           git -C publish config user.name 'github-actions[bot]'
           git -C publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C publish add kicu/apartment-weights.geojson kicu/crossings.geojson kicu/index.html kicu/map.js kicu/method-*.html kicu/methods.js kicu/methods.css
+          git -C publish add kicu/apartment-source.json kicu/apartment-weights.geojson kicu/crossings.geojson kicu/index.html kicu/map.js kicu/method-*.html kicu/methods.js kicu/methods.css
           for file in publish/kicu/priorities*.geojson; do
             if [ -f "$file" ]; then git -C publish add "${file#publish/}"; fi
           done

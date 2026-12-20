@@ -3,6 +3,7 @@ import collections
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -16,18 +17,20 @@ edges = {f['properties']['id']:f['properties'] for f in base['features']}
 weights = {int(k):v for k,v in houses['edgeWeights'].items()}
 assert houses['model']=='apartment-access-v1' and houses['baseModel']==base['model']
 assert houses['osmTimestamp']==base['osmTimestamp'] and abs(houses['networkLength']-base['networkLength'])<.02
-assert houses['weightSourceRef']=='2597391c2a88296e1ee20adff4b70de931877722'
-assert houses['weightSourceBlob']=='55660c485c17e383ddec509666791e5b4be12b20'
-assert houses['weightSourceSha256']=='2e907fc077d4d763932e1f673c29d0d02526de52ca68f3a75fe2f9a3719beb17'
-assert houses['knownFlats']==499999 and houses['unknownFlatsRecords']==324 and houses['sourceRecords']==5464
+manifest = json.loads((Path(__file__).resolve().parent.parent / 'data' / 'apartment-source.json').read_text())
+assert houses['weightSourceRef']==manifest['upstream']['ref']
+assert houses['weightSourceBlob']==manifest['input']['gitBlob']
+assert houses['weightSourceSha256']==manifest['input']['sha256']
+assert houses['knownFlats']==manifest['input']['knownFlats'] and houses['unknownFlatsRecords']==manifest['input']['unknownRecords'] and houses['sourceRecords']==manifest['input']['records']
 assert set(weights)<=set(edges) and all(v>0 for v in weights.values())
 acc = collections.defaultdict(float)
 addresses = set()
 known = 0
 for f in houses['features']:
     p=f['properties']
-    assert p['address'] not in addresses
-    addresses.add(p['address'])
+    assert 'address' not in p and 'parcelCadastral' not in p
+    assert re.fullmatch(r'KZN-\d{5}',p['buildingId']) and p['buildingId'] not in addresses
+    addresses.add(p['buildingId'])
     assert 0<=p['assignedWeight']<=p['flats']+.00001
     known+=p['flats']
     assert abs(sum(a['weight'] for a in p['accesses'])-p['assignedWeight'])<.0001

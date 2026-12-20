@@ -1,0 +1,20 @@
+{
+  "schema": "kicu-apartment-input-v1",
+  "upstream": {
+    "repository": "Eljah/kazan-parking-etl-http",
+    "ref": "2597391c2a88296e1ee20adff4b70de931877722",
+    "path": "osm-cache-big/codificator-geo.json",
+    "gitBlob": "55660c485c17e383ddec509666791e5b4be12b20",
+    "sha256": "2e907fc077d4d763932e1f673c29d0d02526de52ca68f3a75fe2f9a3719beb17"
+  },
+  "input": {
+    "file": "apartment-input.json",
+    "gitBlob": "fe75f6a92fc96c6234de862a2e15924852003d69",
+    "sha256": "171fb309b7c845e57db31dda10a9fa49311b6b3d867092bffdcf2972f6650a13",
+    "records": 5464,
+    "knownRecords": 5140,
+    "unknownRecords": 324,
+    "knownFlats": 499999
+  },
+  "projection": "Only positive apartment counts, geocodes and building geometry used by the calculation. Stable row ordinal identifiers replace actual address strings; rows with unknown/zero counts are represented by a null count. No parcel cadastral identifiers or source addresses are retained."
+}

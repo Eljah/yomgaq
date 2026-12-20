@@ -120,18 +120,31 @@ Final v10 geometry regression on the identical 2026-12-19 snapshot: 379 excluded
 ## Apartment-weighted crossing priorities (optional, parallel to length-based analysis)
 
 The road graph and all seven existing length-based priority sequences are preserved.
-The additional sequences use public building apartment counts from
+The additional sequences use building apartment counts extracted from
 `Eljah/kazan-parking-etl-http@2597391c2a88296e1ee20adff4b70de931877722/osm-cache-big/codificator-geo.json`
 (Git blob `55660c485c17e383ddec509666791e5b4be12b20`).
-For reproducibility the workflow downloads this pinned source and checks its blob
-hash. OSM extraction must include highway ways, crossing nodes and entrance nodes.
+The upstream repository is private, so an unauthenticated raw GitHub download is
+not possible. The workflow uses the pinned, minimal calculation input
+`data/apartment-input.json` instead. It retains apartment counts, necessary
+geocodes and exact geometry strings; anonymous ordinal building identifiers
+replace source addresses. Unknown-count rows contain only a null count. No
+cadastral identifiers or source address strings are copied. Both upstream and
+derived input hashes, counts, and provenance are recorded in
+`data/apartment-source.json`. The CI verifies the derived input before calculation.
+The source hashes in the calculated GeoJSON identify the actual derived input,
+while the provenance file records its original private source. To refresh the
+input from a locally accessible newer source, run
+`python3 tools/apartment_input.py prepare /path/to/codificator-geo.json --ref NEW_COMMIT_SHA`
+and commit the two new data files. Publication also includes the provenance
+manifest. OSM extraction must include highway ways, crossing nodes and entrance
+nodes.
 
 Run the usual Maven-built JAR with the extra options:
 
 ```sh
 java -Xmx5g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson \
   --priorities=priorities.geojson --priority-scenarios --budget=200 \
-  --apartments=codificator-geo.json \
+  --apartments=data/apartment-input.json \
   --apartment-source-ref=2597391c2a88296e1ee20adff4b70de931877722
 ```
 

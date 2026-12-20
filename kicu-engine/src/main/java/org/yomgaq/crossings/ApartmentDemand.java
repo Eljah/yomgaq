@@ -31,11 +31,11 @@ final class ApartmentDemand {
     record Connection(P origin,P snap,WNode via,double connector,double cost,long pedestrianWay){}
     record Access(long entranceId,double weight,String evidence,Anchor anchor,double metres,double connector,long pedestrianWay,List<P> path){}
     static final class House {
-        final String address; final double flats; final P center; final String rawGeometry; final List<List<P>> rings;
+        final String buildingId; final double flats; final P center; final String rawGeometry; final List<List<P>> rings;
         final String geometryType; String status="pending"; final List<Access> accesses=new ArrayList<>();
         int knownEntrances;
-        House(String address,double flats,P center,String rawGeometry,String geometryType,List<List<P>> rings){
-            this.address=address;this.flats=flats;this.center=center;this.rawGeometry=rawGeometry;this.geometryType=geometryType;this.rings=rings;
+        House(String buildingId,double flats,P center,String rawGeometry,String geometryType,List<List<P>> rings){
+            this.buildingId=buildingId;this.flats=flats;this.center=center;this.rawGeometry=rawGeometry;this.geometryType=geometryType;this.rings=rings;
         }
         double assigned(){return accesses.stream().mapToDouble(Access::weight).sum();}
     }
@@ -103,18 +103,21 @@ final class ApartmentDemand {
     }
     static double number(Object o){return o instanceof Number n?n.doubleValue():Double.NaN;}
     static String string(Object o){return o instanceof String s?s:"";}
+    // The public calculation input uses anonymous IDs. Legacy test/raw input
+    // may use addresses internally for uniqueness, but never exports them.
+    static String sourceId(Map<?,?> m){String id=string(m.get("buildingId"));return id.isBlank()?string(m.get("address")):id;}
     static List<?> list(Object o){return o instanceof List<?> a?a:List.of();}
     static P geoPoint(Object o){List<?> a=list(o);if(a.size()<2)return null;double lon=number(a.get(0)),lat=number(a.get(1));return Double.isFinite(lon)&&Double.isFinite(lat)?P.of(lat,lon):null;}
     static List<P> ring(Object o){List<P> out=new ArrayList<>();for(Object p:list(o)){P q=geoPoint(p);if(q!=null)out.add(q);}return out;}
     static boolean inside(P p){return p.lat()>=MIN_LAT&&p.lat()<=MAX_LAT&&p.lon()>=MIN_LON&&p.lon()<=MAX_LON;}
-    static House house(Map<?,?> m,double flats,P center){
+    static House house(Map<?,?> m,double flats,P center,String buildingId){
         String raw=string(m.get("houseGeomGeoJson"));String type="";List<List<P>> rings=new ArrayList<>();
         try{Object decoded=Json.parse(raw);if(decoded instanceof Map<?,?> geo){type=string(geo.get("type"));Object cs=geo.get("coordinates");
             if(type.equals("Polygon")){List<?> a=list(cs);if(!a.isEmpty())rings.add(ring(a.get(0)));}
             else if(type.equals("MultiPolygon"))for(Object poly:list(cs)){List<?> a=list(poly);if(!a.isEmpty())rings.add(ring(a.get(0)));}
             else if(type.equals("Point")){P p=geoPoint(cs);if(p!=null)rings.add(List.of(p));}
         }}catch(RuntimeException ignored){}
-        return new House(string(m.get("address")),flats,center,raw,type,rings);
+        return new House(buildingId,flats,center,raw,type,rings);
     }
     static boolean validBuilding(House h){
         if(!Set.of("Polygon","MultiPolygon","Point").contains(h.geometryType)||h.rings.isEmpty())return false;
@@ -249,13 +252,13 @@ final class ApartmentDemand {
         byte[] raw=Files.readAllBytes(source);
         List<?> rows=list(Json.parse(new String(raw,StandardCharsets.UTF_8)));if(rows.isEmpty())throw new IOException("Empty apartment source");
         List<House> houses=new ArrayList<>();Set<String> addresses=new HashSet<>();Map<String,Integer> geoms=new HashMap<>();
-        int unknown=0,unlocated=0;double known=0,unlocatedFlats=0;
-        for(Object row:rows){if(!(row instanceof Map<?,?> m))throw new IOException("Invalid codificator record");
+        int unknown=0,unlocated=0,rowNumber=0;double known=0,unlocatedFlats=0;
+        for(Object row:rows){rowNumber++;if(!(row instanceof Map<?,?> m))throw new IOException("Invalid codificator record");
             double flats=number(m.get("flats"));if(!Double.isFinite(flats)||flats<=0){unknown++;continue;}
-            String address=string(m.get("address"));if(address.isBlank()||!addresses.add(address))throw new IOException("Missing or duplicate codificator address: "+address);
+            String id=sourceId(m);if(id.isBlank()||!addresses.add(id))throw new IOException("Missing or duplicate codificator building identifier at row "+rowNumber);
             known+=flats;double lat=number(m.get("lat")),lon=number(m.get("lon"));
             if(!Double.isFinite(lat)||!Double.isFinite(lon)||!inside(P.of(lat,lon))){unlocated++;unlocatedFlats+=flats;continue;}
-            House h=house(m,flats,P.of(lat,lon));houses.add(h);geoms.merge(h.rawGeometry,1,Integer::sum);
+            House h=house(m,flats,P.of(lat,lon),String.format(Locale.ROOT,"KZN-%05d",rowNumber));houses.add(h);geoms.merge(h.rawGeometry,1,Integer::sum);
         }
         Network net=new Network(data,edges);
         Grid<Entrance> ent=new Grid<>();for(Entrance e:data.entrances())ent.add(e,e.p(),e.p());
@@ -304,7 +307,7 @@ final class ApartmentDemand {
             out.write("},\"features\":[");first=true;
             for(House h:houses){
                 if(!first)out.write(",");first=false;
-                out.write("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(h.center)+"},\"properties\":{\"address\":"+q(h.address)+
+                out.write("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(h.center)+"},\"properties\":{\"buildingId\":"+q(h.buildingId)+
                     ",\"flats\":"+f6(h.flats)+",\"assignedWeight\":"+f6(h.assigned())+",\"status\":"+q(h.status)+",\"geometryType\":"+q(h.geometryType)+",\"knownEntrances\":"+h.knownEntrances+",\"accesses\":[");
                 boolean fa=true;for(Access a:h.accesses){if(!fa)out.write(",");fa=false;
                     out.write("{\"entranceId\":"+a.entranceId+",\"weight\":"+f6(a.weight)+",\"evidence\":"+q(a.evidence)+",\"edgeId\":"+a.anchor.edgeId+
