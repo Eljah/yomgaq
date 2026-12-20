@@ -1,0 +1,36 @@
+name: UrmanRun Pages rebuild
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/urmanrun-pages.yml']
+permissions:
+  contents: read
+  pages: write
+jobs:
+  verify-and-rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          sparse-checkout: UrmanRun
+      - run: |
+          node --check UrmanRun/map.js
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          base=Path('UrmanRun/data')
+          m=json.loads((base/'manifest.json').read_text())
+          for name, mode in m['modes'].items():
+              d=json.loads((base/(name+'.json')).read_text())
+              assert sum(c[2] for c in d['cells'])==mode['houses']
+              assert sum(c[3] for c in d['cells'])==mode['weight']==sum(e[2] for e in d['entries'])
+              assert all(sum(c[8+i] for c in d['cells'])==x for i,x in enumerate(mode['bins']))
+              for i in range(mode['areaChunks']):
+                  assert json.loads((base/(name+'-areas-'+str(i)+'.json')).read_text())['type']=='FeatureCollection'
+          PY
+      - name: Rebuild Pages without touching other maps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/${{ github.repository }}/pages/builds
