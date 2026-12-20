@@ -939,10 +939,153 @@ public final class CrossingGaps {
     static final class PriorityAnalysis {
         static final int[] LIMITS={150,200,250,300,400,500};
         static final double MIN_CUT=2, MAX_APPROACH=22, NEAR_JUNCTION=40, EXISTING=25, SEPARATION=30;
-        record Approach(double at,double lateral,long way,P point){}
+        // Endpoint look-back and ray tolerance are geometry-screening parameters,
+        // not design standards or an assertion of feasibility.
+        static final double LOOKBACK=5, MIN_TANGENT=2, MAX_RAY=25, MAX_SHIFT=8;
+        static final String MODEL="crossing-priorities-v2";
+        record Approach(double at,double lateral,long way,long node,P point,double rayMetres,double angle,String kind,JunctionHit junction){}
+        record Arm(Way way,P from,P to){}
+        record Junction(double at,long node,long way,String highway,P from,P to){}
+        record JunctionHit(Junction junction,double distance){}
+        record FootNeighbour(Way way,P point){}
+        record Terminal(Way way,V vertex,P back,List<FootNeighbour> neighbours,boolean terminal){}
+        static String levelVertex(Way w,V v){return w.layer()+"\u0000"+vertex(v);}
+        static boolean streetArm(Way w){
+            // A public street arm, not a driveway, parking aisle, track, link,
+            // ramp, or a different-level geometric intersection.
+            return w.publicMotorRoad()&&!w.grade()&&!w.gradeOnly()
+                &&!w.klass().equals("service")&&!w.klass().endsWith("_link")
+                &&!w.tag("service").matches("driveway|parking_aisle|alley|drive-through|emergency_access")
+                &&!w.tag("junction").matches("roundabout|circular");
+        }
+        static boolean sameNamedStreet(Way a,Way b){
+            return !a.name().isEmpty()&&a.name().equals(b.name())
+                ||!a.tag("ref").isBlank()&&a.tag("ref").equals(b.tag("ref"));
+        }
+        static boolean footSegment(Way w){return w.foot()&&!w.grade()&&!w.explicit()&&!w.tag("crossing").equals("no");}
+        static Map<String,List<Arm>> streetArms(Data d){
+            Map<String,List<Arm>> map=new HashMap<>();
+            for(Way w:d.ways)if(streetArm(w))for(int i=1;i<w.v.size();i++){
+                V a=w.v.get(i-1),b=w.v.get(i);
+                if(a.p.dist(b.p)<.01)continue;
+                map.computeIfAbsent(levelVertex(w,a),k->new ArrayList<>()).add(new Arm(w,a.p,b.p));
+                map.computeIfAbsent(levelVertex(w,b),k->new ArrayList<>()).add(new Arm(w,b.p,a.p));
+            }
+            return map;
+        }
+        static List<Junction> streetJunctions(Way road,Map<String,List<Arm>> arms){
+            List<Junction> result=new ArrayList<>();
+            for(int i=0;i<road.v.size();i++){
+                V v=road.v.get(i);if(v.id==0)continue;
+                for(Arm arm:arms.getOrDefault(levelVertex(road,v),List.of())){
+                    if(arm.way.id==road.id||sameNamedStreet(road,arm.way))continue;
+                    boolean transverse=false;
+                    if(i>0)transverse|=sin(v.p,road.v.get(i-1).p,arm.from,arm.to)>=.5;
+                    if(i+1<road.v.size())transverse|=sin(v.p,road.v.get(i+1).p,arm.from,arm.to)>=.5;
+                    if(transverse)result.add(new Junction(road.cum[i],v.id,arm.way.id,arm.way.klass(),arm.from,arm.to));
+                }
+            }
+            result.sort(Comparator.comparingDouble(Junction::at).thenComparingLong(Junction::node).thenComparingLong(Junction::way));
+            return result;
+        }
+        static JunctionHit nearStreetJunction(List<Junction> list,double at){
+            JunctionHit best=null;for(Junction j:list){double d=Math.abs(j.at-at);if(d<=NEAR_JUNCTION&&(best==null||d<best.distance))best=new JunctionHit(j,d);}
+            return best;
+        }
+        static List<Terminal> pedestrianTerminals(Data d){
+            // Network degree (including crossing lines), not "end of OSM way".
+            // A nonterminal can qualify only as a real street-corner/branch:
+            // its incoming sidewalk branch must align with the other street
+            // and another mapped sidewalk must follow the target road.
+            Map<String,Map<String,FootNeighbour>> neighbours=new HashMap<>();
+            for(Way w:d.ways)if(w.foot()&&!w.grade())for(int i=1;i<w.v.size();i++){
+                V a=w.v.get(i-1),b=w.v.get(i);if(a.p.dist(b.p)<.01)continue;
+                String ka=levelVertex(w,a),kb=levelVertex(w,b);
+                addNeighbour(neighbours,ka,kb,new FootNeighbour(w,b.p));
+                addNeighbour(neighbours,kb,ka,new FootNeighbour(w,a.p));
+            }
+            List<Terminal> out=new ArrayList<>();
+            for(Way w:d.ways)if(footSegment(w))for(int index=0;index<w.v.size();index++){
+                V v=w.v.get(index);String key=levelVertex(w,v);
+                if(v.id==0||nearBoundary(v.p))continue;
+                List<FootNeighbour> adjacent=new ArrayList<>(neighbours.getOrDefault(key,Map.of()).values());
+                if(adjacent.isEmpty())continue;
+                boolean terminal=adjacent.size()==1;
+                if(terminal&&index!=0&&index!=w.v.size()-1)continue;
+                for(int step:new int[]{-1,1}){
+                    if(index+step<0||index+step>=w.v.size())continue;
+                    P back=v.p;double walked=0;
+                    for(int i=index;i+step>=0&&i+step<w.v.size();i+=step){
+                        P a=w.v.get(i).p,b=w.v.get(i+step).p;double len=a.dist(b);
+                        if(walked+len>=LOOKBACK){back=a.at(b,(LOOKBACK-walked)/len);break;}
+                        walked+=len;back=b;
+                    }
+                    if(v.p.dist(back)<MIN_TANGENT)continue;
+                    out.add(new Terminal(w,v,back,adjacent,terminal));
+                }
+            }
+            return out;
+        }
+        static void addNeighbour(Map<String,Map<String,FootNeighbour>> map,String a,String b,FootNeighbour n){
+            Map<String,FootNeighbour> adjacent=map.computeIfAbsent(a,k->new HashMap<>());
+            FootNeighbour old=adjacent.get(b);
+            if(old==null||n.way.tag("footway").equals("sidewalk")&&!old.way.tag("footway").equals("sidewalk"))adjacent.put(b,n);
+        }
+        static JunctionHit supportingJunction(Terminal t,List<Junction> junctions,double at,P a,P b,double lateral){
+            if(t.terminal)return nearStreetJunction(junctions,at);
+            // Real corner rather than an ordinary bend: one branch heads away
+            // from the other street toward this axis; a distinct tangent follows
+            // a separately mapped sidewalk along the target axis. No continuing
+            // transverse branch toward the road (which is not a crossing mouth).
+            double dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+            boolean parallelSidewalk=false;
+            for(FootNeighbour n:t.neighbours){
+                P p=t.vertex.p,q=n.point;double distance=p.dist(q);if(distance<.01)continue;
+                double cross=(dx*(q.y-p.y)-dy*(q.x-p.x))/len/distance;
+                if(n.way.tag("footway").equals("sidewalk")&&Math.abs(cross)<=.35)parallelSidewalk=true;
+                if(Math.abs(cross)>.5&&cross*lateral<0)return null;
+            }
+            if(!parallelSidewalk)return null;
+            JunctionHit best=null;
+            for(Junction j:junctions){
+                double d=Math.abs(j.at-at);if(d>NEAR_JUNCTION)continue;
+                // Side-street arm must be on the same side as the approach,
+                // close to its corner, and aligned with its incoming tangent.
+                double sx=j.to.x-j.from.x,sy=j.to.y-j.from.y;
+                double side=(dx*sy-dy*sx)/len;
+                if(side*lateral<=0||project(t.vertex.p,j.from,j.to).distance>MAX_APPROACH)continue;
+                if(sin(t.back,t.vertex.p,j.from,j.to)>.5)continue;
+                if((t.vertex.p.x-t.back.x)*sx+(t.vertex.p.y-t.back.y)*sy>=0)continue;
+                if(best==null||d<best.distance)best=new JunctionHit(j,d);
+            }
+            return best;
+        }
+        static Approach directedApproach(Terminal t,P a,P b,double off,List<Junction> junctions){
+            P p=t.vertex.p,back=t.back;double dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+            if(len<.001)return null;
+            double longitudinal=((p.x-a.x)*dx+(p.y-a.y)*dy)/len;
+            double lateral=(dx*(p.y-a.y)-dy*(p.x-a.x))/len;
+            if(longitudinal<0||longitudinal>len||Math.abs(lateral)<1||Math.abs(lateral)>MAX_APPROACH)return null;
+            double vx=p.x-back.x,vy=p.y-back.y,vl=Math.hypot(vx,vy);
+            double across=(dx*vy-dy*vx)/len/vl;
+            // Extend the incoming terminal tangent forward; it must move
+            // toward the road, not away or simply along it.
+            if(Math.abs(across)<.5||across*lateral>=0)return null;
+            double ray=-lateral/across;
+            if(ray>MAX_RAY)return null;
+            double along=ray*(vx*dx+vy*dy)/vl/len,hit=longitudinal+along;
+            if(Math.abs(along)>MAX_SHIFT||hit<0||hit>len)return null;
+            JunctionHit j= supportingJunction(t,junctions,off+hit,a,b,lateral);if(j==null)return null;
+            return new Approach(off+hit,lateral,t.way.id,t.vertex.id,p,ray,Math.toDegrees(Math.asin(Math.min(1,Math.abs(across)))),
+                t.terminal?"terminal":t.neighbours.size()==2?"street_corner":"street_branch",j);
+        }
         static final class Candidate {
             final GEdge base; final double at; final P p; final long left,right; final String evidence;
             int id,rank; double[] reduction,after,deficitReduction;
+            List<Long> approachNodes=List.of();List<String> approachKinds=List.of();double[] approachMetres=new double[0],approachAngles=new double[0];JunctionHit junction;
+            Candidate geometry(JunctionHit j,List<Long> nodes,double[] metres,double[] angles,String... kinds){
+                junction=j;approachNodes=nodes;approachKinds=List.of(kinds);approachMetres=metres;approachAngles=angles;return this;
+            }
             Candidate(GEdge e,double at,long left,long right,String evidence){
                 base=e;this.at=at;p=point(e.g.sourcePoints,at);this.left=left;this.right=right;this.evidence=evidence;
             }
@@ -975,10 +1118,6 @@ public final class CrossingGaps {
         static boolean allowed(GEdge e,double at){
             Gap g=e.g;return at-g.sourceFrom>=MIN_CUT&&g.sourceTo-at>=MIN_CUT&&!nearExisting(e,at)&&!nearBoundary(point(g.sourcePoints,at));
         }
-        static boolean nearJunction(GEdge e,double at){
-            for(double j:e.g.sourceRoad.junctions)if(Math.abs(j-at)<=NEAR_JUNCTION)return true;
-            return e.a.edges.size()>2&&at-e.g.sourceFrom<=NEAR_JUNCTION||e.b.edges.size()>2&&e.g.sourceTo-at<=NEAR_JUNCTION;
-        }
         static boolean singleAxis(Way road,P a,P b,P center,Grid<Seg> roads){
             // Do not estimate a full-width crossing on just one carriageway of a divided road.
             for(Seg s:roads.query(center,center,35)){
@@ -989,12 +1128,15 @@ public final class CrossingGaps {
             }
             return true;
         }
+        static int approachRank(Candidate c){return (int)c.approachKinds.stream().filter(k->!k.equals("terminal")).count();}
         static int evidenceRank(String e){return switch(e){case "unmarked_path"->0;case "paired_approaches"->1;default->2;};}
         static List<Candidate> find(Data d,List<GEdge> edges){
-            Grid<Seg> feet=new Grid<>(),roads=new Grid<>();
+            Grid<Seg> feet=new Grid<>(),roads=new Grid<>();Grid<Terminal> ends=new Grid<>();
+            Map<String,List<Arm>> arms=streetArms(d);Map<Way,List<Junction>> junctions=new IdentityHashMap<>();
+            for(Terminal end:pedestrianTerminals(d))ends.add(end,end.vertex.p,end.vertex.p);
             for(Way w:d.ways)for(int i=1;i<w.v.size();i++){
                 P a=w.v.get(i-1).p,b=w.v.get(i).p;
-                if(w.foot()&&!w.grade()&&!w.explicit()&&!w.tag("crossing").equals("no"))feet.add(new Seg(w,a,b,i),a,b);
+                if(footSegment(w))feet.add(new Seg(w,a,b,i),a,b);
                 if(w.publicMotorRoad())roads.add(new Seg(w,a,b,i),a,b);
             }
             List<Candidate> out=new ArrayList<>();
@@ -1005,6 +1147,7 @@ public final class CrossingGaps {
                 // Do not change a ring guard's local shortest links.
                 if(e.a.edges.stream().anyMatch(x->x.g.roundabout)&&e.b.edges.stream().anyMatch(x->x.g.roundabout))continue;
                 List<Candidate> local=new ArrayList<>();List<Approach> approaches=new ArrayList<>();
+                List<Junction> roadJunctions=junctions.computeIfAbsent(w,k->streetJunctions(w,arms));
                 double off=g.sourceFrom;
                 for(int i=1;i<g.line.size();i++){
                     P a=g.line.get(i-1),b=g.line.get(i);double len=a.dist(b);
@@ -1019,34 +1162,33 @@ public final class CrossingGaps {
                             double lat1=((b.x-a.x)*(f.a.y-a.y)-(b.y-a.y)*(f.a.x-a.x))/len;
                             double lat2=((b.x-a.x)*(f.b.y-a.y)-(b.y-a.y)*(f.b.x-a.x))/len;
                             if(lat1*lat2<0&&Math.min(Math.abs(lat1),Math.abs(lat2))>=.5&&allowed(e,at)&&singleAxis(w,a,b,point(g.sourcePoints,at),roads))
-                                local.add(new Candidate(e,at,f.w.id,f.w.id,"unmarked_path"));
+                                local.add(new Candidate(e,at,f.w.id,f.w.id,"unmarked_path").geometry(null,List.of(),
+                                    new double[]{Math.abs(lat1),Math.abs(lat2)},new double[]{Math.toDegrees(Math.asin(Math.min(1,sin(a,b,f.a,f.b))))}));
                         }
-                        for(P p:List.of(f.a,f.b)){
-                            double longitudinal=((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/len;
-                            if(longitudinal<0||longitudinal>len)continue;
-                            double lateral=((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x))/len;
-                            double at=off+longitudinal;
-                            if(Math.abs(lateral)>=1&&Math.abs(lateral)<=MAX_APPROACH&&nearJunction(e,at))
-                                approaches.add(new Approach(at,lateral,f.w.id,p));
-                        }
+                    }
+                    for(Terminal terminal:ends.query(a,b,MAX_APPROACH)){
+                        if(!sameLevel(w,terminal.way))continue;
+                        Approach approach=directedApproach(terminal,a,b,off,roadJunctions);
+                        if(approach!=null)approaches.add(approach);
                     }
                     off+=len;
                 }
-                approaches.sort(Comparator.comparingDouble(Approach::at).thenComparingLong(Approach::way));
+                approaches.sort(Comparator.comparingDouble(Approach::at).thenComparingLong(Approach::way).thenComparingLong(Approach::node));
                 for(int i=0;i<approaches.size();i++)for(int j=i+1;j<approaches.size();j++){
                     Approach a=approaches.get(i),b=approaches.get(j);if(b.at-a.at>12)break;
-                    if(a.lateral*b.lateral>=0)continue;
+                    if(a.lateral*b.lateral>=0||a.node==b.node||a.junction.junction.node!=b.junction.junction.node)continue;
                     double at=(a.at+b.at)/2;
-                    if(!allowed(e,at)||!nearJunction(e,at))continue;
+                    JunctionHit jh=new JunctionHit(a.junction.junction,Math.abs(a.junction.junction.at-at));if(!allowed(e,at)||jh.distance>NEAR_JUNCTION)continue;
                     P p=point(g.sourcePoints,at),u=point(g.sourcePoints,Math.max(g.sourceFrom,at-2)),v=point(g.sourcePoints,Math.min(g.sourceTo,at+2));
                     if(!singleAxis(w,u,v,p,roads))continue;
-                    local.add(new Candidate(e,at,a.way,b.way,"paired_approaches"));
+                    local.add(new Candidate(e,at,a.way,b.way,"paired_approaches").geometry(jh,List.of(a.node,b.node),
+                        new double[]{a.rayMetres,b.rayMetres},new double[]{a.angle,b.angle},a.kind,b.kind));
                 }
                 // A mapped perpendicular approach can also face an existing
                 // longitudinal sidewalk. Require actual sidewalk geometry on the
                 // opposite side, not a bare highway tag or a guessed driveway.
                 for(Approach a:approaches){
-                    double at=a.at;if(!allowed(e,at)||!nearJunction(e,at))continue;
+                    double at=a.at;JunctionHit jh=a.junction;if(!allowed(e,at))continue;
                     P p=point(g.sourcePoints,at),u=point(g.sourcePoints,Math.max(g.sourceFrom,at-2)),v=point(g.sourcePoints,Math.min(g.sourceTo,at+2));
                     double len=u.dist(v);if(len<.1||!singleAxis(w,u,v,p,roads))continue;
                     for(Seg f:feet.query(p,p,MAX_APPROACH)){
@@ -1056,17 +1198,20 @@ public final class CrossingGaps {
                         double side=((v.x-u.x)*(q.y-p.y)-(v.y-u.y)*(q.x-p.x))/len;
                         double along=((v.x-u.x)*(q.x-p.x)+(v.y-u.y)*(q.y-p.y))/len;
                         if(side*a.lateral>=0||Math.abs(along)>8)continue;
-                        local.add(new Candidate(e,at,a.way,f.w.id,"approach_to_sidewalk"));
+                        local.add(new Candidate(e,at,a.way,f.w.id,"approach_to_sidewalk").geometry(jh,List.of(a.node),
+                            new double[]{a.rayMetres,pr.distance},new double[]{a.angle},a.kind));
                     }
                 }
                 // Prefer explicit geometric desire lines; deterministic spatial thinning.
-                local.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingDouble(c->c.at).thenComparingLong(c->c.left).thenComparingLong(c->c.right));
+                local.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingInt(PriorityAnalysis::approachRank).thenComparingDouble(c->c.at).thenComparingDouble(c->Arrays.stream(c.approachMetres).sum())
+                    .thenComparingLong(c->c.left).thenComparingLong(c->c.right).thenComparing(c->c.approachNodes.toString())
+                    .thenComparing(c->Arrays.toString(c.approachMetres)).thenComparing(c->Arrays.toString(c.approachAngles)));
                 List<Candidate> kept=new ArrayList<>();
                 for(Candidate c:local)if(kept.stream().noneMatch(x->Math.abs(x.at-c.at)<SEPARATION))kept.add(c);
                 out.addAll(kept);
             }
             // Nearby approaches on consecutive mapped road ways can describe the same crossing.
-            out.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingInt(c->c.base.g.id).thenComparingDouble(c->c.at));
+            out.sort(Comparator.comparingInt((Candidate c)->evidenceRank(c.evidence)).thenComparingInt(PriorityAnalysis::approachRank).thenComparingInt(c->c.base.g.id).thenComparingDouble(c->c.at));
             Grid<Candidate> retained=new Grid<>();List<Candidate> result=new ArrayList<>();
             for(Candidate c:out){
                 if(retained.query(c.p,c.p,20).stream().anyMatch(x->x.base.g.chainKey.equals(c.base.g.chainKey)&&x.p.dist(c.p)<20))continue;
@@ -1163,6 +1308,55 @@ public final class CrossingGaps {
             check(Math.abs(t.gain[5]-1000)<.001&&Math.abs(t.gain[4])<.001,"1000m interval split into two 500m intervals");
             Bound bound=bounds(s,-1).get(0);check(bound.red+1e-6>=t.score,"Witness red bound dominates simulated gain");
             check(Math.abs(t.sim.metrics.deficit[5])<.001,"500m severity after split");
+            // Genuine terminal approaches at a shared public-street node.
+            V ja=new V(810,new P(5500,5000));
+            Way axis=testWay(811,"Axis","secondary",true,va,ja,vb);
+            Way street=testWay(812,"Side street","residential",false,ja,new V(813,new P(5500,5100)));
+            Way driveway=testWay(814,"","service",false,ja,new V(815,new P(5500,5100)));
+            Way approach=testWay(816,"","footway",false,new V(817,new P(5485,4960)),new V(818,new P(5485,4988)));
+            Way across=testWay(819,"","footway",false,new V(820,new P(5450,5012)),new V(821,new P(5520,5012)));
+            across.tags.put("footway","sidewalk");
+            List<Crossing> termini=List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vb.id,vb.p,Map.of()));
+            Data positive=new Data(List.of(axis,street,approach,across),termini,"");
+            List<Candidate> valid=find(positive,calculateEdges(positive,true));
+            check(valid.size()==1&&valid.get(0).evidence.equals("approach_to_sidewalk")&&valid.get(0).approachNodes.equals(List.of(818L))&&valid.get(0).junction.junction.node==810,
+                "A real curb-facing terminal and a public street junction qualify");
+            Data serviceOnly=new Data(List.of(axis,driveway,approach,across),termini,"");
+            check(find(serviceOnly,calculateEdges(serviceOnly,true)).isEmpty(),"Driveway alone cannot justify a candidate");
+            Way bend=testWay(822,"","footway",false,new V(823,new P(5485,4960)),new V(824,new P(5485,4988)),new V(825,new P(5530,4988)));
+            Data bendOnly=new Data(List.of(axis,street,bend,across),termini,"");
+            check(find(bendOnly,calculateEdges(bendOnly,true)).isEmpty(),"Interior sidewalk bend is not an approach");
+            Way split=testWay(826,"","footway",false,approach.v.get(1),new V(827,new P(5530,4988)));
+            Data splitOnly=new Data(List.of(axis,street,approach,split,across),termini,"");
+            check(find(splitOnly,calculateEdges(splitOnly,true)).isEmpty(),"OSM way split does not create a pedestrian-network terminal");
+            Way wrong=testWay(828,"","footway",false,new V(829,new P(5485,4995)),new V(830,new P(5485,4988)));
+            // Continue the near-road end along a sidewalk, so the only free end points away.
+            Way parallel=testWay(831,"","footway",false,wrong.v.get(0),new V(832,new P(5450,4995)));
+            Data backwards=new Data(List.of(axis,street,wrong,parallel,across),termini,"");
+            check(find(backwards,calculateEdges(backwards,true)).isEmpty(),"An endpoint pointing away from the road is rejected");
+            Way other=testWay(833,"","footway",false,new V(834,new P(5487,5040)),new V(835,new P(5487,5012)));
+            Data paired=new Data(List.of(axis,street,approach,other),termini,"");
+            List<Candidate> pair=find(paired,calculateEdges(paired,true));
+            check(pair.size()==1&&pair.get(0).evidence.equals("paired_approaches")&&pair.get(0).approachNodes.size()==2,
+                "Two opposing terminal rays remain valid");
+            Way gradeStreet=testWay(836,"Different level","residential",false,ja,new V(837,new P(5500,5100)));
+            gradeStreet.tags.put("layer","1");
+            Data gradeJunction=new Data(List.of(axis,gradeStreet,approach,across),termini,"");
+            check(find(gradeJunction,calculateEdges(gradeJunction,true)).isEmpty(),"Different-level intersection does not justify a candidate");
+            Way skew=testWay(838,"","footway",false,new V(839,new P(5472,4975)),new V(840,new P(5485,4985)));
+            Data oblique=new Data(List.of(axis,street,skew,across),termini,"");
+            check(find(oblique,calculateEdges(oblique,true)).isEmpty(),"Ray displaced far from its perpendicular road projection is rejected");
+            Way south=testWay(841,"South street","residential",false,ja,new V(842,new P(5500,4900)));
+            Way corner=testWay(843,"","footway",false,new V(844,new P(5490,4960)),new V(845,new P(5490,4988)),new V(846,new P(5440,4988)));
+            corner.tags.put("footway","sidewalk");
+            Data cornerData=new Data(List.of(axis,south,corner,across),termini,"");
+            List<Candidate> corners=find(cornerData,calculateEdges(cornerData,true));
+            check(corners.size()==1&&corners.get(0).approachKinds.equals(List.of("street_corner")),"A corner aligned with a real same-side street and a longitudinal sidewalk remains eligible");
+            Data falseCorner=new Data(List.of(axis,driveway,corner,across),termini,"");
+            check(find(falseCorner,calculateEdges(falseCorner,true)).isEmpty(),"Corner at a driveway remains rejected");
+            Data wrongSide=new Data(List.of(axis,street,corner,across),termini,"");
+            check(find(wrongSide,calculateEdges(wrongSide,true)).isEmpty(),"Opposite-side street arm cannot validate a sidewalk bend");
+            System.out.println("Priority v2: terminal, direction, split-way, driveway, level, pair and verified corner regressions passed");
             System.out.println("Priority candidate and counterfactual regression passed");
         }
         static void run(Data d,List<GEdge> edges,Path dest,int budget,int objective)throws IOException{
@@ -1207,10 +1401,12 @@ public final class CrossingGaps {
         static void save(Data d,Path dest,Metrics base,double[] red,double[] deficit,List<Candidate> candidates,List<Candidate> order,int budget,int evaluations,boolean complete,int objective)throws IOException{
             Path tmp=dest.resolveSibling(dest.getFileName()+".tmp");
             try(BufferedWriter out=Files.newBufferedWriter(tmp,StandardCharsets.UTF_8)){
-                out.write("{\"type\":\"FeatureCollection\",\"model\":\"crossing-priorities-v1\",\"baseModel\":\"crossing-route-graph-v7\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
+                out.write("{\"type\":\"FeatureCollection\",\"model\":"+q(MODEL)+",\"baseModel\":\"crossing-route-graph-v7\",\"osmTimestamp\":"+q(d.stamp)+",\"bbox\":["+MIN_LON+","+MIN_LAT+","+MAX_LON+","+MAX_LAT+"],\"limits\":"+Arrays.toString(LIMITS)+",\"networkLength\":"+fmt(base.total)+",\"baselineRed\":"+arr(base.red)+",\"baselineDeficit\":"+arr(base.deficit)+",\"finalRed\":"+arr(red)+",\"finalDeficit\":"+arr(deficit) +",\"objective\":"+(objective<0?0:LIMITS[objective])+",\"budget\":"+budget+",\"evaluations\":"+evaluations+",\"complete\":"+complete+",\"ranked\":"+order.size()+",\"features\":[");
                 boolean first=true;for(Candidate c:candidates){
                     if(!first)out.write(",");first=false;Gap g=c.base.g;
                     out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");
+                    out.write(",\"siteVerification\":\"not_surveyed\",\"approachNodes\":"+c.approachNodes+",\"approachKinds\":["+String.join(",",c.approachKinds.stream().map(CrossingGaps::q).toList())+"],\"approachMetres\":"+arr(c.approachMetres)+",\"approachAngles\":"+arr(c.approachAngles));
+                    if(c.junction!=null){Junction j=c.junction.junction;out.write(",\"junction\":{\"node\":"+j.node+",\"way\":"+j.way+",\"highway\":"+q(j.highway)+",\"distance\":"+fmt(c.junction.distance)+"}");}
                     if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after));
                     out.write("},\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(c.p)+"}}");
                 }

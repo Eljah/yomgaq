@@ -20,7 +20,10 @@ Object.assign(dict.en,{priorityObjective:'Sequence objective',allNorms:'All six 
 Object.assign(dict.tt,{methodGraph:'Юл графы һәм кичүләр',methodMetrics:'Нормативлар һәм шәһәр күрсәткечләре',methodPriority:'Яңа кичүләрнең өстенлекләре',auditPriority:'Бу кандидатның исәбен карарга'});
 Object.assign(dict.ru,{methodGraph:'Дорожный граф и поиск интервалов',methodMetrics:'Нормативы и городские метрики',methodPriority:'Приоритеты новых переходов',auditPriority:'Посмотреть расчёт этой точки'});
 Object.assign(dict.en,{methodGraph:'Road graph and crossing-free intervals',methodMetrics:'Norms and network-wide metrics',methodPriority:'Priorities for new crossings',auditPriority:'Inspect this candidate’s calculation'});
-function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(candidate!==null)q.set('candidate',candidate);return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
+Object.assign(dict.tt,{siteUnsurveyed:'OSM геометриясе генә; урында тикшерелмәгән',geometryDistances:'Геометрик аралар',geometryAngles:'Килү почмаклары',terminalNodes:'Килү төеннәре',terminal:'Чын оч',street_corner:'Урам почмагы',street_branch:'Урам чатында тармак',approachKind:'Килү төре',streetJunction:'Урам чатындагы терәк төен',junctionDistance:'Юл буйлап чатка кадәр',paired_approaches:'Каршы яктагы ике юнәлешле килү',approach_to_sidewalk:'Тротуарга таба килү'});
+Object.assign(dict.ru,{siteUnsurveyed:'Геометрия OSM; место не обследовано',geometryDistances:'Геометрические расстояния',geometryAngles:'Углы подходов',terminalNodes:'Узлы подходов',terminal:'Настоящий конец',street_corner:'Подтверждённый уличный угол',street_branch:'Подтверждённое ветвление у перекрёстка',approachKind:'Тип подхода',streetJunction:'Опорный уличный перекрёсток',junctionDistance:'Вдоль оси до перекрёстка',paired_approaches:'Два встречных направленных подхода',approach_to_sidewalk:'Направленный подход к встречному тротуару'});
+Object.assign(dict.en,{siteUnsurveyed:'OSM geometry only; not site-surveyed',geometryDistances:'Geometric distances',geometryAngles:'Approach angles',terminalNodes:'Approach nodes',terminal:'Actual terminal',street_corner:'Verified street corner',street_branch:'Verified street-junction branch',approachKind:'Approach type',streetJunction:'Supporting street junction',junctionDistance:'Along axis to junction',paired_approaches:'Two opposing directed approaches',approach_to_sidewalk:'Directed approach facing sidewalk'});
+function methodUrl(page,candidate=null){const objective=$('priority-mode').value==='limit'?Number($('limit').value):0;const q=new URLSearchParams({lang,objective});if(candidate!==null){q.set('candidate',candidate);q.set('model','crossing-priorities-v2');if(priorityData)q.set('snapshot',priorityData.osmTimestamp);}return 'method-'+page+'.html?'+q.toString()+(candidate===null?'':'#audit');}
 function updateMethods(){for(const [id,page] of [['method-graph','graph'],['method-metrics','metrics'],['method-priorities','priorities'],['method-priority-general','priorities']])$(id).href=methodUrl(page);}
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
@@ -142,6 +145,14 @@ function priorityPopup(p){
  for(const row of [[t('evidence'),t(p.evidence)],[t('priorityRank'),p.rank||t('unranked')]]){
   const x=document.createElement('div');x.textContent=row.join(': ');el.append(x);
  }
+ const evidence=document.createElement('p');evidence.textContent=t('siteUnsurveyed');el.append(evidence);
+ const meta=(label,value)=>{const x=document.createElement('div');x.textContent=label+': '+value;el.append(x);};
+ if(p.approachMetres?.length)meta(t('geometryDistances'),p.approachMetres.map(v=>num(v,1)+' '+t('m')).join(' / '));
+ if(p.approachAngles?.length)meta(t('geometryAngles'),p.approachAngles.map(v=>num(v,1)+'°').join(' / '));
+ function osmNode(id,label){const x=document.createElement('div'),a=document.createElement('a');a.href='https://www.openstreetmap.org/node/'+id;a.target='_blank';a.rel='noopener';a.textContent=label+' · OSM '+id;x.append(a);el.append(x);}
+ if(p.approachKinds?.length)meta(t('approachKind'),p.approachKinds.map(t).join(' / '));
+ for(const id of p.approachNodes||[])osmNode(id,t('terminalNodes'));
+ if(p.junction){osmNode(p.junction.node,t('streetJunction'));meta(t('junctionDistance'),num(p.junction.distance,1)+' '+t('m')+' · '+p.junction.highway);}
  if(p.rank){
   const title=document.createElement('p');title.textContent=t('marginal');el.append(title);
   priorityData.limits.forEach((limit,i)=>{const x=document.createElement('div');x.textContent=limit+' '+t('m')+': '+num(p.redReduction[i],1)+' '+t('m');el.append(x);});
@@ -207,7 +218,7 @@ function loadPriorities(){
  $('download-proposals').href=url;priorityData=null;priorityFailed=false;renderPriorities();
  fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
   if(token!==priorityRequest)return;
-  if(d.model!=='crossing-priorities-v1'||!d.complete||!d.features||!d.limits||(d.objective||0)!==objective)throw Error('Incomplete priority analysis');
+  if(d.model!=='crossing-priorities-v2'||!d.complete||!d.features||!d.limits||(d.objective||0)!==objective)throw Error('Incomplete priority analysis');
   priorityData=d;renderPriorities();
  }).catch(e=>{if(token!==priorityRequest)return;console.warn(e);priorityFailed=true;renderPriorities()});
 }

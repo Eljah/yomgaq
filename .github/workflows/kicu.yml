@@ -28,6 +28,8 @@ jobs:
         run: |
           mvn -B -ntp -f kicu-engine/pom.xml package
           java -jar kicu-engine/target/crossing-gaps-1.0.0.jar --self-test
+          node --check kicu-engine/site/map.js
+          node kicu-engine/test/methods.cjs
       - name: Download fresh OSM and calculate intervals
         run: |
           JAR=kicu-engine/target/crossing-gaps-1.0.0.jar
@@ -51,6 +53,8 @@ jobs:
             echo "Fresh Kazan extract unavailable; preserve published result" >&2
             exit 1
           fi
+      - name: Validate all seven candidate geometry datasets
+        run: python3 kicu-engine/test/validate-priorities.py .
       - uses: actions/upload-artifact@v4
         with:
           name: kicu-fresh-results
@@ -125,7 +129,7 @@ jobs:
               filename = "priorities.geojson" if objective == 0 else f"priorities-{objective}.geojson"
               path = Path(filename)
               p = json.loads(path.read_text())
-              assert p["complete"] and p["objective"] == objective
+              assert p["model"] == "crossing-priorities-v2" and p["complete"] and p["objective"] == objective
               assert p["osmTimestamp"] == result["osmTimestamp"] and p["baseModel"] == result["model"]
               assert p["bbox"] == expected and p["limits"] == [150,200,250,300,400,500]
               assert isclose(p["networkLength"],result["networkLength"],abs_tol=.02)
@@ -149,6 +153,9 @@ jobs:
                   assert abs(previous-p["finalRed"][i]) < .03
               schedules.append(path)
           if target.exists() and json.loads(target.read_text()).get("model") == "crossing-route-graph-v7" and json.loads(target.read_text()).get("bbox") == expected and stamp(target) > stamp(source):
+              for path in schedules:
+                  existing = json.loads(target.with_name(path.name).read_text())
+                  assert existing["model"] == "crossing-priorities-v2" and existing["complete"] and existing["osmTimestamp"] == json.loads(target.read_text())["osmTimestamp"], "Newer graph must have matching v2 priorities before publishing UI"
               print("Preserving newer published snapshot and its priorities:", stamp(target))
           else:
               target.write_bytes(source.read_bytes())
