@@ -36,6 +36,7 @@ jobs:
           test -n "$STAMP"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
           osmium extract -b 48.7235616,55.5569494,49.4521040,55.9538704 -s complete_ways region.osm.pbf -o kazan.osm.pbf
+          osmium cat kazan.osm.pbf -o kazan.osm.pbf.osm.gz
       - name: Calculate three scenarios, 1–10 km
         run: |
           mkdir -p build/fresh
@@ -47,6 +48,7 @@ jobs:
           from pathlib import Path
           p=Path('build/fresh')
           m=json.loads((p/'manifest.json').read_text())
+          assert m["changedOldWeight"]>0 and m["changedNoneWeight"]>0, "Rail scenarios must affect residential routes"
           assert m['codificatorMatched']>0 and m['tunnelEdges']>0
           assert m['oldConnectorLengthM']>0 and m['attachedHomes']>0
           for mode in ['now','old','none']:

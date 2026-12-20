@@ -45,10 +45,30 @@ public final class LebyazhyeRun {
    for(var h:homes){Point p=h.geometry.getCentroid();Catalog one=null;int n=0;for(Object raw:idx.query(p.getEnvelopeInternal())){Catalog c=(Catalog)raw;if(c.geom.contains(p)){n++;one=c;}}if(n==1){match.put(h.id,one);count.merge(one,1,Integer::sum);}}
    Map<String,Integer> out=new HashMap<>();match.forEach((id,c)->{if(count.get(c)==1)out.put(id,c.flats);});return out;
  }
+ static Graph fullGraph(String xml)throws Exception{
+   ArchiveBox.enabled=true;Walk.parse(xml);Walk.expand();
+   Graph g=new Graph();Set<Long> osmNodes=new HashSet<>();
+   for(Walk.V v:Walk.vs){long id=v.osmId>0&&osmNodes.add(v.osmId)?v.osmId:-10000000000L-v.id;
+      int i=g.vertex(id,v.lon,v.lat,"0");if(i!=v.id)throw new IllegalStateException("Profile vertex order");}
+   for(Walk.Link e:Walk.links){if((e.bits()&1)==0)continue;for(int from:new int[]{e.a(),e.b()}){
+     int dest=from==e.a()?e.b():e.a(),u=Walk.tail(e,from),v=Walk.head(e,dest);
+     g.edge(u,v,e.len(),Status.UNKNOWN,true,true,false,"profile","way",e.osmWay(),List.of());}}
+   Walk.vs.clear();Walk.links.clear();return g;
+ }
+ static int attachHome(Graph g,STRtree index,STRtree obstacles,Geometry origin,Geometry own){
+   Envelope env=new Envelope(origin.getEnvelopeInternal());env.expandBy(.00055,.00030);
+   double best=30.00001;Graph.Vertex target=null;Coordinate start=null;List<Integer> states=new ArrayList<>();
+   for(Object raw:index.query(env)){Graph.Vertex v=(Graph.Vertex)raw;Point p=Geo.point(v.lon(),v.lat());Coordinate q=DistanceOp.nearestPoints(origin,p)[0];double d=Geo.distance(q.x,q.y,v.lon(),v.lat());if(d>best+0.00001)continue;
+     if(d>0.15){LineString l=Geo.line(q,new Coordinate(v.lon(),v.lat()));boolean blocked=false;
+       for(Object o:obstacles.query(l.getEnvelopeInternal())){Geometry a=(Geometry)o;if(a==own||!a.intersects(l))continue;try{Geometry cross=a.intersection(l);if(a.getDimension()==2?cross.getLength()>1e-6:!cross.isEmpty()){blocked=true;break;}}catch(Exception ex){blocked=true;break;}}if(blocked)continue;}
+     if(d<best-0.00001){best=d;target=v;start=q;states.clear();states.add(v.id());}else if(target!=null&&v.lon()==target.lon()&&v.lat()==target.lat())states.add(v.id());
+   }if(target==null)return -1;
+   int id=g.synthetic(start.x,start.y,"0");for(int v:states)g.edge(id,v,best,Status.UNKNOWN,true,true,false,"home","synthetic",0,List.of());return id;
+ }
  static int vertex(Graph g,OsmData data,long node,String preferred){
-   Integer v=g.find(node,preferred);if(v!=null)return v;
+   Integer v=g.find(node,"0");if(v!=null)return v;
    OsmData.Node n=data.nodes.get(node);if(n==null)throw new IllegalStateException("Historical node absent "+node);
-   return g.vertex(node,n.lon(),n.lat(),preferred);
+   return g.vertex(node,n.lon(),n.lat(),"0");
  }
  static int[] oldEndpoints(OsmData data){
    var a=data.ways.get(OLD_A);var b=data.ways.get(OLD_B);
@@ -73,6 +93,7 @@ public final class LebyazhyeRun {
    Map<String,Integer> entryIds=new HashMap<>();
    for(var e:g.edges){if(!allowed(g,e)||e.lengthM()<=0||!e.osmType().equals("way")||e.osmId()==-OLD_A)continue;
      var a=g.vertices.get(e.from());var b=g.vertices.get(e.to());
+     if(!boundary.getEnvelopeInternal().intersects(new Envelope(a.lon(),b.lon(),a.lat(),b.lat())))continue;
      LineString line=Geo.line(new Coordinate(a.lon(),a.lat()),new Coordinate(b.lon(),b.lat()));if(!prepared.intersects(line))continue;
      Geometry cross=line.intersection(boundary);for(Coordinate q:cross.getCoordinates()){
        double f=line.getCoordinateN(0).distance(q)/Math.max(1e-15,line.getLength());
@@ -118,32 +139,25 @@ public final class LebyazhyeRun {
    Boundary city=new Boundary(0,"YOMGAQ bbox",box);Buildings buildings=new Buildings(osm,city);
    var homes=buildings.buildings.stream().filter(b->residential(b.tags)).toList();
    var weights=weights(homes,Path.of(a[2]));Map<String,Place.Entrance> doors=new HashMap<>();for(var e:buildings.entrances)doors.put(e.id,e);
-   PolicyConfig config=new PolicyConfig();AccessibilityPolicy policy=new AccessibilityPolicy(config,Map.of(),Instant.parse(a[4]));
-   GraphBuilder builder=new GraphBuilder(osm,box,policy,config);Graph g=builder.build(buildings.buildings);
-   System.out.println("YOMGAQ WALK graph before attachment: "+g.vertices.size()+" vertices "+g.edges.size()+" edges");
-   // Fallback: nearest graph point to the building boundary, then the same
-   // YOMGAQ obstacle-aware attachment with its standard 12m limit.
-   STRtree index=new STRtree();for(var v:g.vertices){if(!v.level().equals("0"))continue;if(g.outgoing.get(v.id()).stream().noneMatch(x->allowed(g,g.edges.get(x.edge()))))continue;
-     Coordinate p=Geo.xy(v.lon(),v.lat());index.insert(new Envelope(p),v);}
-   index.build();List<Origin> origins=new ArrayList<>();double totalResidential=0,unattached=0;int attachedHomes=0,matched=0;long synth=-1000000000L;
-   Map<String,GraphBuilder.Attachment> doorCache=new HashMap<>();
+   Graph g=fullGraph(a[0]+".osm.gz");
+   System.out.println("Full YOMGAQ all profile: "+g.vertices.size()+" vertices "+g.edges.size()+" directed edges");
+   STRtree index=new STRtree(),obstacles=new STRtree(); for(var v:g.vertices){if(g.outgoing.get(v.id()).isEmpty())continue;index.insert(new Envelope(v.lon(),v.lon(),v.lat(),v.lat()),v);}
+   for(var h:buildings.buildings)obstacles.insert(h.geometry.getEnvelopeInternal(),h.geometry);
+   for(var way:osm.ways.values())if(Set.of("rail","light_rail","subway","tram","narrow_gauge").contains(way.tags().getOrDefault("railway",""))&&!Set.of("yes","viaduct").contains(way.tags().getOrDefault("bridge",""))&&!"yes".equals(way.tags().get("tunnel"))){try{var line=Geo.line(osm,way);obstacles.insert(line.getEnvelopeInternal(),line);}catch(Exception ignored){}}
+   index.build();obstacles.build();List<Origin> origins=new ArrayList<>();double totalResidential=0,unattached=0;int attachedHomes=0,matched=0;
    for(var h:homes){boolean cat=weights.containsKey(h.id);double w=weights.getOrDefault(h.id,oldWeight(h));totalResidential+=w;if(cat)matched++;
      if(!h.entrances.isEmpty()){
        double each=w/h.entrances.size();boolean any=false;
-       for(String id:h.entrances){var e=doors.get(id);if(e==null){unattached+=each;continue;}
-         var at=doorCache.get(id);if(at==null){var nd=e.node;at=builder.attach(nd.id(),nd.lon(),nd.lat(),GraphBuilder.level(nd.tags()),policy.entrance(nd.tags()).status(),"home","node",nd.id(),List.of());doorCache.put(id,at);}
-         if(at.connection().equals("UNCONNECTED")){unattached+=each;continue;}origins.add(new Origin(at.vertex(),each,cat,!at.connection().equals("DIRECT")));any=true;
+       for(String id:h.entrances){var e=doors.get(id);if(e==null){unattached+=each;continue;}var nd=e.node;
+         int v=attachHome(g,index,obstacles,Geo.point(nd.lon(),nd.lat()),h.geometry);
+         if(v<0){unattached+=each;continue;} origins.add(new Origin(v,each,cat,true));any=true;
        }if(any)attachedHomes++;
      }else{
-       Envelope env=new Envelope(h.metric.getEnvelopeInternal());env.expandBy(config.maxSnapM);
-       Coordinate best=null;double dist=Double.POSITIVE_INFINITY;Geometry boundary=h.metric.getBoundary();
-       for(Object raw:index.query(env)){Graph.Vertex v=(Graph.Vertex)raw;Coordinate p=Geo.xy(v.lon(),v.lat());Coordinate q=DistanceOp.nearestPoints(boundary,Geo.GF.createPoint(p))[0];double d=q.distance(p);if(d<dist){dist=d;best=q;}}
-       if(best==null||dist>config.maxSnapM){unattached+=w;continue;}
-       Coordinate ll=Geo.lonLat(best.x,best.y);var at=builder.attach(synth--,ll.x,ll.y,"0",Status.UNKNOWN,"inferred_home","synthetic",0,List.of("BUILDING_BOUNDARY_INFERRED"));
-       if(at.connection().equals("UNCONNECTED")){unattached+=w;continue;}origins.add(new Origin(at.vertex(),w,cat,true));attachedHomes++;
+       int v=attachHome(g,index,obstacles,h.geometry.getBoundary(),h.geometry);
+       if(v<0){unattached+=w;continue;}origins.add(new Origin(v,w,cat,true));attachedHomes++;
      }
    }
-   builder.finishAttachments();System.out.println("Residential "+homes.size()+" attached "+attachedHomes+" catalog "+matched);
+   System.out.println("Residential "+homes.size()+" attached "+attachedHomes+" catalog "+matched);
    List<Geometry> areas=new ArrayList<>();for(JsonNode f:J.readTree(Path.of(a[1]).toFile()).path("features"))areas.add(geometry(f.path("geometry")));
    Geometry forest=UnaryUnionOp.union(areas).buffer(0);
    List<Integer> tunnel=new ArrayList<>();for(var e:g.edges)if(e.osmType().equals("way")&&e.osmId()==TUNNEL&&allowed(g,e))tunnel.add(e.id());
@@ -160,9 +174,20 @@ public final class LebyazhyeRun {
    if(va==vb||oldLength<=0)throw new IllegalStateException("Historical endpoints coincide");
    int connector=g.edge(va,vb,oldLength,Status.UNKNOWN,true,true,true,"historical","way",-OLD_A,List.of("HISTORICAL_ONLY")).id();extra.add(connector);
    for(int e:extra)g.disabled.set(e);
+   var side=osm.ways.get(1150503450L);var service=osm.ways.get(72571630L);
+   double commonLength=0;
+   if(side!=null&&service!=null){int ca=-1,cb=-1;double nearest=Double.POSITIVE_INFINITY;
+     for(long x:side.nodes())for(long y:service.nodes()){Integer vx=g.find(x,"0"),vy=g.find(y,"0");if(vx==null||vy==null)continue;
+       var px=g.vertices.get(vx);var py=g.vertices.get(vy);double d=Geo.distance(px.lon(),px.lat(),py.lon(),py.lat());if(d<nearest){nearest=d;ca=vx;cb=vy;}}
+     if(ca>=0&&cb>=0&&ca!=cb&&nearest<=100&&g.route(ca,cb,Status.Profile.WALK,false,nearest+2)==null){g.edge(ca,cb,nearest,Status.UNKNOWN,true,true,true,"historical_common","way",-1150503450L,List.of("ORIGINAL_RAIL_SIDE_ACCESS"));commonLength=nearest;}
+   }
    List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();seed(g,forest,entries,starts);
-   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-walk-v2");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
-   for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json")));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v3");manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
+   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json")));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   double changedOld=0,changedNone=0;for(int i=0;i<origins.size();i++){
+      if(Double.compare(previous[0][i],previous[1][i])!=0)changedOld+=origins.get(i).weight;
+      if(Double.compare(previous[0][i],previous[2][i])!=0)changedNone+=origins.get(i).weight;
+   }manifest.put("changedOldWeight",round(changedOld));manifest.put("changedNoneWeight",round(changedNone));
    // Closure must not add accessibility relative to the current or historic scenario.
    for(int k=0;k<10;k++)for(String mode:List.of("now","old"))if(scenarios.get("none").get("weight").get(k).asDouble()>scenarios.get(mode).get("weight").get(k).asDouble()+.1)throw new IllegalStateException("Closure added reachable weight");
    J.writeValue(dest.resolve("manifest.json").toFile(),manifest);
