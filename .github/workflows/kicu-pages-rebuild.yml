@@ -1,4 +1,4 @@
-name: КИЧҮ verify v5 interval previews and priorities and request Pages rebuild
+name: КИЧҮ verify v5 previews, exhaustive candidate audit and Pages rebuild
 on:
   workflow_dispatch:
   push:
