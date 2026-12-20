@@ -1053,14 +1053,14 @@ public final class CrossingGaps {
             }
         }
     }
-    /** Counterfactual crossing priorities on exactly the v7 road graph. */
+    /** Counterfactual crossing priorities on exactly the v8 road graph. */
     static final class PriorityAnalysis {
         static final int[] LIMITS={150,200,250,300,400,500};
-        static final double MIN_CUT=2, MAX_APPROACH=22, NEAR_JUNCTION=40, EXISTING=25, SEPARATION=30;
+        static final double MIN_CUT=2, MAX_APPROACH=22, NEAR_JUNCTION=40, EXISTING=25, SERVED_JUNCTION=25, SEPARATION=30;
         // Endpoint look-back and ray tolerance are geometry-screening parameters,
         // not design standards or an assertion of feasibility.
         static final double LOOKBACK=5, MIN_TANGENT=2, MAX_RAY=25, MAX_SHIFT=8;
-        static final String MODEL="crossing-priorities-v2";
+        static final String MODEL="crossing-priorities-v4";
         record Approach(double at,double lateral,long way,long node,P point,double rayMetres,double angle,String kind,JunctionHit junction){}
         record Arm(Way way,P from,P to){}
         record Junction(double at,long node,long way,String highway,P from,P to){}
@@ -1199,7 +1199,7 @@ public final class CrossingGaps {
         }
         static final class Candidate {
             final GEdge base; final double at; final P p; final long left,right; final String evidence;
-            int id,rank; double[] reduction,after,deficitReduction;
+            int id,rank; double[] reduction,after,deficitReduction,splitLengths,pressureLengths,splitPenalty,adjustedGain;double beforeRouteLength,objectiveScore;
             List<Long> approachNodes=List.of();List<String> approachKinds=List.of();double[] approachMetres=new double[0],approachAngles=new double[0];JunctionHit junction;
             Candidate geometry(JunctionHit j,List<Long> nodes,double[] metres,double[] angles,String... kinds){
                 junction=j;approachNodes=nodes;approachKinds=List.of(kinds);approachMetres=metres;approachAngles=angles;return this;
@@ -1223,7 +1223,7 @@ public final class CrossingGaps {
             Simulation current; final Map<Candidate,Trial> cache=new IdentityHashMap<>();
             State(List<GEdge> edges){base=edges;Map<Integer,Gap> original=new HashMap<>();for(GEdge e:edges)original.put(e.g.id,e.g);current=new Simulation(edges,original,Metrics.of(edges));}
         }
-        record Trial(Candidate candidate,Simulation sim,double[] gain,double[] severity,double score,double severityScore){}
+        record Trial(Candidate candidate,Simulation sim,double[] gain,double[] severity,double[] sides,double[] pressure,double before,double[] penalty,double[] adjusted,double score,double severityScore){}
         record Bound(State state,Candidate candidate,double red,double severity){}
         static double sum(double[] a){return Arrays.stream(a).sum();}
         static double[] diff(double[] a,double[] b){double[] d=new double[a.length];for(int i=0;i<d.length;i++)d[i]=a[i]-b[i];return d;}
@@ -1233,8 +1233,39 @@ public final class CrossingGaps {
             Gap g=e.g;for(Event ev:g.sourceRoad.events)if(Math.abs(at-ev.at)<EXISTING)return true;
             return e.a.crossing()&&at-g.sourceFrom<EXISTING||e.b.crossing()&&g.sourceTo-at<EXISTING;
         }
+        record AxisVisit(GNode node,double metres){}
+        // Check the same connected road across OSM way boundaries, not merely
+        // events stored on the candidate's source way. Do not follow side streets.
+        static double crossingDistanceAlongAxis(Way axis,List<AxisVisit> starts,double radius,String ignoreKey){
+            PriorityQueue<AxisVisit> queue=new PriorityQueue<>(Comparator.comparingDouble(AxisVisit::metres));
+            Set<GNode> visited=Collections.newSetFromMap(new IdentityHashMap<>());
+            queue.addAll(starts);
+            while(!queue.isEmpty()){
+                AxisVisit visit=queue.remove();GNode node=visit.node;
+                if(visit.metres>=radius)break;
+                if(!visited.add(node))continue;
+                if(node.crossing()&&!node.key.equals(ignoreKey))return visit.metres;
+                if(node.terminal())continue;
+                for(GEdge other:node.edges){
+                    Way w=other.g.sourceRoad.w;
+                    if(w!=axis&&(!sameNamedStreet(axis,w)||!sameLevel(axis,w)))continue;
+                    queue.add(new AxisVisit(other.other(node),visit.metres+other.g.length));
+                }
+            }
+            return Double.POSITIVE_INFINITY;
+        }
+        static boolean crossingAlongAxis(GEdge edge,double at,double radius){
+            return crossingDistanceAlongAxis(edge.g.sourceRoad.w,List.of(new AxisVisit(edge.a,at-edge.g.sourceFrom),new AxisVisit(edge.b,edge.g.sourceTo-at)),radius,"")<radius;
+        }
         static boolean allowed(GEdge e,double at){
-            Gap g=e.g;return at-g.sourceFrom>=MIN_CUT&&g.sourceTo-at>=MIN_CUT&&!nearExisting(e,at)&&!nearBoundary(point(g.sourcePoints,at));
+            Gap g=e.g;return at-g.sourceFrom>=MIN_CUT&&g.sourceTo-at>=MIN_CUT&&!nearExisting(e,at)
+                &&!crossingAlongAxis(e,at,EXISTING)&&!nearBoundary(point(g.sourcePoints,at));
+        }
+        static boolean servedJunction(Approach approach,List<GEdge> roadEdges){
+            double at=approach.junction.junction.at;
+            for(GEdge edge:roadEdges)if(at>=edge.g.sourceFrom-.001&&at<=edge.g.sourceTo+.001
+                &&crossingAlongAxis(edge,Math.max(edge.g.sourceFrom,Math.min(edge.g.sourceTo,at)),SERVED_JUNCTION))return true;
+            return false;
         }
         static boolean singleAxis(Way road,P a,P b,P center,Grid<Seg> roads){
             // Do not estimate a full-width crossing on just one carriageway of a divided road.
@@ -1258,6 +1289,8 @@ public final class CrossingGaps {
                 if(w.publicMotorRoad())roads.add(new Seg(w,a,b,i),a,b);
             }
             List<Candidate> out=new ArrayList<>();
+            Map<Way,List<GEdge>> byRoad=new IdentityHashMap<>();
+            for(GEdge e:edges)byRoad.computeIfAbsent(e.g.sourceRoad.w,k->new ArrayList<>()).add(e);
             for(GEdge e:edges){
                 Gap g=e.g;Way w=g.sourceRoad.w;
                 if(g.gradeOnly||g.roundabout||w.grade()||w.tag("expressway").equals("yes")||w.klass().endsWith("_link")||!g.oppositeEdges.isEmpty()||g.length<2*MIN_CUT||
@@ -1307,6 +1340,11 @@ public final class CrossingGaps {
                 // opposite side, not a bare highway tag or a guessed driveway.
                 for(Approach a:approaches){
                     double at=a.at;JunctionHit jh=a.junction;if(!allowed(e,at))continue;
+                    // A branch joining a longitudinal sidewalk is weak evidence:
+                    // do not invent a second crossing at an already served junction.
+                    // Explicit transverse desire lines and two facing approaches
+                    // are screened separately rather than discarded by this rule.
+                    if(!a.kind.equals("terminal")&&servedJunction(a,byRoad.get(w)))continue;
                     P p=point(g.sourcePoints,at),u=point(g.sourcePoints,Math.max(g.sourceFrom,at-2)),v=point(g.sourcePoints,Math.min(g.sourceTo,at+2));
                     double len=u.dist(v);if(len<.1||!singleAxis(w,u,v,p,roads))continue;
                     for(Seg f:feet.query(p,p,MAX_APPROACH)){
@@ -1372,9 +1410,37 @@ public final class CrossingGaps {
             if(Math.abs(m.total-s.current.metrics.total)>.001)throw new IllegalStateException("Proposal changed network length!");
             return new Simulation(edges,originals,m);
         }
+        static double splitPenalty(double left,double right,double target){
+            double dl=Math.max(0,target-left),dr=Math.max(0,target-right);
+            // Units are equivalent metres. Coefficient 2 makes a balanced cut
+            // of an interval just above T marginally worthwhile, while a tiny
+            // sliver next to an existing crossing carries a substantial cost.
+            return 2*(dl*dl+dr*dr)/target;
+        }
         static Trial trial(State s,Candidate c,int objective){
             Simulation sim=simulate(s,c);double[] gain=diff(s.current.metrics.red,sim.metrics.red),severity=diff(s.current.metrics.deficit,sim.metrics.deficit);
-            return new Trial(c,sim,gain,severity,objective<0?sum(gain):gain[objective],objective<0?sum(severity):severity[objective]);
+            double before=s.current.edges.stream().filter(e->s.current.originals.get(e.g.id).id==c.base.g.id&&c.at>e.g.sourceFrom&&c.at<e.g.sourceTo).findFirst().orElseThrow().best.length;
+            double[] sides={-1,-1},pressure={-1,-1};String key="proposal:"+c.id;
+            for(GEdge edge:sim.edges){
+                int i=edge.b.key.equals(key)?0:edge.a.key.equals(key)?1:-1;
+                if(i<0)continue;
+                sides[i]=edge.best.length;
+                // A long witness can turn at a junction even when the next
+                // crossing straight along this street is very close. Cap each
+                // pressure length by that actual same-axis crossing distance.
+                GNode away=i==0?edge.a:edge.b;
+                double axisDistance=crossingDistanceAlongAxis(edge.g.sourceRoad.w,List.of(new AxisVisit(away,edge.g.length)),LIMITS[LIMITS.length-1],key);
+                pressure[i]=Math.min(sides[i],axisDistance);
+            }
+            if(sides[0]<=0||sides[1]<=0)throw new IllegalStateException("Missing crossing split side");
+            double[] penalty=new double[LIMITS.length],adjusted=new double[LIMITS.length];
+            for(int i=0;i<LIMITS.length;i++){
+                int target=LIMITS[i];
+                // Do not reward or penalise a cut for scenarios where the
+                // affected edge was already compliant before this step.
+                if(before>target){penalty[i]=splitPenalty(pressure[0],pressure[1],target);adjusted[i]=gain[i]-penalty[i];}
+            }
+            return new Trial(c,sim,gain,severity,sides,pressure,before,penalty,adjusted,objective<0?sum(adjusted):adjusted[objective],objective<0?sum(severity):severity[objective]);
         }
         // Optimistic improvement bound: an edge with an intact maximum witness
         // cannot become green merely because another part of the graph was cut.
@@ -1408,6 +1474,7 @@ public final class CrossingGaps {
             Map<Integer,List<GEdge>> byOriginal=new HashMap<>();for(GEdge e:s.current.edges)byOriginal.computeIfAbsent(s.current.originals.get(e.g.id).id,k->new ArrayList<>()).add(e);
             for(Candidate c:s.candidates)if(c.rank==0){
                 for(GEdge e:byOriginal.get(c.base.g.id))if(c.at>e.g.sourceFrom&&c.at<e.g.sourceTo){
+                    if(objective>=0&&e.best.length<=LIMITS[objective])break;
                     double[] w=weights.getOrDefault(e.g.id,new double[2]);result.add(new Bound(s,c,w[0],w[1]));break;
                 }
             }
@@ -1426,6 +1493,17 @@ public final class CrossingGaps {
             check(Math.abs(t.gain[5]-1000)<.001&&Math.abs(t.gain[4])<.001,"1000m interval split into two 500m intervals");
             Bound bound=bounds(s,-1).get(0);check(bound.red+1e-6>=t.score,"Witness red bound dominates simulated gain");
             check(Math.abs(t.sim.metrics.deficit[5])<.001,"500m severity after split");
+            check(Math.abs(t.sides[0]-500)<.001&&Math.abs(t.sides[1]-500)<.001&&t.penalty[5]==0,"Balanced target-sized split has no penalty");
+            check(splitPenalty(30,230,250)>splitPenalty(130,130,250),"Two-sided pressure favours balanced cuts of the same interval");
+            check(30-splitPenalty(30,600,400)<0,"Tiny slice rejected even if its own red length disappears");
+            check(401-splitPenalty(200.5,200.5,400)>0,"Balanced split just over target remains worthwhile");
+            check(splitPenalty(400,800,400)==0,"Long intervals remain available for later cuts");
+            GNode cutNode=new GNode(901,"proposal:901",new P(5000,5000));cutNode.kind="node";
+            GNode ordinary=new GNode(902,"ordinary",new P(5010,5000));
+            Gap dummy=new Gap();dummy.length=10;dummy.sourceRoad=edges.get(0).g.sourceRoad;
+            new GEdge(cutNode,ordinary,dummy);
+            check(Double.isInfinite(crossingDistanceAlongAxis(dummy.sourceRoad.w,List.of(new AxisVisit(ordinary,10)),500,cutNode.key)),"Pressure search must not return to the very crossing being proposed");
+
             // Genuine terminal approaches at a shared public-street node.
             V ja=new V(810,new P(5500,5000));
             Way axis=testWay(811,"Axis","secondary",true,va,ja,vb);
@@ -1470,11 +1548,24 @@ public final class CrossingGaps {
             Data cornerData=new Data(List.of(axis,south,corner,across),termini,"");
             List<Candidate> corners=find(cornerData,calculateEdges(cornerData,true));
             check(corners.size()==1&&corners.get(0).approachKinds.equals(List.of("street_corner")),"A corner aligned with a real same-side street and a longitudinal sidewalk remains eligible");
+            // Same junction, crossing on the other flank: the candidate is
+            // 32 m away (outside EXISTING), but the intersection is already served.
+            V existing=new V(847,new P(5522,5000));
+            Way axisSplitA=testWay(848,"Axis","secondary",true,va,ja);
+            Way axisSplitB=testWay(849,"Axis","secondary",true,ja,existing,vb);
+            List<Crossing> served=List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vb.id,vb.p,Map.of()),new Crossing(existing.id,existing.p,Map.of()));
+            Data servedCorner=new Data(List.of(axisSplitA,axisSplitB,south,corner,across),served,"");
+            check(find(servedCorner,calculateEdges(servedCorner,true)).isEmpty(),"Weak corner at an already served intersection rejected across way boundary");
+            V close=new V(850,new P(5508,5000));
+            Way nearSplit=testWay(851,"Axis","secondary",true,ja,close,vb);
+            List<Crossing> nearby=List.of(new Crossing(va.id,va.p,Map.of()),new Crossing(vb.id,vb.p,Map.of()),new Crossing(close.id,close.p,Map.of()));
+            Data nearbyPair=new Data(List.of(axisSplitA,nearSplit,street,approach,other),nearby,"");
+            check(find(nearbyPair,calculateEdges(nearbyPair,true)).isEmpty(),"Nearby existing crossing across OSM way boundary rejects duplicate even for paired approaches");
             Data falseCorner=new Data(List.of(axis,driveway,corner,across),termini,"");
             check(find(falseCorner,calculateEdges(falseCorner,true)).isEmpty(),"Corner at a driveway remains rejected");
             Data wrongSide=new Data(List.of(axis,street,corner,across),termini,"");
             check(find(wrongSide,calculateEdges(wrongSide,true)).isEmpty(),"Opposite-side street arm cannot validate a sidewalk bend");
-            System.out.println("Priority v2: terminal, direction, split-way, driveway, level, pair and verified corner regressions passed");
+            System.out.println("Priority v4: geometry, served junction and two-sided split pressure regressions passed");
             System.out.println("Priority candidate and counterfactual regression passed");
         }
         static void run(Data d,List<GEdge> edges,Path dest,int budget,int objective)throws IOException{
@@ -1497,7 +1588,7 @@ public final class CrossingGaps {
                     if(t==null){
                         t=trial(b.state,b.candidate,objective);
                         // Store only scores, not large simulated graphs, for other components.
-                        b.state.cache.put(b.candidate,new Trial(t.candidate,null,t.gain,t.severity,t.score,t.severityScore));evaluations++;tested++;
+                        b.state.cache.put(b.candidate,new Trial(t.candidate,null,t.gain,t.severity,t.sides,t.pressure,t.before,t.penalty,t.adjusted,t.score,t.severityScore));evaluations++;tested++;
                         if(evaluations%25==0)System.out.printf("Priority evaluations %d (step %d)%n",evaluations,step+1);
                     }
                     // A new cut must not worsen any of the six binary metrics.
@@ -1508,10 +1599,10 @@ public final class CrossingGaps {
                 }
                 if(best==null||best.score<=.001&&best.severityScore<=.001)break;
                 Simulation sim=best.sim==null?simulate(bestState,best.candidate):best.sim;
-                Candidate c=best.candidate;c.rank=order.size()+1;c.reduction=best.gain;c.deficitReduction=best.severity;
+                Candidate c=best.candidate;c.rank=order.size()+1;c.reduction=best.gain;c.deficitReduction=best.severity;c.splitLengths=best.sides;c.pressureLengths=best.pressure;c.beforeRouteLength=best.before;c.splitPenalty=best.penalty;c.adjustedGain=best.adjusted;c.objectiveScore=best.score;
                 red=diff(red,best.gain);deficit=diff(deficit,best.severity);c.after=red.clone();
                 order.add(c);bestState.selected.add(c);bestState.current=sim;bestState.cache.clear();
-                System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg red gain %.2f m, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),tested);
+                System.out.printf(Locale.ROOT,"Priority %d: %s OSM %d, avg adjusted score %.2f m, candidate trials %d%n",c.rank,c.base.g.name,c.base.g.sourceRoad.w.id,best.score/(objective<0?LIMITS.length:1),tested);
                 save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,false,objective);
             }
             save(d,dest,baseline,red,deficit,candidates,order,budget,evaluations,true,objective);
@@ -1525,7 +1616,7 @@ public final class CrossingGaps {
                     out.write("{\"type\":\"Feature\",\"properties\":{\"id\":"+c.id+",\"rank\":"+c.rank+",\"edgeId\":"+g.id+",\"component\":"+g.component+",\"name\":"+q(g.name)+",\"tt\":"+q(g.tt)+",\"class\":"+q(g.klass)+",\"way\":"+g.sourceRoad.w.id+",\"evidence\":"+q(c.evidence)+",\"approachWays\":["+c.left+","+c.right+"]");
                     out.write(",\"siteVerification\":\"not_surveyed\",\"approachNodes\":"+c.approachNodes+",\"approachKinds\":["+String.join(",",c.approachKinds.stream().map(CrossingGaps::q).toList())+"],\"approachMetres\":"+arr(c.approachMetres)+",\"approachAngles\":"+arr(c.approachAngles));
                     if(c.junction!=null){Junction j=c.junction.junction;out.write(",\"junction\":{\"node\":"+j.node+",\"way\":"+j.way+",\"highway\":"+q(j.highway)+",\"distance\":"+fmt(c.junction.distance)+"}");}
-                    if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after));
+                    if(c.rank>0)out.write(",\"redReduction\":"+arr(c.reduction)+",\"deficitReduction\":"+arr(c.deficitReduction)+",\"cityRedAfter\":"+arr(c.after)+",\"beforeRouteLength\":"+fmt(c.beforeRouteLength)+",\"splitLengths\":"+arr(c.splitLengths)+",\"pressureLengths\":"+arr(c.pressureLengths)+",\"splitPenalty\":"+arr(c.splitPenalty)+",\"adjustedGain\":"+arr(c.adjustedGain)+",\"objectiveScore\":"+fmt(c.objectiveScore));
                     out.write("},\"geometry\":{\"type\":\"Point\",\"coordinates\":"+coord(c.p)+"}}");
                 }
                 out.write("]}");

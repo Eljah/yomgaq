@@ -14,14 +14,14 @@ class Element{
 }
 class Section extends Element{constructor(){super();this.rows=[]}insertRow(){const row=new Element();row.insertCell=()=>{const e=new Element();row.append(e);return e};this.rows.push(row);this.append(row);return row}}
 const limits=[150,200,250,300,400,500];
-const feature={"type":"Feature","properties":{"id":29,"rank":29,"edgeId":8186,"component":96,"name":"улица Щапова","tt":"Щапов урамы","class":"residential","way":567556297,"evidence":"approach_to_sidewalk","approachWays":[488095537,1089187011],"siteVerification":"not_surveyed","approachNodes":[1667680807],"approachKinds":["street_branch"],"approachMetres":[5.72,9.18],"approachAngles":[63.99],"junction":{"node":295856386,"way":41459856,"highway":"residential","distance":5.12},"redReduction":[19.42,19.42,19.42,19.42,19.42,19.42],"deficitReduction":[16.05,14.93,13.81,12.68,10.44,8.19],"cityRedAfter":[2250206.14,2187351.15,2124246.85,2065178.14,1958553.43,1855466.23]},"geometry":{"type":"Point","coordinates":[49.1317043,55.7919386]}};
+const feature={"type":"Feature","properties":{"id":29,"rank":29,"edgeId":8186,"component":96,"name":"улица Щапова","tt":"Щапов урамы","class":"residential","way":567556297,"evidence":"approach_to_sidewalk","approachWays":[488095537,1089187011],"siteVerification":"not_surveyed","approachNodes":[1667680807],"approachKinds":["street_branch"],"approachMetres":[5.72,9.18],"approachAngles":[63.99],"junction":{"node":295856386,"way":41459856,"highway":"residential","distance":5.12},"redReduction":[19.42,19.42,19.42,19.42,19.42,19.42],"deficitReduction":[16.05,14.93,13.81,12.68,10.44,8.19],"beforeRouteLength":1000,"splitLengths":[500,500],"pressureLengths":[500,500],"splitPenalty":[0,0,0,0,0,0],"adjustedGain":[19.42,19.42,19.42,19.42,19.42,19.42],"cityRedAfter":[2250206.14,2187351.15,2124246.85,2065178.14,1958553.43,1855466.23]},"geometry":{"type":"Point","coordinates":[49.1317043,55.7919386]}};
 (async()=>{
 for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru','en']){
  const html=read('method-'+page+'.html');assert.match(html,/methods\.js/);assert.match(html,/methods\.css/);
  const els=Object.fromEntries(['article','tabs','audit','map-link','language'].map(id=>[id,new Element()]));
- const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v2&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v2&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
+ const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v4&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v4&baseModel=crossing-route-graph-v8&snapshot=2026-12-19T00%3A03%3A01Z'};
  const document={body:{dataset:{page}},documentElement:{},getElementById:id=>els[id],createElement:tag=>new Element(tag)};
- const d={model:'crossing-priorities-v2',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
+ const d={model:'crossing-priorities-v4',baseModel:'crossing-route-graph-v8',complete:true,objective:0,limits,features:[feature],networkLength:2340217.15,ranked:29,osmTimestamp:'2026-12-19T00:03:01Z'};
  const context=vm.createContext({URL,URLSearchParams,location,document,Node:Element,history:{replaceState(){}},fetch:async url=>{assert.equal(url,'priorities.geojson');return {ok:true,json:async()=>d}}});
  vm.runInContext(read('methods.js'),context);await new Promise(r=>setImmediate(r));
  assert.equal(document.documentElement.lang,lang);
@@ -29,7 +29,18 @@ for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru',
  assert.ok(els.article.children.filter(e=>e.tagName==='h2').length>=5);
  if(page==='priorities'){assert.match(els.article.textContent,/1112\.38/);assert.match(els.audit.textContent,/#29/);assert.match(els.audit.textContent,/116[.,]52/);assert.match(els.audit.textContent,/1667680807/);assert.match(els.audit.textContent,/295856386/)}
 }
+const mapSource=read('map.js');
+const filter=mapSource.match(/function visiblePriority\(f,limit,idx\)\{[\s\S]*?\n\}/)[0];
+const ctx=vm.createContext({featureById:new Map([[1,{properties:{routeLength:260}}],[2,{properties:{routeLength:600}}]]),routeLength:p=>p.routeLength});
+vm.runInContext(filter,ctx);
+const test=(edgeId,rank,red,score,sev=0)=>ctx.visiblePriority({properties:{edgeId,rank,redReduction:[red],adjustedGain:[score],deficitReduction:[sev]}},400,0);
+assert.equal(test(1,19,100,90),false);
+assert.equal(test(2,0,100,90),false);
+assert.equal(test(2,1,30,-400),false);
+assert.equal(test(2,1,100,90),true);
+assert.equal(test(2,1,0,0,20),true);
+assert.match(read('index.html'),/<option value="limit" selected/);
 assert.match(read('map.js'),/methodUrl\('priorities',p\.id\)/);
 for(const p of ['graph','metrics','priorities'])assert.match(read('index.html'),new RegExp('method-'+p+'\\.html'));
-console.log('КИЧҮ: 9 localized method screens and v2 priority audit passed');
+console.log('КИЧҮ: 9 localized method screens and v4 priority audit passed');
 })().catch(e=>{console.error(e);process.exitCode=1})

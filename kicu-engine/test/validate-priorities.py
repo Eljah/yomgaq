@@ -32,7 +32,7 @@ limits = [150, 200, 250, 300, 400, 500]
 first = None
 for objective in [0, *limits]:
     p = json.loads((folder / ('priorities' + ('-' + str(objective) if objective else '') + '.geojson')).read_text())
-    assert p['model'] == 'crossing-priorities-v2' and p['complete'] and p['objective'] == objective
+    assert p['model'] == 'crossing-priorities-v4' and p['complete'] and p['objective'] == objective
     assert p['baseModel'] == base['model'] and p['osmTimestamp'] == base['osmTimestamp'] and p['bbox'] == base['bbox']
     assert p['limits'] == limits and abs(p['networkLength'] - base['networkLength']) < .02
     signatures = []
@@ -60,7 +60,20 @@ for objective in [0, *limits]:
             assert 0 <= j['distance'] <= 40.01
         if x['rank']:
             ranked.append(x)
-        signatures.append((f['geometry'], {k:v for k,v in x.items() if k not in ('rank','redReduction','deficitReduction','cityRedAfter')}))
+            assert len(x['pressureLengths']) == len(x['splitLengths']) == 2
+            assert all(0 < a <= b+.02 for a,b in zip(x['pressureLengths'],x['splitLengths']))
+            for i,t in enumerate(limits):
+                if abs(x['beforeRouteLength']-t)>.011:
+                    penalty=2*sum(max(0,t-a)**2 for a in x['pressureLengths'])/t if x['beforeRouteLength']>t else 0
+                    adjusted=x['redReduction'][i]-penalty if x['beforeRouteLength']>t else 0
+                    assert abs(x['splitPenalty'][i]-penalty)<.08
+                    assert abs(x['adjustedGain'][i]-adjusted)<.09
+            expected_score=x['adjustedGain'][limits.index(objective)] if objective else sum(x['adjustedGain'])
+            assert abs(x['objectiveScore']-expected_score)<.05 and x['objectiveScore']>=-.01
+            if objective:
+                assert e['routeLength']>objective and x['beforeRouteLength']>objective
+
+        signatures.append((f['geometry'], {k:v for k,v in x.items() if k not in ('rank','redReduction','deficitReduction','cityRedAfter','beforeRouteLength','splitLengths','pressureLengths','splitPenalty','adjustedGain','objectiveScore')}))
     if first is None:
         first = signatures
     else:
