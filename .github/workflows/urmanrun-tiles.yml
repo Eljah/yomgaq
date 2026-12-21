@@ -5,12 +5,17 @@ on:
     paths:
       - 'src/main/java/org/yomgaq/gis/UrmanRunTiles.java'
       - 'urmanrun-tiles/validate.py'
+      - 'urmanrun-tiles/FOREST_REQUEST'
   workflow_dispatch:
     inputs:
       source_ref:
         description: Immutable commit containing UrmanRun/fresh scenario inputs
         type: string
-        default: a074b79de1bdd5e4d3d1930a4c326f8ba94ee035
+        default: aae4bd765e7f3a7fffb9be4a735a1179ceba3126
+      forest_only:
+        description: Replace only forest raster, preserving all other PNGs
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -22,15 +27,19 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || 'a074b79de1bdd5e4d3d1930a4c326f8ba94ee035' }}
+          ref: ${{ inputs.source_ref || 'aae4bd765e7f3a7fffb9be4a735a1179ceba3126' }}
           path: input
-          sparse-checkout: UrmanRun/fresh
+          sparse-checkout: |
+            UrmanRun/fresh
+            tiles
       - name: Compile and test Java renderer
         run: |
           mvn -B -ntp package
@@ -38,7 +47,12 @@ jobs:
           node --check urmanrun-tiles/site/tiles.js
       - name: Render every layer, threshold, scenario and entrance at z0–19
         run: |
-          java -Xmx5g -Djava.awt.headless=true -cp target/yomgaq.jar org.yomgaq.gis.UrmanRunTiles input/UrmanRun/fresh build/urmanrun-tiles
+          if [ "${{ inputs.forest_only }}" = true ] || { [ "$GITHUB_EVENT_NAME" = push ] && git diff --name-only HEAD^ HEAD | grep -qx 'urmanrun-tiles/FOREST_REQUEST'; }; then
+            java -Xmx5g -Djava.awt.headless=true -cp target/yomgaq.jar org.yomgaq.gis.UrmanRunTiles --replace-forest input/UrmanRun/fresh input/tiles build/urmanrun-tiles
+            python3 urmanrun-tiles/compare_nonforest.py input/tiles build/urmanrun-tiles
+          else
+            java -Xmx5g -Djava.awt.headless=true -cp target/yomgaq.jar org.yomgaq.gis.UrmanRunTiles input/UrmanRun/fresh build/urmanrun-tiles
+          fi
           python3 urmanrun-tiles/validate.py build/urmanrun-tiles
           du -sh build/urmanrun-tiles
       - uses: actions/upload-artifact@v4
