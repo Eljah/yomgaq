@@ -18,7 +18,7 @@ const feature={"type":"Feature","properties":{"id":29,"rank":29,"edgeId":8186,"c
 (async()=>{
 for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru','en'])for(const weighted of [false,true]){
  const html=read('method-'+page+'.html');assert.match(html,/methods\.js/);assert.match(html,/methods\.css/);
- const els=Object.fromEntries(['article','tabs','audit','map-link','language'].map(id=>[id,new Element()]));
+ const els=Object.fromEntries(['article','tabs','audit','map-link','language','brand'].map(id=>[id,new Element()]));
  const location={search:'?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v8&baseModel=crossing-route-graph-v10&snapshot=2026-12-19T00%3A03%3A01Z',href:'https://example.test/method-'+page+'.html?lang='+lang+'&candidate=29&objective=0&model=crossing-priorities-v8&baseModel=crossing-route-graph-v10&snapshot=2026-12-19T00%3A03%3A01Z'};
  if(weighted){location.search=location.search.replace('crossing-priorities-v8','crossing-priorities-apartments-v1')+'&weight=apartments';location.href=location.href.replace('crossing-priorities-v8','crossing-priorities-apartments-v1')+'&weight=apartments';}
  const document={body:{dataset:{page}},documentElement:{},getElementById:id=>els[id],createElement:tag=>new Element(tag)};
@@ -26,11 +26,13 @@ for(const page of ['graph','metrics','priorities'])for(const lang of ['tt','ru',
  const context=vm.createContext({URL,URLSearchParams,location,document,Node:Element,history:{replaceState(){}},fetch:async url=>{assert.equal(url,weighted?'priorities-apartments.geojson':'priorities.geojson');return {ok:true,json:async()=>d}}});
  vm.runInContext(read('methods.js'),context);await new Promise(r=>setImmediate(r));
  assert.equal(document.documentElement.lang,lang);
+ const expectedBrand=lang==='en'?'KİÇÜ':'КИЧҮ';assert.equal(els.brand.textContent,expectedBrand);assert.ok(document.title.startsWith(expectedBrand+' · '));
  assert.equal(els.tabs.children.length,3);
  assert.ok(els.article.children.filter(e=>e.tagName==='h2').length>=5);
  if(page==='priorities'){assert.ok(els.article.children.some(e=>e.id==='length-priorities'));assert.ok(els.article.children.some(e=>e.id==='apartment-demand'));assert.ok(els.article.children.some(e=>e.id==='comparison'));assert.ok(!els.article.children.some(e=>e.id==='example'||e.id==='serov'));assert.match(els.article.textContent,/675/);assert.match(els.article.textContent,/337[.,]5/);assert.match(els.article.textContent,/684[.,]5/);assert.match(els.article.textContent,/29[.,]75/);assert.match(els.article.textContent,/ρ · P/);assert.doesNotMatch(els.article.textContent,/1112\.38|11173609406|597187435/);assert.match(els.audit.textContent,/#29/);assert.match(els.audit.textContent,/116[.,]52/);assert.match(els.audit.textContent,/1667680807/);assert.match(els.audit.textContent,/295856386/);if(weighted)assert.match(els.audit.textContent,/apt-eq|фатир-экв|кв.-экв/);}
 }
 const mapSource=read('map.js');
+for(const [lang,expected] of [['tt','КИЧҮ'],['ru','КИЧҮ'],['en','KİÇÜ']]){const block=mapSource.split('\n').find(l=>l.startsWith(lang+':{'));assert.equal(block.match(/brand:'([^']+)'/)[1],expected);}
 const filter=mapSource.match(/function visiblePriority\(f,limit,idx\)\{[\s\S]*?\n\}/)[0];
 const ctx=vm.createContext({featureById:new Map([[1,{properties:{routeLength:260}}],[2,{properties:{routeLength:600}}]]),routeLength:p=>p.routeLength});
 vm.runInContext(filter,ctx);

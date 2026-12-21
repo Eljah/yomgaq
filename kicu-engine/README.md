@@ -1,4 +1,4 @@
-# КИЧҮ — crossing-free road routes
+# KİÇÜ — crossing-free road routes
 Independent Java 17/Maven calculation and three-language map. No dependency on or changes to the legacy sidewalk site.
 
 ## Reproduce
@@ -63,7 +63,7 @@ Greedy plan (v4): at each step maximize the **current** decrease in red length m
 
 Each resulting FeatureCollection (`priorities.geojson`, `priorities-150.geojson`, ..., `priorities-500.geojson`) carries the matching OSM snapshot, graph model, candidate coordinates, OSM road and approach IDs, evidence, rank, marginal reductions in red length and severity for all thresholds, and cumulative citywide red lengths. Unranked geometrically plausible candidates remain in GeoJSON and are available by ID in the methodology audit; they are not advertised as priority points on the map. Road colours remain binary and refer to the original graph; blue markers and the citywide before/after table represent the counterfactual, not completed crossings. The joint plan gives equal weight to all thresholds, not to population, crash risk or official road category.
 
-Reproduction: `java -Xmx5g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson --priorities=priorities.geojson --priority-scenarios --budget=200` (supply `--snapshot-time=...` for PBF-derived XML; `--archive` for an older snapshot). CI validates each scenario against the identical road snapshot and publishes only the КИЧҮ directory. The three methodology pages document the formulas and candidate audit; bookmark IDs are scoped to the priority model, base road graph model and OSM snapshot.
+Reproduction: `java -Xmx5g -jar target/crossing-gaps-1.0.0.jar fresh.osm crossings.geojson --priorities=priorities.geojson --priority-scenarios --budget=200` (supply `--snapshot-time=...` for PBF-derived XML; `--archive` for an older snapshot). CI validates each scenario against the identical road snapshot and publishes only the KİÇÜ directory. The three methodology pages document the formulas and candidate audit; bookmark IDs are scoped to the priority model, base road graph model and OSM snapshot.
 
 
 ### Priority model v3: served-junction and selected-threshold consistency
