@@ -68,6 +68,9 @@ jobs:
               assert abs(fs['depth40000M']/fs['depth4000M']-10)<1e-8
               assert fs['branchPolicy']=='downstream-length-shared-at-merges' and fs['depthMultiplier']==1
               assert fs['weightedForks']>0 and fs['unequalForks']>0
+              assert fs['initialSegmentWeight']=='source-branch-discharge'
+              assert any(abs(e[0]-48.92706867)<0.000002 and abs(e[1]-55.84577805)<0.000002 for e in d['entries']), 'Missing western cycleway entrance'
+              assert any(abs(e[0]-49.01951658)<0.000002 and abs(e[1]-55.82770397)<0.000002 for e in d['entries']), 'Missing eastern cycleway entrance'
               assert abs(fs['depth4000M']-2000)<1e-8 and abs(fs['depth40000M']-20000)<1e-8
               assert len(d['forestFlowTotal'])==fs['visibleSegments'] and len(d['forestFlow'])==fs['entrySegmentRows']
               assert all(len(e)==15 for e in d['forestFlow']+d['forestFlowTotal'])
