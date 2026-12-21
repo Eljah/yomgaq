@@ -1,0 +1,3 @@
+c9e047fdaf7d24eef249904b18115a8d5a0870bfdc26fb6a5c938b52ad9db0e1  kazan.osm.pbf
+2e907fc077d4d763932e1f673c29d0d02526de52ca68f3a75fe2f9a3719beb17  examples/kazan/codificator-geo.json
+208f5f62d98efadfe2ee2739204a121b6e23708401ef6be63e1d82f1df3fbb30  urmanrun/forest.geojson
