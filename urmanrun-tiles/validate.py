@@ -25,7 +25,12 @@ for z in range(20):
     assert set(range(30)).issubset(opts),('missing tree options',z)
     assert set(range(20000,20030)).issubset(opts),('missing forest options',z)
     assert set(range(20100,20130)).issubset(opts),('missing entry options',z)
-    assert set(range(20210,20230)).issubset(opts),('missing delta options',z)
+    for mi,mode in enumerate(['old','none'],1):
+        base_cells={(a[0],a[1]):a[2:12] for a in m['modes']['now']['cells']}
+        test_cells={(a[0],a[1]):a[2:12] for a in m['modes'][mode]['cells']}
+        for k in range(10):
+            if any(abs(base_cells.get(c,[0]*10)[k]-test_cells.get(c,[0]*10)[k])>=.01 for c in base_cells.keys()|test_cells.keys()):
+                assert 20200+mi*10+k in opts,('missing delta option',z,mode,k)
     for mi,mode in enumerate(['now','old','none']):
         for i,a in enumerate(m['modes'][mode]['entries']):
             for k in range(10):

@@ -133,7 +133,7 @@ public final class UrmanRunTiles {
   }
   static void delta(Pack p,int at,int tx,int ty,int n,List<Cell> cells,int mode,double dx,double dy)throws IOException{
     if(cells==null)return;for(int k=0;k<10;k++){BufferedImage im=indexed(HEAT,DELTA_PALETTE);Graphics2D g=pen(im,false);g.setComposite(AlphaComposite.Src);
-      for(Cell c:cells){double v=c.w[k];if(Math.abs(v)<.01)continue;double a=49.1+c.x*dx,b=55.8+c.y*dy;int bin=Math.min(16,Math.max(1,(int)Math.round(Math.min(.8,.18+Math.log1p(Math.abs(v))*.08)*20)));g.setColor(color(DELTA_PALETTE,bin+(v<0?16:0)));double x1=(x(a)*n-tx)*HEAT,x2=(x(a+dx)*n-tx)*HEAT,y1=(y(b+dy)*n-ty)*HEAT,y2=(y(b)*n-ty)*HEAT;g.fill(new Rectangle2D.Double(x1,y1,x2-x1,y2-y1));}
+      for(Cell c:cells){double v=c.w[k];if(Math.abs(v)<.01)continue;double a=49.1+c.x*dx,b=55.8+c.y*dy;int bin=Math.min(16,Math.max(1,(int)Math.round(Math.min(.8,.18+Math.log1p(Math.abs(v))*.08)*20)));g.setColor(color(DELTA_PALETTE,bin+(v<0?16:0)));double x1=(x(a)*n-tx)*HEAT,x2=(x(a+dx)*n-tx)*HEAT,y1=(y(b+dy)*n-ty)*HEAT,y2=(y(b)*n-ty)*HEAT;if(n<=4096){x1=Math.floor(x1);y1=Math.floor(y1);x2=Math.max(x1+1,x2);y2=Math.max(y1+1,y2);}g.fill(new Rectangle2D.Double(x1,y1,x2-x1,y2-y1));}
       g.dispose();p.ref(at,DELTA+mode*10+k,p.frame(pixels(im),HEAT,DELTA_PALETTE));}
   }
   static class HeatGrid {
@@ -149,7 +149,7 @@ public final class UrmanRunTiles {
     void draw(Pack p,int at,int tx,int ty,int n,Path2D forest)throws IOException{
       BufferedImage im=gray(HEAT);Graphics2D g=pen(im,false);AffineTransform tr=new AffineTransform(HEAT*n,0,0,HEAT*n,-tx*HEAT,-ty*HEAT);Shape shape=tr.createTransformedShape(forest);g.setColor(Color.WHITE);g.fill(shape);g.setColor(Color.GRAY);g.setStroke(new BasicStroke(.5f));g.draw(shape);g.dispose();byte[] mask=pixels(im);
       int[] indices=new int[HEAT*HEAT];boolean any=false;for(int j=0;j<HEAT;j++)for(int i=0;i<HEAT;i++){int q=j*HEAT+i;if(mask[q]!=0){any=true;indices[q]=at((tx+(i+.5)/HEAT)/n,(ty+(j+.5)/HEAT)/n);}}
-      if(!any)return;Map<Bytes,Integer> seen=new HashMap<>();for(int k=0;k<30;k++){byte[] raw=new byte[mask.length];for(int i=0;i<raw.length;i++)if(mask[i]!=0)raw[i]=(mask[i]&255)<200?33:grid[k][indices[i]];Bytes a=new Bytes(raw);Integer f=seen.get(a);if(f==null){f=p.frame(raw,HEAT,HEAT_PALETTE);seen.put(a,f);}p.ref(at,FOREST+k,f);}
+      if(!any){if(n>1024)return;Rectangle2D b=forest.getBounds2D();int i=Math.max(0,Math.min(HEAT-1,(int)((b.getCenterX()*n-tx)*HEAT))),q=Math.max(0,Math.min(HEAT-1,(int)((b.getCenterY()*n-ty)*HEAT)));mask[q*HEAT+i]=(byte)255;indices[q*HEAT+i]=at((tx+(i+.5)/HEAT)/n,(ty+(q+.5)/HEAT)/n);}Map<Bytes,Integer> seen=new HashMap<>();for(int k=0;k<30;k++){byte[] raw=new byte[mask.length];for(int i=0;i<raw.length;i++)if(mask[i]!=0)raw[i]=(mask[i]&255)<200?33:grid[k][indices[i]];Bytes a=new Bytes(raw);Integer f=seen.get(a);if(f==null){f=p.frame(raw,HEAT,HEAT_PALETTE);seen.put(a,f);}p.ref(at,FOREST+k,f);}
     }
   }
   record PackResult(String name,long bytes,int frames,int refs){}
