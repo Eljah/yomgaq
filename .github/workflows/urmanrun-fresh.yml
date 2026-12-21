@@ -66,9 +66,9 @@ jobs:
               assert m['underpassExtensionEdges']>0
               assert fs['gapSegments']>0 and fs['visibleGapSegments']>0
               assert abs(fs['depth40000M']/fs['depth4000M']-10)<1e-8
-              assert fs['branchPolicy']=='downstream-length-shared-at-merges' and fs['depthMultiplier']==3
+              assert fs['branchPolicy']=='downstream-length-shared-at-merges' and fs['depthMultiplier']==1
               assert fs['weightedForks']>0 and fs['unequalForks']>0
-              assert abs(fs['depth4000M']-6000)<1e-8 and abs(fs['depth40000M']-60000)<1e-8
+              assert abs(fs['depth4000M']-2000)<1e-8 and abs(fs['depth40000M']-20000)<1e-8
               assert len(d['forestFlowTotal'])==fs['visibleSegments'] and len(d['forestFlow'])==fs['entrySegmentRows']
               assert all(len(e)==15 for e in d['forestFlow']+d['forestFlowTotal'])
               for k in range(10):
