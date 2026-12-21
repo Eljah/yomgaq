@@ -16,7 +16,7 @@ concurrency:
 jobs:
   calculate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,7 +26,8 @@ jobs:
       - name: Build Java and validate UI
         run: |
           mvn -B -ntp package
-          node --check urmanrun/site/fresh.js
+          node --check urmanrun-tiles/site/tiles.js
+          java -Djava.awt.headless=true -cp target/yomgaq.jar org.yomgaq.gis.UrmanRunTiles --self-test
       - name: Download same latest regional source and bbox as YOMGAQ KICU
         run: |
           sudo apt-get update -qq
@@ -65,6 +66,15 @@ jobs:
           path: |
             kazan.osm.pbf
             build/fresh/
+      - name: Pre-render every static PNG layer and entrance tree z0–19
+        run: |
+          java -Xmx5g -Djava.awt.headless=true -cp target/yomgaq.jar org.yomgaq.gis.UrmanRunTiles build/fresh build/urmanrun-tiles
+          python3 urmanrun-tiles/validate.py build/urmanrun-tiles
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urmanrun-static-xyz-tiles
+          path: build/urmanrun-tiles/
+          compression-level: 0
       - uses: actions/checkout@v4
         with:
           ref: gh-pages
@@ -76,9 +86,20 @@ jobs:
         run: |
           test -f publish/UrmanRun/index.html
           if [ ! -f publish/UrmanRun/legacy.html ]; then cp publish/UrmanRun/index.html publish/UrmanRun/legacy.html; fi
-          cp urmanrun/site/* publish/UrmanRun/
-          mkdir -p publish/UrmanRun/fresh
-          cp build/fresh/* publish/UrmanRun/fresh/
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+          entries=subprocess.check_output(['git','-C','publish','ls-tree','-rl','HEAD']).decode().splitlines()
+          size=sum(int(x.split()[3]) for x in entries if len(x.split())>=5 and x.split()[3].isdigit() and not x.split('\t',1)[1].startswith('UrmanRun/tiles/') and not x.split('\t',1)[1] in ['UrmanRun/fresh/now.json','UrmanRun/fresh/old.json','UrmanRun/fresh/none.json'])
+          tile_bytes=sum(p.stat().st_size for p in Path('build/urmanrun-tiles').rglob('*') if p.is_file())
+          assert size+tile_bytes<=1073741824, 'Pages capacity exceeded; validated tile archive retained'
+          PY
+          cp urmanrun-tiles/site/* publish/UrmanRun/
+          rm -rf publish/UrmanRun/tiles
+          mkdir -p publish/UrmanRun/tiles publish/UrmanRun/fresh
+          cp -a build/urmanrun-tiles/. publish/UrmanRun/tiles/
+          cp build/fresh/manifest.json build/fresh/forest.geojson build/fresh/input-sha256.txt publish/UrmanRun/fresh/
+          rm -f publish/UrmanRun/fresh/now.json publish/UrmanRun/fresh/old.json publish/UrmanRun/fresh/none.json
           cd publish
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com

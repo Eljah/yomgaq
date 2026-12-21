@@ -1,7 +1,7 @@
 name: UrmanRun archive complete static tiles if Pages capacity is exceeded
 on:
   workflow_run:
-    workflows: ["UrmanRun static XYZ PNG tiles"]
+    workflows: ["UrmanRun static XYZ PNG tiles", "UrmanRun — Lebyazhye on current YOMGAQ graph"]
     types: [completed]
 permissions:
   actions: read
