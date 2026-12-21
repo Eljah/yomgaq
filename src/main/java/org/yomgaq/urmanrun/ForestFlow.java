@@ -11,6 +11,7 @@ import java.util.*;
 /** Outward, distance-attenuated, branch-conserving potential flow on the clipped WALK network. */
 final class ForestFlow {
  static final double MIN_VISIBLE=1.0, MIN_HALF_LIFE_M=25, REFERENCE_WEIGHT=4000, REFERENCE_DEPTH_M=2000;
+ static final double ENTRY_MIN_DISPLACEMENT_M=100, ENTRY_MIN_INTERIOR_M=30;
  static final double LOG2=Math.log(2);
  static final Set<String> TRAILS=Set.of("path","footway","track","pedestrian","steps","bridleway","cycleway","service","living_street","residential","unclassified");
  static final Set<String> MAPPED_TRAILS=Set.of("path","footway","track","pedestrian","steps","bridleway","cycleway");
@@ -18,7 +19,7 @@ final class ForestFlow {
  record Arc(int from,int to,double len,int segment){}
  record Segment(Node a,Node b){}
  record Q(int v,double d){}
- record Network(List<Node> nodes,List<Arc> arcs,List<List<Integer>> out,List<Segment> segments,Map<String,List<Integer>> byCoord,Map<String,Integer> topologyIds,BitSet trailArcs,BitSet trailReachable,BitSet gapSegments,BitSet underpassSegments){}
+ record Network(List<Node> nodes,List<Arc> arcs,List<List<Integer>> out,List<Segment> segments,Map<String,List<Integer>> byCoord,Map<String,Integer> topologyIds,BitSet trailArcs,BitSet trailReachable,Map<Integer,List<Node>> coreWitness,Map<Integer,Boolean> entranceCache,BitSet gapSegments,BitSet underpassSegments){}
  record Spread(double[][] segmentMid,double[] absorbed,double[] terminal,double[] reachableDepth,int forks,int unequalForks){}
  record BranchPlan(double[] capacity,double[] edgeWeight,int forks,int unequalForks){}
  // On an unbranched trail the visible range (one apartment-equivalent) is proportional to the initial weight.
@@ -46,7 +47,7 @@ final class ForestFlow {
    BitSet reachable=new BitSet();ArrayDeque<Integer> queue=new ArrayDeque<>();
    for(int i=trailArcs.nextSetBit(0);i>=0;i=trailArcs.nextSetBit(i+1)){int v=arcs.get(i).from;if(!reachable.get(v)){reachable.set(v);queue.add(v);}}
    while(!queue.isEmpty())for(int v:incoming.get(queue.remove()))if(!reachable.get(v)){reachable.set(v);queue.add(v);}
-   return new Network(nodes,arcs,out,segments,byCoord,ids,trailArcs,reachable,new BitSet(),new BitSet());
+   return new Network(nodes,arcs,out,segments,byCoord,ids,trailArcs,reachable,new HashMap<>(),new HashMap<>(),new BitSet(),new BitSet());
   }
  }
  static boolean eligible(Graph.Edge e,OsmData osm){if(!e.osmType().equals("way")||e.osmId()<0)return false;var w=osm.ways.get(e.osmId());return w==null||TRAILS.contains(w.tags().getOrDefault("highway",""));}
@@ -95,7 +96,20 @@ final class ForestFlow {
  }
  static String clipKey(Coordinate p,Coordinate a,Coordinate z,int from,int to){if(p.distance(a)<1e-9)return "v"+from;if(p.distance(z)<1e-9)return "v"+to;return "b"+Math.min(from,to)+"/"+Math.max(from,to)+"/"+coordinate(p.x,p.y);}
  static int clipNode(Builder b,Coordinate p,Coordinate a,Coordinate z,int from,int to){return b.node(clipKey(p,a,z,from,to),p);}
- static boolean validEntrance(Network n,String key){Integer v=n.topologyIds.get(key);return v!=null&&n.trailReachable.get(v);}
+ static boolean validEntrance(Network n,String key){
+  Integer v=n.topologyIds.get(key);if(v==null||!n.trailReachable.get(v))return false;
+  return n.entranceCache.computeIfAbsent(v,root->{
+   Node origin=n.nodes.get(root);BitSet visited=new BitSet();ArrayDeque<Integer> q=new ArrayDeque<>();visited.set(root);q.add(root);
+   while(!q.isEmpty()){
+    int from=q.remove();
+    for(int i:n.out.get(from)){
+     Arc a=n.arcs.get(i);
+     for(Node w:n.coreWitness.getOrDefault(i,List.of()))if(Math.hypot((w.x-origin.x)*LebyazhyeRun.SX,(w.y-origin.y)*LebyazhyeRun.SY)>=ENTRY_MIN_DISPLACEMENT_M)return true;
+     if(!visited.get(a.to)&&n.trailReachable.get(a.to)){visited.set(a.to);q.add(a.to);}
+    }
+   }return false;
+  });
+ }
  static void addClipped(Builder b,Geometry part,Coordinate a,Coordinate z,int from,int to,double len,double geomLen,boolean fw,boolean bw,boolean mappedTrail,org.locationtech.jts.geom.prep.PreparedGeometry interior){
   if(part instanceof LineString l){if(l.getLength()<1e-12)return;Coordinate p=l.getCoordinateN(0),q=l.getCoordinateN(l.getNumPoints()-1);if(p.distance(a)>q.distance(a)){Coordinate temp=p;p=q;q=temp;}
    int u=clipNode(b,p,a,z,from,to),v=clipNode(b,q,a,z,from,to);double d=len*l.getLength()/geomLen;
@@ -115,7 +129,15 @@ final class ForestFlow {
    if(extended&&!prepared.covers(line))addClipped(b,line.difference(forest),a,z,e.from(),e.to(),e.lengthM(),line.getLength(),e.forward(),e.backward(),false,prepared);
    if(crossings.ways.contains(e.osmId()))for(int i=before;i<b.segments.size();i++){Segment seg=b.segments.get(i);tunnelSegments.add(segmentKey(seg.a,seg.b));}
   }
-  Network n=b.build();if(n.segments.isEmpty())throw new IllegalStateException("Empty forest trail network");for(int i=0;i<n.segments.size();i++){Segment s=n.segments.get(i);if(gapPrepared.covers(Geo.point((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2)))n.gapSegments.set(i);if(tunnelSegments.contains(segmentKey(s.a,s.b)))n.underpassSegments.set(i);}return n;
+  Network n=b.build();
+  // A mapped trail must reach the forest core, not merely graze the outer boundary.
+  var core=PreparedGeometryFactory.prepare(LebyazhyeRun.geographic(LebyazhyeRun.metric(forest).buffer(-ENTRY_MIN_INTERIOR_M)));
+  for(int i=n.trailArcs.nextSetBit(0);i>=0;i=n.trailArcs.nextSetBit(i+1)){
+   Arc a=n.arcs.get(i);Node u=n.nodes.get(a.from),v=n.nodes.get(a.to);List<Node> evidence=new ArrayList<>();
+   for(Node w:List.of(u,new Node((u.x+v.x)/2,(u.y+v.y)/2),v))if(core.covers(Geo.point(w.x,w.y)))evidence.add(w);
+   if(!evidence.isEmpty())n.coreWitness.put(i,evidence);
+  }
+  if(n.segments.isEmpty())throw new IllegalStateException("Empty forest trail network");for(int i=0;i<n.segments.size();i++){Segment s=n.segments.get(i);if(gapPrepared.covers(Geo.point((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2)))n.gapSegments.set(i);if(tunnelSegments.contains(segmentKey(s.a,s.b)))n.underpassSegments.set(i);}return n;
  }
  // The outward DAG contains all reachable graph arcs, not only a shortest-path tree.
  // At reconvergence the downstream capacity is shared between incoming outward arcs.
@@ -158,15 +180,21 @@ final class ForestFlow {
    for(int i=0;i<n.segments.size();i++){double[] a=spread.segmentMid[i];for(int k=0;k<10;k++)total[i][k]+=a[k];if(visible(a)){roots.add(row(n.segments.get(i),root,a));for(int k=0;k<10;k++)if(a[k]>=MIN_VISIBLE)rootMasks[root]|=1<<k;}}
   }
   int mask=0,visibleGapSegments=0,visibleUnderpassSegments=0;for(int i=0;i<total.length;i++)if(visible(total[i])){if(n.gapSegments.get(i))visibleGapSegments++;if(n.underpassSegments.get(i))visibleUnderpassSegments++;totals.add(row(n.segments.get(i),-1,total[i]));for(int k=0;k<10;k++)if(total[i][k]>=MIN_VISIBLE)mask|=1<<k;}
-  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",1);summary.put("initialSegmentWeight","source-branch-discharge");summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",MIN_HALF_LIFE_M);summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedInteriorTrailArcs",n.trailArcs.cardinality());summary.put("trailReachableNodes",n.trailReachable.cardinality());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("underpassSegments",n.underpassSegments.cardinality());summary.put("visibleUnderpassSegments",visibleUnderpassSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
+  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",1);summary.put("initialSegmentWeight","source-branch-discharge");summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",MIN_HALF_LIFE_M);summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedInteriorTrailArcs",n.trailArcs.cardinality());summary.put("coreTrailWitnessArcs",n.coreWitness.size());summary.put("trailReachableNodes",n.trailReachable.cardinality());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("underpassSegments",n.underpassSegments.cardinality());summary.put("visibleUnderpassSegments",visibleUnderpassSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
  }
  static void selfTest(){
-  Builder gate=new Builder();for(int i=0;i<7;i++)gate.node("v"+i,new Coordinate(i,i));
+  Builder gate=new Builder();
+  for(int i=0;i<9;i++)gate.node("v"+i,new Coordinate(49+i*.0001,55.8));
+  int far=gate.node("far",new Coordinate(49.003,55.8));
   gate.arc(0,1,23);gate.arc(1,0,23); // residential dead end
-  gate.arc(2,3,20);gate.arc(3,4,90,true);gate.arc(4,3,90,true); // street reaches mapped path
-  gate.arc(5,6,30);gate.arc(6,5,30); // another street, no trail
+  gate.arc(2,3,20);gate.arc(3,far,180,true); // street reaches deep mapped path
+  gate.arc(5,6,30,true);gate.arc(6,5,30,true); // mapped micro-stub
+  gate.arc(7,8,10,true); // boundary-parallel path, no core witness
   Network validated=gate.build();
-  if(validEntrance(validated,"v0")||validEntrance(validated,"v5")||!validEntrance(validated,"v2")||!validEntrance(validated,"v3")||validEntrance(validated,"missing"))throw new AssertionError("Real trail entrance validation");
+  for(int i=validated.trailArcs.nextSetBit(0);i>=0;i=validated.trailArcs.nextSetBit(i+1)){
+   Arc a=validated.arcs.get(i);if(a.from==3||a.from==5||a.from==6)validated.coreWitness.put(i,List.of(validated.nodes.get(a.to)));
+  }
+  if(validEntrance(validated,"v0")||validEntrance(validated,"v5")||validEntrance(validated,"v7")||!validEntrance(validated,"v2")||!validEntrance(validated,"v3")||validEntrance(validated,"missing"))throw new AssertionError("Real trail entrance and minimum penetration validation");
 
   Builder b=new Builder();for(int i=0;i<4;i++)b.node("v"+i,new Coordinate(i,i));double len=halfLife(4000);b.arc(0,1,len);b.arc(1,2,len);b.arc(1,3,3*len);b.arc(2,1,len);Network n=b.build();Spread s=spread(n,List.of(0),new double[]{4000,40000});
   // 2000 reaches the fork; one quarter takes the short branch, three quarters the long branch.

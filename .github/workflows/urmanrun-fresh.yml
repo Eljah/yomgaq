@@ -48,6 +48,7 @@ jobs:
           p=Path('build/fresh')
           m=json.loads((p/'manifest.json').read_text())
           assert m["changedOldWeight"]>0 and m["changedNoneWeight"]>0, "Rail scenarios must affect residential routes"
+          assert m['entryMinDisplacementM']==100 and m['entryMinInteriorM']==30
           assert m['validatedEntranceCount']>0 and m['rejectedEntranceCount']==len(m['rejectedBoundaryContacts'])
           assert m['codificatorMatched']>0 and m['tunnelEdges']>0
           assert m['oldConnectorLengthM']>0 and m['attachedHomes']>0
@@ -57,7 +58,7 @@ jobs:
               d=json.loads((p/(mode+'.json')).read_text())
               assert len(d['entries'])==s['entrances']==m['validatedEntranceCount']
               assert not ({tuple(e[:2]) for e in d['entries']} & {tuple(e[:2]) for e in m['rejectedBoundaryContacts']})
-              assert s['forestFlow']['mappedInteriorTrailArcs']>0
+              assert s['forestFlow']['mappedInteriorTrailArcs']>0 and s['forestFlow']['coreTrailWitnessArcs']>0
               assert all(abs(w)<0.1 for w in s['forestFlow']['unmatchedWeight']), 'A weighted entrance has no mapped interior trail'
               assert len(d['edges'])==s['edges']
               assert all(len(e)==15 for e in d['edges'])

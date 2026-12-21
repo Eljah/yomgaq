@@ -57,6 +57,7 @@ if([200,400,500,800].includes(Number(params.get('radius'))))$('crossing-catchmen
 if(params.get('catchment')==='nearest')$('crossing-catchment-metric').value='nearest';
 let lang=['tt','ru','en'].includes(params.get('lang'))?params.get('lang'):'tt',data=null;const t=k=>dict[lang][k]||k;
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:9,maxZoom:19}).fitBounds([[55.5569494,48.7235616],[55.9538704,49.4521040]]);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 L.control.zoom({position:'topright'}).addTo(map);
 const base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 const group=L.layerGroup().addTo(map);
@@ -442,3 +443,4 @@ function loadPriorities(){
 loadPriorities();
 loadHouseData();
 loadCrossingWeights();
+

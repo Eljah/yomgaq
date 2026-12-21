@@ -69,7 +69,7 @@ jobs:
             git -C "$DEST" switch --orphan urmanrun-tiles-data
           fi
           cp -a "$RUNNER_TEMP/urmanrun-site/." "$DEST/"
-          git -C "$DEST" add index.html tiles.js fresh.css vendor tiles UrmanRun
+          git -C "$DEST" add index.html tiles.js fresh.css method-*.html methods.css methods.js vendor tiles UrmanRun
           git -C "$DEST" diff --cached --quiet || git -C "$DEST" commit -m "UrmanRun: complete raster release and immutable scenario inputs"
           git -C "$DEST" push origin HEAD:urmanrun-tiles-data
           echo "sha=$(git -C "$DEST" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -87,14 +87,15 @@ jobs:
         run: |
           [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
           cd publish
-          cp "$RUNNER_TEMP/urmanrun-site/index.html" "$RUNNER_TEMP/urmanrun-site/tiles.js" "$RUNNER_TEMP/urmanrun-site/fresh.css" UrmanRun/
+          cp "$RUNNER_TEMP/urmanrun-site/index.html" "$RUNNER_TEMP/urmanrun-site/tiles.js" "$RUNNER_TEMP/urmanrun-site/fresh.css" "$RUNNER_TEMP"/urmanrun-site/method-*.html "$RUNNER_TEMP/urmanrun-site/methods.css" "$RUNNER_TEMP/urmanrun-site/methods.js" UrmanRun/
           printf '{"commit":"%s","metadataBlob":"%s"}\n' "$RELEASE" "$METADATA" > UrmanRun/tile-source.json
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add UrmanRun/index.html UrmanRun/tiles.js UrmanRun/fresh.css UrmanRun/tile-source.json
+          git add UrmanRun/index.html UrmanRun/tiles.js UrmanRun/fresh.css UrmanRun/method-*.html UrmanRun/methods.css UrmanRun/methods.js UrmanRun/tile-source.json
           if ! git diff --cached --quiet; then
             git commit -m "UrmanRun: publish static raster release $RELEASE"
             git pull --rebase origin gh-pages
             git push origin HEAD:gh-pages
           fi
           gh api --method POST repos/"$GITHUB_REPOSITORY"/pages/builds
+
