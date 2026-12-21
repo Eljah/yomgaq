@@ -55,6 +55,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: maven
       - name: Build Java and validate UI
         run: |
           mvn -B -ntp package
@@ -77,8 +78,8 @@ jobs:
           m=json.loads((p/'manifest.json').read_text())
           surface=os.environ['PROFILE']=='surface'
           assert m['crossingProfile']==os.environ['PROFILE']
-          if not surface: assert m["changedOldWeight"]>0
-          assert (m["changedNoneWeight"]==0 if surface else m["changedNoneWeight"]>0)
+          assert m["changedOldWeight"]>0
+          assert m["changedNoneWeight"]>0
           assert (m['gradeSeparatedRemovedEdges']>0 if surface else m['gradeSeparatedRemovedEdges']==0)
           assert m['entryMinDisplacementM']==100 and m['entryMinInteriorM']==30
           assert m['validatedEntranceCount']>0 and m['rejectedEntranceCount']==len(m['rejectedBoundaryContacts'])
@@ -99,9 +100,10 @@ jobs:
               assert m['unifiedForestComponents']==1 and m['originalForestComponents']>1
               assert m['filledInteriorWindows']>0 and m['remainingInteriorWindows']==0
               if surface:
-                  assert 1419107799 in m['gradeSeparatedRemovedWays']
-                  assert not m['gorkyUnderpasses'] and m['underpassExtensionEdges']==0
-                  assert fs['underpassSegments']==0 and fs['visibleUnderpassSegments']==0
+                  assert 1419107799 not in m['gradeSeparatedRemovedWays']
+                  assert 1419107799 in m['retainedGradeSeparatedWays']
+                  assert {118415639,1307677187}.issubset(m['gradeSeparatedRemovedWays'])
+                  assert not ({118415639,1307677187} & set(m['gorkyUnderpasses']))
               else:
                   assert 118415639 in m['gorkyUnderpasses'] and 1307677187 in m['gorkyUnderpasses'], m['gorkyUnderpasses']
                   assert fs['underpassSegments']>0 and fs['visibleUnderpassSegments']>0
@@ -120,9 +122,6 @@ jobs:
               for k in range(10):
                   assert abs(fs['matchedWeight'][k]+fs['unmatchedWeight'][k]-s['weight'][k])<0.1
                   assert abs(fs['stoppedWeight'][k]+fs['terminalWeight'][k]-fs['matchedWeight'][k])<0.1
-          if surface:
-              assert m['scenarios']['now']['weight']==m['scenarios']['none']['weight']
-              assert json.loads((p/'now.json').read_text())==json.loads((p/'none.json').read_text())
           PY
       - uses: actions/upload-artifact@v4
         with:

@@ -128,11 +128,55 @@ public final class LebyazhyeRun {
        ||Set.of("overpass","underpass").contains(t.getOrDefault("crossing",""))
        ||Set.of("overpass","underpass").contains(t.getOrDefault("footway",""));
  }
+ // A bridge/tunnel tag alone does not identify the obstacle being crossed.
+ static final Set<String> MOTOR_ROADS=Set.of("motorway","motorway_link","trunk","trunk_link","primary","primary_link","secondary","secondary_link","tertiary","tertiary_link","unclassified","residential","living_street","service","road","track");
+ static boolean motorRoad(Map<String,String> t){
+   return MOTOR_ROADS.contains(t.getOrDefault("highway",""))&&!"no".equals(t.getOrDefault("motor_vehicle",t.getOrDefault("vehicle","yes")));
+ }
+ static int level(Map<String,String> t){
+   try{return Integer.parseInt(t.getOrDefault("layer",""));}catch(NumberFormatException ignored){}
+   if(!Set.of("","no").contains(t.getOrDefault("bridge","")))return 1;
+   if(!Set.of("","no","building_passage").contains(t.getOrDefault("tunnel",""))||"underground".equals(t.get("location")))return -1;
+   if("overpass".equals(t.get("crossing"))||"overpass".equals(t.get("footway")))return 1;
+   if("underpass".equals(t.get("crossing"))||"underpass".equals(t.get("footway")))return -1;
+   return 0;
+ }
+ record Road(OsmData.Way way,LineString line){}
+ static boolean crossesMotorRoad(OsmData.Way walk,LineString line,Road road){
+   if(walk.id()==road.way.id()||level(walk.tags())==level(road.way.tags()))return false;
+   // Shared OSM nodes mean a topological connection, not a grade-separated crossing.
+   Set<Long> nodes=new HashSet<>();for(long id:walk.nodes())nodes.add(id);
+   for(long id:road.way.nodes())if(nodes.contains(id))return false;
+   return line.crosses(road.line);
+ }
+ static Map<Long,Set<Long>> roadCrossings(OsmData osm,Set<Long> walkWays){
+   STRtree roads=new STRtree();
+   for(var w:osm.ways.values())if(motorRoad(w.tags())){
+     LineString l=Geo.line(osm,w);if(l!=null&&!l.isEmpty())roads.insert(l.getEnvelopeInternal(),new Road(w,l));
+   }
+   roads.build();Map<Long,Set<Long>> result=new TreeMap<>();
+   for(long id:walkWays){
+     var w=osm.ways.get(id);
+     if(w==null||id==TUNNEL||!gradeSeparated(w.tags()))continue;
+     LineString l=Geo.line(osm,w);if(l==null||l.isEmpty())continue;
+     for(Object o:roads.query(l.getEnvelopeInternal())){Road r=(Road)o;if(crossesMotorRoad(w,l,r))result.computeIfAbsent(id,k->new TreeSet<>()).add(r.way.id());}
+   }
+   return result;
+ }
  static void gradeSelfTest(){
    if(!gradeSeparated(Map.of("bridge","yes"))||!gradeSeparated(Map.of("tunnel","yes"))
        ||!gradeSeparated(Map.of("location","underground"))||gradeSeparated(Map.of("bridge","no","tunnel","no"))
        ||gradeSeparated(Map.of("footway","crossing"))||gradeSeparated(Map.of("tunnel","building_passage")))
       throw new AssertionError("Grade-separated crossing classification");
+   LineString vertical=Geo.line(new Coordinate(0,-1),new Coordinate(0,1)),horizontal=Geo.line(new Coordinate(-1,0),new Coordinate(1,0));
+   var pedestrian=new OsmData.Way(1,new long[]{1,2},Map.of("highway","footway","bridge","yes"));
+   var street=new OsmData.Way(2,new long[]{3,4},Map.of("highway","primary"));
+   var rail=new OsmData.Way(3,new long[]{3,4},Map.of("railway","rail"));
+   var water=new OsmData.Way(4,new long[]{3,4},Map.of("waterway","river"));
+   var shared=new OsmData.Way(5,new long[]{1,4},Map.of("highway","primary"));
+   if(!motorRoad(street.tags())||motorRoad(rail.tags())||motorRoad(water.tags())||!crossesMotorRoad(pedestrian,vertical,new Road(street,horizontal))||crossesMotorRoad(pedestrian,vertical,new Road(shared,horizontal))||crossesMotorRoad(pedestrian,vertical,new Road(street,vertical)))throw new AssertionError("Only transverse motor road crossings are cut");
+   var underground=new OsmData.Way(6,new long[]{1,2},Map.of("highway","footway","tunnel","yes"));
+   if(!crossesMotorRoad(underground,vertical,new Road(street,horizontal)))throw new AssertionError("Road tunnel must be cut");
    Graph g=new Graph();int a=g.vertex(1,49,55.8,"0"),b=g.vertex(2,49.001,55.8,"0"),c=g.vertex(3,49.002,55.8,"0");
    g.edge(a,b,60,Status.UNKNOWN,true,true,true,"test","way",1,List.of());
    int bridge=g.edge(b,c,60,Status.UNKNOWN,true,true,true,"test","way",2,List.of()).id();
@@ -171,20 +215,18 @@ public final class LebyazhyeRun {
  static double round(double a){return Math.round(a*10000)/10000.;}
  static ArrayNode numbers(double[] w){ArrayNode a=J.createArrayNode();for(double x:w)a.add(round(x));return a;}
  static ObjectNode export(Graph g,List<Origin> origins,List<Entrance> entries,Result r,Path file,ForestFlow.Network trails)throws Exception{
-   int n=g.vertices.size();double[][] load=new double[n][10],ent=new double[entries.size()][10];double[] total=new double[10],weighted=new double[10];Map<String,double[]> cells=new LinkedHashMap<>();double attached=0;
+   int n=g.vertices.size();double[][] load=new double[n][10],ent=new double[entries.size()][10];double[] total=new double[10],weighted=new double[10];double attached=0;
    for(Origin o:origins){attached+=o.weight;if(!Double.isFinite(r.dist[o.v])||r.root[o.v]<0||r.dist[o.v]>MAX)continue;
-     var v=g.vertices.get(o.v);int x=(int)Math.floor((v.lon()-LON)/DX),y=(int)Math.floor((v.lat()-LAT)/DY);double[] cell=cells.computeIfAbsent(x+","+y,k->{double[] a=new double[22];a[0]=x;a[1]=y;return a;});
      int bin=Math.max(0,(int)Math.ceil(r.dist[o.v]/1000)-1);
-     for(int k=bin;k<10;k++){load[o.v][k]+=o.weight;ent[r.root[o.v]][k]+=o.weight;total[k]+=o.weight;weighted[k]+=o.weight*r.dist[o.v];cell[2+k]+=o.weight;cell[12+k]+=o.weight*r.dist[o.v];}
+     for(int k=bin;k<10;k++){load[o.v][k]+=o.weight;ent[r.root[o.v]][k]+=o.weight;total[k]+=o.weight;weighted[k]+=o.weight*r.dist[o.v];}
    }
-   ArrayNode edges=J.createArrayNode(), points=J.createArrayNode(),grid=J.createArrayNode();
+   ArrayNode edges=J.createArrayNode(), points=J.createArrayNode();
    for(int j=r.count-1;j>=0;j--){int v=r.order[j];if(load[v][9]<=0)continue;var a=g.vertices.get(v);int p=r.parent[v];double lon,lat;int id=r.root[v];if(p>=0){var b=g.vertices.get(p);lon=b.lon();lat=b.lat();for(int k=0;k<10;k++)load[p][k]+=load[v][k];}else{var b=entries.get(id);lon=b.lon;lat=b.lat;}
      if(a.lon()==lon&&a.lat()==lat)continue;ArrayNode e=edges.addArray();e.add(Geo.round(a.lon(),7));e.add(Geo.round(a.lat(),7));e.add(Geo.round(lon,7));e.add(Geo.round(lat,7));e.add(id);for(double w:load[v])e.add(round(w));
    }
    for(int i=0;i<entries.size();i++){var e=entries.get(i);ArrayNode a=points.addArray();a.add(Geo.round(e.lon,7));a.add(Geo.round(e.lat,7));for(double w:ent[i])a.add(round(w));}
-   for(double[] a:cells.values())grid.add(numbers(a));
    for(int k=0;k<10;k++){double sum=0;for(double[] e:ent)sum+=e[k];if(Math.abs(sum-total[k])>1e-4||k>0&&total[k]+1e-4<total[k-1])throw new IllegalStateException("Weight invariant");}
-   ObjectNode out=J.createObjectNode();out.set("entries",points);out.set("edges",edges);out.set("cells",grid);ObjectNode flow=ForestFlow.export(trails,points,entries,out);J.writeValue(file.toFile(),out);
+   ObjectNode out=J.createObjectNode();out.set("entries",points);out.set("edges",edges);ObjectNode flow=ForestFlow.export(trails,points,entries,out);J.writeValue(file.toFile(),out);
    ObjectNode summary=J.createObjectNode();summary.set("weight",numbers(total));summary.set("weightedDistance",numbers(weighted));summary.put("attachedWeight",round(attached));summary.put("edges",edges.size());summary.put("entrances",entries.size());summary.set("forestFlow",flow);return summary;
  }
  public static void main(String[] a)throws Exception{
@@ -241,33 +283,36 @@ public final class LebyazhyeRun {
    }
    ForestFlow.Crossings crossings=ForestFlow.crossings(g,osm,forest);
    // Freeze the same building attachment and original graph in both profiles. Only remove links.
-   BitSet gradeCut=new BitSet();Set<Long> gradeWays=new TreeSet<>();
+   BitSet gradeCut=new BitSet();Set<Long> gradeWays=new TreeSet<>(),retainedGradeWays=new TreeSet<>();
+   Map<Long,Set<Long>> roadEvidence=new TreeMap<>();
    if(surface){
-     Set<Long> known=new HashSet<>(crossings.ways());known.add(TUNNEL);
+     Set<Long> walkWays=new TreeSet<>();
+     for(var e:g.edges)if(e.osmType().equals("way")&&e.osmId()>0)walkWays.add(e.osmId());
+     roadEvidence=roadCrossings(osm,walkWays);
      for(var e:g.edges){if(!e.osmType().equals("way")||e.osmId()<=0)continue;
        var way=osm.ways.get(e.osmId());
-       if(known.contains(e.osmId())||(way!=null&&gradeSeparated(way.tags()))){
+       if(roadEvidence.containsKey(e.osmId())){
          gradeCut.set(e.id());gradeWays.add(e.osmId());
-       }
+       }else if(way!=null&&gradeSeparated(way.tags()))retainedGradeWays.add(e.osmId());
      }
      g.disabled.or(gradeCut);
-     // Do not add underground corridor extensions: actual at-grade paths remain.
-     crossings=new ForestFlow.Crossings(List.of(),Set.of(),Set.of());
-     if(gradeCut.isEmpty())throw new IllegalStateException("No grade-separated links removed");
+     // Rebuild approaches on the cut graph; never invent a connection.
+     crossings=ForestFlow.crossings(g,osm,forest);
+     if(gradeCut.isEmpty()||gradeWays.contains(TUNNEL)||retainedGradeWays.isEmpty())throw new IllegalStateException("Invalid motor-road-only cuts");
    }
    System.out.printf("Profile %s: removed %d directed links on %d mapped ways%n",profile,gradeCut.cardinality(),gradeWays.size());
    ForestFlow.Network entryNetwork=ForestFlow.build(g,osm,forest,originalForest,closed,crossings);
    List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();ArrayNode rejectedEntries=seed(g,forest,entries,starts,entryNetwork);
    System.out.printf("Validated entrances: %d; rejected boundary contacts: %d%n",entries.size(),rejectedEntries.size());
-   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v13-continuous-flow");manifest.put("crossingProfile",profile);manifest.put("gradeSeparatedRemovedEdges",gradeCut.cardinality());manifest.set("gradeSeparatedRemovedWays",J.valueToTree(gradeWays));manifest.put("forestGapRadiusM",FOREST_GAP_RADIUS_M);manifest.put("filledInteriorWindows",windows(closed));manifest.put("remainingInteriorWindows",windows(forest));manifest.put("filledInteriorAreaM2",metric(forest.difference(closed)).getArea());manifest.set("gorkyUnderpasses",J.valueToTree(crossings.ways()));manifest.put("underpassNearRadiusM",ForestFlow.NEAR_UNDERPASS_M);manifest.put("underpassApproachLimitM",ForestFlow.APPROACH_LIMIT_M);manifest.put("underpassExtensionEdges",crossings.edges().size());manifest.put("internalUnderpassDetourEdges",crossings.internalDetours().size());manifest.put("externalEntryPolicy","outer-boundary-crossings-connected-to-deep-mapped-trail");manifest.put("entryMinDisplacementM",ForestFlow.ENTRY_MIN_DISPLACEMENT_M);manifest.put("entryMinInteriorM",ForestFlow.ENTRY_MIN_INTERIOR_M);manifest.put("validatedEntranceCount",entries.size());manifest.put("rejectedEntranceCount",rejectedEntries.size());manifest.set("rejectedBoundaryContacts",rejectedEntries);manifest.set("entryTrailHighwayTypes",J.valueToTree(new TreeSet<>(ForestFlow.MAPPED_TRAILS)));manifest.put("originalForestComponents",originalForest.getNumGeometries());manifest.put("unifiedForestComponents",forest.getNumGeometries());manifest.put("originalForestAreaM2",metric(originalForest).getArea());manifest.put("unifiedForestAreaM2",metric(forest).getArea());manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
-   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,surface||!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),mode.equals("now")?entryNetwork:ForestFlow.build(g,osm,forest,originalForest,closed,crossings)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v14-road-crossings");manifest.put("crossingProfile",profile);manifest.put("gradeSeparatedRemovedEdges",gradeCut.cardinality());manifest.set("gradeSeparatedRemovedWays",J.valueToTree(gradeWays));manifest.put("crossingRemovalPolicy","motor-road-grade-separated-only");manifest.set("retainedGradeSeparatedWays",J.valueToTree(retainedGradeWays));manifest.set("roadCrossingEvidence",J.valueToTree(roadEvidence));manifest.put("forestGapRadiusM",FOREST_GAP_RADIUS_M);manifest.put("filledInteriorWindows",windows(closed));manifest.put("remainingInteriorWindows",windows(forest));manifest.put("filledInteriorAreaM2",metric(forest.difference(closed)).getArea());manifest.set("gorkyUnderpasses",J.valueToTree(crossings.ways()));manifest.put("underpassNearRadiusM",ForestFlow.NEAR_UNDERPASS_M);manifest.put("underpassApproachLimitM",ForestFlow.APPROACH_LIMIT_M);manifest.put("underpassExtensionEdges",crossings.edges().size());manifest.put("internalUnderpassDetourEdges",crossings.internalDetours().size());manifest.put("externalEntryPolicy","outer-boundary-crossings-connected-to-deep-mapped-trail");manifest.put("entryMinDisplacementM",ForestFlow.ENTRY_MIN_DISPLACEMENT_M);manifest.put("entryMinInteriorM",ForestFlow.ENTRY_MIN_INTERIOR_M);manifest.put("validatedEntranceCount",entries.size());manifest.put("rejectedEntranceCount",rejectedEntries.size());manifest.set("rejectedBoundaryContacts",rejectedEntries);manifest.set("entryTrailHighwayTypes",J.valueToTree(new TreeSet<>(ForestFlow.MAPPED_TRAILS)));manifest.put("originalForestComponents",originalForest.getNumGeometries());manifest.put("unifiedForestComponents",forest.getNumGeometries());manifest.put("originalForestAreaM2",metric(originalForest).getArea());manifest.put("unifiedForestAreaM2",metric(forest).getArea());manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
+   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),mode.equals("now")?entryNetwork:ForestFlow.build(g,osm,forest,originalForest,closed,crossings)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
    double changedOld=0,changedNone=0;for(int i=0;i<origins.size();i++){
       if(Double.compare(previous[0][i],previous[1][i])!=0)changedOld+=origins.get(i).weight;
       if(Double.compare(previous[0][i],previous[2][i])!=0)changedNone+=origins.get(i).weight;
    }manifest.put("changedOldWeight",round(changedOld));manifest.put("changedNoneWeight",round(changedNone));
    // Closure must not add accessibility relative to the current or historic scenario.
    for(int k=0;k<10;k++)for(String mode:List.of("now","old"))if(scenarios.get("none").get("weight").get(k).asDouble()>scenarios.get(mode).get("weight").get(k).asDouble()+.1)throw new IllegalStateException("Closure added reachable weight");
-   if(surface&&changedNone>1e-6)throw new IllegalStateException("Current underground tunnel must remain closed in surface profile");
+   if(changedNone<=1e-6)throw new IllegalStateException("Current railway tunnel must remain active in both crossing profiles");
    J.writeValue(dest.resolve("manifest.json").toFile(),manifest);
  }
 }
