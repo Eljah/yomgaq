@@ -3,8 +3,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/main/java/org/yomgaq/gis/UrmanRunTiles.java'
-      - 'urmanrun-tiles/validate.py'
       - 'urmanrun-tiles/FOREST_REQUEST'
   workflow_dispatch:
     inputs:

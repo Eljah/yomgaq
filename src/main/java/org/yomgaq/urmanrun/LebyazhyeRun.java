@@ -114,7 +114,7 @@ public final class LebyazhyeRun {
  }
  static double round(double a){return Math.round(a*10000)/10000.;}
  static ArrayNode numbers(double[] w){ArrayNode a=J.createArrayNode();for(double x:w)a.add(round(x));return a;}
- static ObjectNode export(Graph g,List<Origin> origins,List<Entrance> entries,Result r,Path file)throws Exception{
+ static ObjectNode export(Graph g,List<Origin> origins,List<Entrance> entries,Result r,Path file,ForestFlow.Network trails)throws Exception{
    int n=g.vertices.size();double[][] load=new double[n][10],ent=new double[entries.size()][10];double[] total=new double[10],weighted=new double[10];Map<String,double[]> cells=new LinkedHashMap<>();double attached=0;
    for(Origin o:origins){attached+=o.weight;if(!Double.isFinite(r.dist[o.v])||r.root[o.v]<0||r.dist[o.v]>MAX)continue;
      var v=g.vertices.get(o.v);int x=(int)Math.floor((v.lon()-LON)/DX),y=(int)Math.floor((v.lat()-LAT)/DY);double[] cell=cells.computeIfAbsent(x+","+y,k->{double[] a=new double[22];a[0]=x;a[1]=y;return a;});
@@ -128,10 +128,11 @@ public final class LebyazhyeRun {
    for(int i=0;i<entries.size();i++){var e=entries.get(i);ArrayNode a=points.addArray();a.add(Geo.round(e.lon,7));a.add(Geo.round(e.lat,7));for(double w:ent[i])a.add(round(w));}
    for(double[] a:cells.values())grid.add(numbers(a));
    for(int k=0;k<10;k++){double sum=0;for(double[] e:ent)sum+=e[k];if(Math.abs(sum-total[k])>1e-4||k>0&&total[k]+1e-4<total[k-1])throw new IllegalStateException("Weight invariant");}
-   ObjectNode out=J.createObjectNode();out.set("entries",points);out.set("edges",edges);out.set("cells",grid);J.writeValue(file.toFile(),out);
-   ObjectNode summary=J.createObjectNode();summary.set("weight",numbers(total));summary.set("weightedDistance",numbers(weighted));summary.put("attachedWeight",round(attached));summary.put("edges",edges.size());summary.put("entrances",entries.size());return summary;
+   ObjectNode out=J.createObjectNode();out.set("entries",points);out.set("edges",edges);out.set("cells",grid);ObjectNode flow=ForestFlow.export(trails,points,out);J.writeValue(file.toFile(),out);
+   ObjectNode summary=J.createObjectNode();summary.set("weight",numbers(total));summary.set("weightedDistance",numbers(weighted));summary.put("attachedWeight",round(attached));summary.put("edges",edges.size());summary.put("entrances",entries.size());summary.set("forestFlow",flow);return summary;
  }
  public static void main(String[] a)throws Exception{
+   if(a.length==1&&a[0].equals("--self-test")){ForestFlow.selfTest();System.out.println("Forest flow conservation/split/attenuation tests passed");return;}
    if(a.length!=6)throw new IllegalArgumentException("PBF forest.geojson codificator.json destination snapshot sourceCommit");
    Path dest=Path.of(a[3]);Files.createDirectories(dest);
    OsmData osm=DataLoader.load(Path.of(a[0]));
@@ -182,8 +183,8 @@ public final class LebyazhyeRun {
      if(ca>=0&&cb>=0&&ca!=cb&&nearest<=100&&g.route(ca,cb,Status.Profile.WALK,false,nearest+2)==null){g.edge(ca,cb,nearest,Status.UNKNOWN,true,true,true,"historical_common","way",-1150503450L,List.of("ORIGINAL_RAIL_SIDE_ACCESS"));commonLength=nearest;}
    }
    List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();seed(g,forest,entries,starts);
-   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v3");manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
-   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json")));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v4-forest-flow");manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
+   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),ForestFlow.build(g,osm,forest)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
    double changedOld=0,changedNone=0;for(int i=0;i<origins.size();i++){
       if(Double.compare(previous[0][i],previous[1][i])!=0)changedOld+=origins.get(i).weight;
       if(Double.compare(previous[0][i],previous[2][i])!=0)changedNone+=origins.get(i).weight;
