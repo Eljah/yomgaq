@@ -1,0 +1,61 @@
+name: UrmanRun archive complete static tiles if Pages capacity is exceeded
+on:
+  workflow_run:
+    workflows: ["UrmanRun static XYZ PNG tiles"]
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: urmanrun-data-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identify completed tile artifact
+        id: artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          COUNT=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/"$RUN"/artifacts --jq '[.artifacts[] | select(.name=="urmanrun-static-xyz-tiles" and (.expired|not))] | length')
+          echo "available=$COUNT" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.artifact.outputs.available != '0'
+        with:
+          name: urmanrun-static-xyz-tiles
+          path: archive/tiles
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/checkout@v4
+        if: steps.artifact.outputs.available != '0'
+        with:
+          ref: gh-pages
+          path: old
+          sparse-checkout: UrmanRun/vendor
+      - name: Snapshot standalone static tile site in Git
+        if: steps.artifact.outputs.available != '0'
+        run: |
+          cp -a urmanrun-tiles/site/. archive/
+          cp -a old/UrmanRun/vendor archive/
+          sed -i 's|href="legacy.html"|href="https://eljah.github.io/yomgaq/UrmanRun/legacy.html"|' archive/index.html
+          python3 urmanrun-tiles/validate.py archive/tiles
+          mkdir -p "$RUNNER_TEMP/urmanrun-site"
+          mv archive/* "$RUNNER_TEMP/urmanrun-site/"
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          if git fetch origin urmanrun-tiles-data; then
+            git switch --detach FETCH_HEAD
+            git switch -c urmanrun-tiles-data
+            git rm -r .
+          else
+            git switch --orphan urmanrun-tiles-data
+          fi
+          cp -a "$RUNNER_TEMP/urmanrun-site/." .
+          git add index.html tiles.js fresh.css vendor tiles
+          git commit -m "UrmanRun: complete standalone raster tile site z0–19"
+          git push origin HEAD:urmanrun-tiles-data
