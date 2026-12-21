@@ -5,11 +5,9 @@ on:
     paths:
       - 'src/main/java/org/yomgaq/urmanrun/**'
       - 'urmanrun/**'
-      - '.github/workflows/urmanrun-fresh.yml'
   workflow_dispatch:
 permissions:
   contents: write
-  pages: write
 concurrency:
   group: urmanrun-refresh
   cancel-in-progress: true
@@ -75,37 +73,3 @@ jobs:
           name: urmanrun-static-xyz-tiles
           path: build/urmanrun-tiles/
           compression-level: 0
-      - uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          path: publish
-          sparse-checkout: UrmanRun
-      - name: Publish validated UrmanRun only
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test -f publish/UrmanRun/index.html
-          if [ ! -f publish/UrmanRun/legacy.html ]; then cp publish/UrmanRun/index.html publish/UrmanRun/legacy.html; fi
-          python3 - <<'PY'
-          import subprocess
-          from pathlib import Path
-          entries=subprocess.check_output(['git','-C','publish','ls-tree','-rl','HEAD']).decode().splitlines()
-          size=sum(int(x.split()[3]) for x in entries if len(x.split())>=5 and x.split()[3].isdigit() and not x.split('\t',1)[1].startswith('UrmanRun/tiles/') and not x.split('\t',1)[1] in ['UrmanRun/fresh/now.json','UrmanRun/fresh/old.json','UrmanRun/fresh/none.json'])
-          tile_bytes=sum(p.stat().st_size for p in Path('build/urmanrun-tiles').rglob('*') if p.is_file())
-          assert size+tile_bytes<=1073741824, 'Pages capacity exceeded; validated tile archive retained'
-          PY
-          cp urmanrun-tiles/site/* publish/UrmanRun/
-          rm -rf publish/UrmanRun/tiles
-          mkdir -p publish/UrmanRun/tiles publish/UrmanRun/fresh
-          cp -a build/urmanrun-tiles/. publish/UrmanRun/tiles/
-          cp build/fresh/manifest.json build/fresh/forest.geojson build/fresh/input-sha256.txt publish/UrmanRun/fresh/
-          rm -f publish/UrmanRun/fresh/now.json publish/UrmanRun/fresh/old.json publish/UrmanRun/fresh/none.json
-          cd publish
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add UrmanRun
-          git diff --cached --quiet && exit 0
-          git commit -m "UrmanRun: fresh YOMGAQ WALK results for three rail scenarios"
-          git pull --rebase origin gh-pages
-          git push origin HEAD:gh-pages
-          gh api --method POST repos/"$GITHUB_REPOSITORY"/pages/builds || echo "Pages build API unavailable; check branch publication"

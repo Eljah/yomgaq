@@ -1,4 +1,4 @@
-name: UrmanRun archive complete static tiles if Pages capacity is exceeded
+name: UrmanRun archive and publish static tile release
 on:
   workflow_run:
     workflows: ["UrmanRun static XYZ PNG tiles", "UrmanRun — Lebyazhye on current YOMGAQ graph"]
@@ -6,12 +6,13 @@ on:
 permissions:
   actions: read
   contents: write
+  pages: write
 concurrency:
   group: urmanrun-data-archive
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -23,6 +24,7 @@ jobs:
           RUN: ${{ github.event.workflow_run.id }}
         run: |
           COUNT=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/"$RUN"/artifacts --jq '[.artifacts[] | select(.name=="urmanrun-static-xyz-tiles" and (.expired|not))] | length')
+          test "$COUNT" -gt 0 || { echo 'No validated raster artifact to publish'; exit 1; }
           echo "available=$COUNT" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.artifact.outputs.available != '0'
@@ -38,6 +40,7 @@ jobs:
           path: old
           sparse-checkout: UrmanRun/vendor
       - name: Snapshot standalone static tile site in Git
+        id: release
         if: steps.artifact.outputs.available != '0'
         run: |
           cp -a urmanrun-tiles/site/. archive/
@@ -57,5 +60,31 @@ jobs:
           fi
           cp -a "$RUNNER_TEMP/urmanrun-site/." .
           git add index.html tiles.js fresh.css vendor tiles
-          git commit -m "UrmanRun: complete standalone raster tile site z0–19"
+          git diff --cached --quiet || git commit -m "UrmanRun: complete standalone raster tile site z0–19"
           git push origin HEAD:urmanrun-tiles-data
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "manifest=$(git rev-parse HEAD:tiles/metadata.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: publish
+          sparse-checkout: UrmanRun
+      - name: Publish lightweight map with immutable tile pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.release.outputs.sha }}
+          METADATA: ${{ steps.release.outputs.manifest }}
+        run: |
+          [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+          cd publish
+          cp "$RUNNER_TEMP/urmanrun-site/index.html" "$RUNNER_TEMP/urmanrun-site/tiles.js" "$RUNNER_TEMP/urmanrun-site/fresh.css" UrmanRun/
+          printf '{"commit":"%s","metadataBlob":"%s"}\n' "$RELEASE" "$METADATA" > UrmanRun/tile-source.json
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add UrmanRun/index.html UrmanRun/tiles.js UrmanRun/fresh.css UrmanRun/tile-source.json
+          if ! git diff --cached --quiet; then
+            git commit -m "UrmanRun: publish static raster release $RELEASE"
+            git pull --rebase origin gh-pages
+            git push origin HEAD:gh-pages
+          fi
+          gh api --method POST repos/"$GITHUB_REPOSITORY"/pages/builds
