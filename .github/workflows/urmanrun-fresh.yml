@@ -110,12 +110,13 @@ jobs:
               assert abs(fs['depth40000M']/fs['depth4000M']-10)<1e-8
               assert fs['branchPolicy']=='downstream-length-shared-at-merges' and fs['depthMultiplier']==1
               assert fs['weightedForks']>0 and fs['unequalForks']>0
-              assert fs['initialSegmentWeight']=='source-branch-discharge'
+              assert fs['initialSegmentWeight']=='continuous-endpoint-flow'
               if not surface: assert any(abs(e[0]-48.92706867)<0.000002 and abs(e[1]-55.84577805)<0.000002 for e in d['entries']), 'Missing western cycleway entrance'
               if not surface: assert any(abs(e[0]-49.01951658)<0.000002 and abs(e[1]-55.82770397)<0.000002 for e in d['entries']), 'Missing eastern cycleway entrance'
               assert abs(fs['depth4000M']-2000)<1e-8 and abs(fs['depth40000M']-20000)<1e-8
+              assert fs["minHalfLifeM"]==0 and all(abs(fs[key]-value)<1e-8 for key,value in [('depth2M',1),('depth10M',5),('depth1000M',500)])
               assert len(d['forestFlowTotal'])==fs['visibleSegments'] and len(d['forestFlow'])==fs['entrySegmentRows']
-              assert all(len(e)==15 for e in d['forestFlow']+d['forestFlowTotal'])
+              assert all(len(e)==55 for e in d['forestFlow']+d['forestFlowTotal'])
               for k in range(10):
                   assert abs(fs['matchedWeight'][k]+fs['unmatchedWeight'][k]-s['weight'][k])<0.1
                   assert abs(fs['stoppedWeight'][k]+fs['terminalWeight'][k]-fs['matchedWeight'][k])<0.1

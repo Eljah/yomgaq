@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Outward, distance-attenuated, branch-conserving potential flow on the clipped WALK network. */
 final class ForestFlow {
- static final double MIN_VISIBLE=1.0, MIN_HALF_LIFE_M=25, REFERENCE_WEIGHT=4000, REFERENCE_DEPTH_M=2000;
+ static final double MIN_VISIBLE=1.0, REFERENCE_WEIGHT=4000, REFERENCE_DEPTH_M=2000;
  static final double ENTRY_MIN_DISPLACEMENT_M=100, ENTRY_MIN_INTERIOR_M=30;
  static final double LOG2=Math.log(2);
  static final Set<String> TRAILS=Set.of("path","footway","track","pedestrian","steps","bridleway","cycleway","service","living_street","residential","unclassified");
@@ -20,10 +20,12 @@ final class ForestFlow {
  record Segment(Node a,Node b){}
  record Q(int v,double d){}
  record Network(List<Node> nodes,List<Arc> arcs,List<List<Integer>> out,List<Segment> segments,Map<String,List<Integer>> byCoord,Map<String,Integer> topologyIds,BitSet trailArcs,BitSet trailReachable,Map<Integer,List<Node>> coreWitness,Map<Integer,Boolean> entranceCache,BitSet gapSegments,BitSet underpassSegments){}
- record Spread(double[][] segmentMid,double[] absorbed,double[] terminal,double[] reachableDepth,int forks,int unequalForks){}
+ record Spread(double[][] segmentMid,double[][] start,double[][] end,double[][] low,double[][] high,double[] absorbed,double[] terminal,double[] reachableDepth,int forks,int unequalForks){}
  record BranchPlan(double[] capacity,double[] edgeWeight,int forks,int unequalForks){}
  // On an unbranched trail the visible range (one apartment-equivalent) is proportional to the initial weight.
- static double halfLife(double weight){return weight<=1?MIN_HALF_LIFE_M:Math.max(MIN_HALF_LIFE_M,REFERENCE_DEPTH_M*weight/REFERENCE_WEIGHT*LOG2/Math.log(weight));}
+ static double halfLife(double weight){return weight<=MIN_VISIBLE?0:REFERENCE_DEPTH_M*weight/REFERENCE_WEIGHT*LOG2/Math.log(weight/MIN_VISIBLE);}
+ static double surviving(double distance,double half){return distance==0?1:half==0?0:Math.exp(-LOG2*distance/half);}
+ static double visibleFraction(double sent,double length,double half){return sent<=MIN_VISIBLE||half==0?0:Math.min(1,half*Math.log(sent/MIN_VISIBLE)/(LOG2*length));}
  static double visibleDepth(double weight){return weight<=1?0:halfLife(weight)*Math.log(weight)/LOG2;}
  static String coordinate(double x,double y){return Math.round(x*1e8)+"/"+Math.round(y*1e8);}
  static String segmentKey(Node a,Node b){String x=coordinate(a.x,a.y),y=coordinate(b.x,b.y);return x.compareTo(y)<=0?x+"|"+y:y+"|"+x;}
@@ -154,7 +156,7 @@ final class ForestFlow {
   return new BranchPlan(cap,edgeWeight,forks,unequal);
  }
  static Spread spread(Network n,List<Integer> seeds,double[] weights){
-  int size=n.nodes.size(),bands=weights.length;double[] d=new double[size];double[][] mass=new double[size][bands],flow=new double[n.segments.size()][bands];Arrays.fill(d,Double.POSITIVE_INFINITY);int[] order=new int[size];int count=0;
+  int size=n.nodes.size(),bands=weights.length;double[] d=new double[size];double[][] mass=new double[size][bands],flow=new double[n.segments.size()][bands],start=new double[n.segments.size()][bands],end=new double[n.segments.size()][bands],low=new double[n.segments.size()][bands],high=new double[n.segments.size()][bands];for(double[] a:low)Arrays.fill(a,1);Arrays.fill(d,Double.POSITIVE_INFINITY);int[] order=new int[size];int count=0;
   double[] absorbed=new double[bands],terminal=new double[bands],half=new double[bands],reach=new double[bands];for(int k=0;k<bands;k++)half[k]=halfLife(weights[k]);
   PriorityQueue<Q> pq=new PriorityQueue<>(Comparator.comparingDouble(Q::d).thenComparingInt(Q::v));
   for(int v:seeds){d[v]=0;pq.add(new Q(v,0));}
@@ -164,23 +166,25 @@ final class ForestFlow {
   for(int j=0;j<count;j++){int v=order[j];double capacity=plan.capacity[v];
    if(capacity==0){for(int k=0;k<bands;k++)terminal[k]+=mass[v][k];continue;}
    for(int i:n.out.get(v)){Arc a=n.arcs.get(i);double branch=plan.edgeWeight[i];if(branch<=0)continue;double share=branch/capacity;
-    for(int k=0;k<bands;k++){double sent=mass[v][k]*share;if(sent==0)continue;double survival=Math.exp(-LOG2*a.len/half[k]),arrived=sent*survival,mid=sent*Math.sqrt(survival);mass[a.to][k]+=arrived;absorbed[k]+=sent-arrived;if(a.segment>=0){double display=d[v]==0?sent:mid;flow[a.segment][k]+=display;if(display>=MIN_VISIBLE)reach[k]=Math.max(reach[k],d[v]+a.len/2);}}
+    for(int k=0;k<bands;k++){double sent=mass[v][k]*share;if(sent==0)continue;double survival=surviving(a.len,half[k]),arrived=sent*survival,mid=sent*surviving(a.len/2,half[k]);mass[a.to][k]+=arrived;absorbed[k]+=sent-arrived;if(a.segment>=0){int sid=a.segment;boolean forward=n.segments.get(sid).a.equals(n.nodes.get(v));flow[sid][k]+=mid;start[sid][k]+=forward?sent:arrived;end[sid][k]+=forward?arrived:sent;double f=visibleFraction(sent,a.len,half[k]);if(f>0){low[sid][k]=Math.min(low[sid][k],forward?0:1-f);high[sid][k]=Math.max(high[sid][k],forward?f:1);reach[k]=Math.max(reach[k],d[v]+a.len*f);}}}
    }
   }
-  for(int k=0;k<bands;k++)if(Math.abs(weights[k]-absorbed[k]-terminal[k])>1e-8*Math.max(1,weights[k]))throw new IllegalStateException("Forest mass balance "+absorbed[k]+" "+terminal[k]+" initial "+weights[k]);return new Spread(flow,absorbed,terminal,reach,plan.forks,plan.unequalForks);
+  for(int k=0;k<bands;k++)if(Math.abs(weights[k]-absorbed[k]-terminal[k])>1e-8*Math.max(1,weights[k]))throw new IllegalStateException("Forest mass balance "+absorbed[k]+" "+terminal[k]+" initial "+weights[k]);return new Spread(flow,start,end,low,high,absorbed,terminal,reach,plan.forks,plan.unequalForks);
  }
- static ArrayNode row(Segment s,int root,double[] weights){ArrayNode a=LebyazhyeRun.J.createArrayNode();a.add(Geo.round(s.a.x,7));a.add(Geo.round(s.a.y,7));a.add(Geo.round(s.b.x,7));a.add(Geo.round(s.b.y,7));a.add(root);for(double w:weights)a.add(LebyazhyeRun.round(w));return a;}
- static boolean visible(double[] a){for(double w:a)if(w>=MIN_VISIBLE)return true;return false;}
+ // 55 fields: geometry/root, midpoint, start/end flow, exact root visible interval per band.
+ static ArrayNode row(Segment s,int root,double[] mid,double[] start,double[] end,double[] low,double[] high){ArrayNode a=LebyazhyeRun.J.createArrayNode();a.add(Geo.round(s.a.x,7));a.add(Geo.round(s.a.y,7));a.add(Geo.round(s.b.x,7));a.add(Geo.round(s.b.y,7));a.add(root);for(double[] band:new double[][]{mid,start,end,low,high})for(double w:band)a.add(w);return a;}
+ static boolean visible(double[] a,double[] b){for(int k=0;k<a.length;k++)if(b[k]>a[k])return true;return false;}
+ static boolean aggregateVisible(double[] a,double[] b,double[] c,int k){return Math.max(a[k],Math.max(b[k],c[k]))>MIN_VISIBLE;}
  static ObjectNode export(Network n,ArrayNode entries,List<LebyazhyeRun.Entrance> candidates,ObjectNode data){
-  double[][] total=new double[n.segments.size()][10];double[] matched=new double[10],unmatched=new double[10],stopped=new double[10],terminal=new double[10];ArrayNode roots=data.putArray("forestFlow"),totals=data.putArray("forestFlowTotal");
+  double[][] total=new double[n.segments.size()][10],totalStart=new double[n.segments.size()][10],totalEnd=new double[n.segments.size()][10],totalLow=new double[n.segments.size()][10],totalHigh=new double[n.segments.size()][10];for(double[] a:totalLow)Arrays.fill(a,1);double[] matched=new double[10],unmatched=new double[10],stopped=new double[10],terminal=new double[10];ArrayNode roots=data.putArray("forestFlow"),totals=data.putArray("forestFlowTotal");
   int[] rootMasks=new int[entries.size()];double[][] rootDepth=new double[entries.size()][10];int mapped=0,weightedForks=0,unequalForks=0;for(int root=0;root<entries.size();root++){var e=entries.get(root);double[] w=new double[10];for(int k=0;k<10;k++)w[k]=e.get(k+2).asDouble();if(w[9]<=0)continue;
    List<Integer> seeds=candidates.get(root).topologyKeys().stream().filter(k->validEntrance(n,k)).map(n.topologyIds::get).distinct().sorted().toList();
    if(seeds.isEmpty()){for(int k=0;k<10;k++)unmatched[k]+=w[k];continue;}mapped++;Spread spread=spread(n,seeds,w);rootDepth[root]=spread.reachableDepth;weightedForks+=spread.forks;unequalForks+=spread.unequalForks;
    for(int k=0;k<10;k++){matched[k]+=w[k];stopped[k]+=spread.absorbed[k];terminal[k]+=spread.terminal[k];}
-   for(int i=0;i<n.segments.size();i++){double[] a=spread.segmentMid[i];for(int k=0;k<10;k++)total[i][k]+=a[k];if(visible(a)){roots.add(row(n.segments.get(i),root,a));for(int k=0;k<10;k++)if(a[k]>=MIN_VISIBLE)rootMasks[root]|=1<<k;}}
+   for(int i=0;i<n.segments.size();i++){double[] a=spread.segmentMid[i],b=spread.start[i],c=spread.end[i],lo=spread.low[i],hi=spread.high[i];for(int k=0;k<10;k++){total[i][k]+=a[k];totalStart[i][k]+=b[k];totalEnd[i][k]+=c[k];if(hi[k]>lo[k]){totalLow[i][k]=Math.min(totalLow[i][k],lo[k]);totalHigh[i][k]=Math.max(totalHigh[i][k],hi[k]);}}if(visible(lo,hi)){roots.add(row(n.segments.get(i),root,a,b,c,lo,hi));for(int k=0;k<10;k++)if(hi[k]>lo[k])rootMasks[root]|=1<<k;}}
   }
-  int mask=0,visibleGapSegments=0,visibleUnderpassSegments=0;for(int i=0;i<total.length;i++)if(visible(total[i])){if(n.gapSegments.get(i))visibleGapSegments++;if(n.underpassSegments.get(i))visibleUnderpassSegments++;totals.add(row(n.segments.get(i),-1,total[i]));for(int k=0;k<10;k++)if(total[i][k]>=MIN_VISIBLE)mask|=1<<k;}
-  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",1);summary.put("initialSegmentWeight","source-branch-discharge");summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",MIN_HALF_LIFE_M);summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedInteriorTrailArcs",n.trailArcs.cardinality());summary.put("coreTrailWitnessArcs",n.coreWitness.size());summary.put("trailReachableNodes",n.trailReachable.cardinality());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("underpassSegments",n.underpassSegments.cardinality());summary.put("visibleUnderpassSegments",visibleUnderpassSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
+  int mask=0,visibleGapSegments=0,visibleUnderpassSegments=0;for(int i=0;i<total.length;i++){boolean visible=false;for(int k=0;k<10;k++)if(aggregateVisible(total[i],totalStart[i],totalEnd[i],k)){visible=true;mask|=1<<k;}if(visible){if(n.gapSegments.get(i))visibleGapSegments++;if(n.underpassSegments.get(i))visibleUnderpassSegments++;totals.add(row(n.segments.get(i),-1,total[i],totalStart[i],totalEnd[i],totalLow[i],totalHigh[i]));}}
+  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",1);summary.put("initialSegmentWeight","continuous-endpoint-flow");summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",0);summary.put("flowRowFields",55);summary.put("rootClipping","exact-one-equivalent");summary.put("depth2M",visibleDepth(2));summary.put("depth10M",visibleDepth(10));summary.put("depth1000M",visibleDepth(1000));summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedInteriorTrailArcs",n.trailArcs.cardinality());summary.put("coreTrailWitnessArcs",n.coreWitness.size());summary.put("trailReachableNodes",n.trailReachable.cardinality());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("underpassSegments",n.underpassSegments.cardinality());summary.put("visibleUnderpassSegments",visibleUnderpassSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
  }
  static void selfTest(){
   Builder gate=new Builder();
@@ -198,8 +202,12 @@ final class ForestFlow {
 
   Builder b=new Builder();for(int i=0;i<4;i++)b.node("v"+i,new Coordinate(i,i));double len=halfLife(4000);b.arc(0,1,len);b.arc(1,2,len);b.arc(1,3,3*len);b.arc(2,1,len);Network n=b.build();Spread s=spread(n,List.of(0),new double[]{4000,40000});
   // 2000 reaches the fork; one quarter takes the short branch, three quarters the long branch.
-  if(Math.abs(s.segmentMid[0][0]-4000)>1e-8||Math.abs(s.segmentMid[1][0]-500*Math.sqrt(.5))>1e-8||Math.abs(s.segmentMid[2][0]-1500*Math.sqrt(.125))>1e-8||Math.abs(s.terminal[0]-437.5)>1e-8||s.unequalForks!=1)throw new AssertionError("Forest weighted split/attenuation");
+  if(Math.abs(s.segmentMid[0][0]-4000*Math.sqrt(.5))>1e-8||Math.abs(s.segmentMid[1][0]-500*Math.sqrt(.5))>1e-8||Math.abs(s.segmentMid[2][0]-1500*Math.sqrt(.125))>1e-8||Math.abs(s.terminal[0]-437.5)>1e-8||s.unequalForks!=1)throw new AssertionError("Forest weighted split/attenuation");
   if(Math.abs(visibleDepth(40000)/visibleDepth(4000)-10)>1e-8||Math.abs(visibleDepth(4000)-2000)>1e-8||Math.abs(visibleDepth(40000)-20000)>1e-8)throw new AssertionError("Depth must scale 10x and match original attenuation");
+  for(double w:new double[]{2,10,20,100,1000,1258,4000,40000})if(Math.abs(visibleDepth(w)-.5*w)>1e-8)throw new AssertionError("Linear depth at weight "+w);
+  Builder line=new Builder();line.node("a",new Coordinate(49,55));line.node("b",new Coordinate(49.1,55));line.arc(0,1,30000);
+  Spread check=spread(line.build(),List.of(0),new double[]{1,2,10,1258,40000});
+  for(int k=0;k<5;k++){double want=new double[]{0,1,5,629,20000}[k];if(Math.abs(check.reachableDepth[k]-want)>1e-8||Math.abs(check.high[0][k]-(want/30000))>1e-8)throw new AssertionError("Exact cut inside long edge "+k);}
   // Diamond: both branches lead to the same 100 m tail. Each gets half of that tail.
   Builder c=new Builder();for(int i=0;i<5;i++)c.node("v"+i,new Coordinate(i,i));c.arc(0,1,10);c.arc(0,2,12);c.arc(1,3,10);c.arc(2,3,20);c.arc(3,4,100);
   BranchPlan diamond=branches(c.build(),new double[]{0,10,12,20,120},new int[]{0,1,2,3,4},5);
