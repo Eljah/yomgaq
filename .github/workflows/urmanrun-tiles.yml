@@ -6,6 +6,11 @@ on:
       - 'src/main/java/org/yomgaq/gis/UrmanRunTiles.java'
       - 'urmanrun-tiles/validate.py'
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Immutable commit containing UrmanRun/fresh scenario inputs
+        type: string
+        default: a074b79de1bdd5e4d3d1930a4c326f8ba94ee035
 permissions:
   contents: write
 concurrency:
@@ -23,7 +28,7 @@ jobs:
           java-version: '17'
       - uses: actions/checkout@v4
         with:
-          ref: a074b79de1bdd5e4d3d1930a4c326f8ba94ee035
+          ref: ${{ inputs.source_ref || 'a074b79de1bdd5e4d3d1930a4c326f8ba94ee035' }}
           path: input
           sparse-checkout: UrmanRun/fresh
       - name: Compile and test Java renderer
@@ -41,3 +46,8 @@ jobs:
           name: urmanrun-static-xyz-tiles
           path: build/urmanrun-tiles/
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urmanrun-scenario-input
+          path: input/UrmanRun/fresh/
+          if-no-files-found: error

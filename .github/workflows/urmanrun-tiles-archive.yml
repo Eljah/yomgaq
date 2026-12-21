@@ -33,6 +33,13 @@ jobs:
           path: archive/tiles
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/download-artifact@v4
+        if: steps.artifact.outputs.available != '0'
+        with:
+          name: urmanrun-scenario-input
+          path: archive/UrmanRun/fresh
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
       - uses: actions/checkout@v4
         if: steps.artifact.outputs.available != '0'
         with:
@@ -45,25 +52,28 @@ jobs:
         run: |
           cp -a urmanrun-tiles/site/. archive/
           cp -a old/UrmanRun/vendor archive/
+          cp -a old/UrmanRun/vendor archive/UrmanRun/
+          python3 -c 'import json; assert json.load(open("archive/tiles/metadata.json"))["calculation"] == json.load(open("archive/UrmanRun/fresh/manifest.json"))'
           sed -i 's|href="legacy.html"|href="https://eljah.github.io/yomgaq/UrmanRun/legacy.html"|' archive/index.html
           python3 urmanrun-tiles/validate.py archive/tiles
           mkdir -p "$RUNNER_TEMP/urmanrun-site"
           mv archive/* "$RUNNER_TEMP/urmanrun-site/"
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          DEST="$RUNNER_TEMP/urmanrun-data-worktree"
           if git fetch origin urmanrun-tiles-data; then
-            git switch --detach FETCH_HEAD
-            git switch -c urmanrun-tiles-data
-            git rm -r .
+            git worktree add --detach "$DEST" FETCH_HEAD
+            git -C "$DEST" rm -r .
           else
-            git switch --orphan urmanrun-tiles-data
+            git worktree add --detach "$DEST" HEAD
+            git -C "$DEST" switch --orphan urmanrun-tiles-data
           fi
-          cp -a "$RUNNER_TEMP/urmanrun-site/." .
-          git add index.html tiles.js fresh.css vendor tiles
-          git diff --cached --quiet || git commit -m "UrmanRun: complete standalone raster tile site z0–19"
-          git push origin HEAD:urmanrun-tiles-data
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "manifest=$(git rev-parse HEAD:tiles/metadata.json)" >> "$GITHUB_OUTPUT"
+          cp -a "$RUNNER_TEMP/urmanrun-site/." "$DEST/"
+          git -C "$DEST" add index.html tiles.js fresh.css vendor tiles UrmanRun
+          git -C "$DEST" diff --cached --quiet || git -C "$DEST" commit -m "UrmanRun: complete raster release and immutable scenario inputs"
+          git -C "$DEST" push origin HEAD:urmanrun-tiles-data
+          echo "sha=$(git -C "$DEST" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "manifest=$(git -C "$DEST" rev-parse HEAD:tiles/metadata.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: gh-pages

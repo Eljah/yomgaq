@@ -73,3 +73,8 @@ jobs:
           name: urmanrun-static-xyz-tiles
           path: build/urmanrun-tiles/
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urmanrun-scenario-input
+          path: build/fresh/
+          if-no-files-found: error
