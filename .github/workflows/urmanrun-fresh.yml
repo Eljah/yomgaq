@@ -41,7 +41,6 @@ jobs:
         run: |
           mkdir -p build/fresh
           java -Xmx5g -cp target/yomgaq.jar org.yomgaq.urmanrun.LebyazhyeRun kazan.osm.pbf urmanrun/forest.geojson examples/kazan/codificator-geo.json build/fresh "$STAMP" "$GITHUB_SHA"
-          cp urmanrun/forest.geojson build/fresh/
           sha256sum kazan.osm.pbf examples/kazan/codificator-geo.json urmanrun/forest.geojson > build/fresh/input-sha256.txt
           python3 - <<'PY'
           import json
@@ -59,7 +58,10 @@ jobs:
               assert len(d['edges'])==s['edges']
               assert all(len(e)==15 for e in d['edges'])
               fs=s['forestFlow']
-              assert fs['visibleSegments']>0 and fs['mappedEntrances']>0 and fs['halfLifeM']==1000
+              assert fs['visibleSegments']>0 and fs['mappedEntrances']>0 and fs['attenuation']=='entrance-weight-linear-visible-depth'
+              assert m['unifiedForestComponents']==1 and m['originalForestComponents']>1
+              assert fs['gapSegments']>0 and fs['visibleGapSegments']>0
+              assert abs(fs['depth40000M']/fs['depth4000M']-10)<1e-8
               assert len(d['forestFlowTotal'])==fs['visibleSegments'] and len(d['forestFlow'])==fs['entrySegmentRows']
               assert all(len(e)==15 for e in d['forestFlow']+d['forestFlowTotal'])
               for k in range(10):

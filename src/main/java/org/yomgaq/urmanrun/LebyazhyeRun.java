@@ -3,6 +3,7 @@ package org.yomgaq.urmanrun;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 import org.locationtech.jts.geom.*;
+import org.locationtech.jts.geom.util.AffineTransformation;
 import org.locationtech.jts.index.strtree.STRtree;
 import org.locationtech.jts.operation.union.UnaryUnionOp;
 import org.locationtech.jts.operation.distance.DistanceOp;
@@ -33,6 +34,23 @@ public final class LebyazhyeRun {
  }
  static Polygon poly(JsonNode rings){LinearRing[] holes=new LinearRing[rings.size()-1];for(int i=0;i<holes.length;i++)holes[i]=ring(rings.get(i+1));return Geo.GF.createPolygon(ring(rings.get(0)),holes);}
  static LinearRing ring(JsonNode p){Coordinate[] c=new Coordinate[p.size()];for(int i=0;i<c.length;i++)c[i]=new Coordinate(p.get(i).get(0).asDouble(),p.get(i).get(1).asDouble());return Geo.GF.createLinearRing(c);}
+ // Closing in a local metric plane, preserving all original forest land.
+ static final double FOREST_GAP_RADIUS_M=100, SX=62500, SY=111320;
+ static Geometry metric(Geometry g){return new AffineTransformation(SX,0,-49*SX,0,SY,-55.8*SY).transform(g);}
+ static Geometry geographic(Geometry g){return new AffineTransformation(1/SX,0,49,0,1/SY,55.8).transform(g);}
+ static Geometry unifiedForest(Geometry original){Geometry m=metric(original);return geographic(m.union(m.buffer(FOREST_GAP_RADIUS_M).buffer(-FOREST_GAP_RADIUS_M)).buffer(0));}
+ static ArrayNode coordinates(LineString line){ArrayNode a=J.createArrayNode();for(Coordinate c:line.getCoordinates())a.addArray().add(c.x).add(c.y);return a;}
+ static ArrayNode polygonCoordinates(Polygon p){ArrayNode a=J.createArrayNode();a.add(coordinates(p.getExteriorRing()));for(int i=0;i<p.getNumInteriorRing();i++)a.add(coordinates(p.getInteriorRingN(i)));return a;}
+ static void writeForest(Geometry forest,Path file)throws Exception{
+   ObjectNode fc=J.createObjectNode();fc.put("type","FeatureCollection");ArrayNode features=fc.putArray("features");ObjectNode feature=features.addObject();feature.put("type","Feature");feature.putObject("properties").put("model","unified-analysis-domain");ObjectNode g=feature.putObject("geometry");
+   if(forest instanceof Polygon p){g.put("type","Polygon");g.set("coordinates",polygonCoordinates(p));}else{g.put("type","MultiPolygon");ArrayNode c=g.putArray("coordinates");for(int i=0;i<forest.getNumGeometries();i++)c.add(polygonCoordinates((Polygon)forest.getGeometryN(i)));}
+   J.writeValue(file.toFile(),fc);
+ }
+ static void geometrySelfTest(){
+   Geometry a=Geo.GF.toGeometry(new Envelope(0,1000,0,1000)),b=Geo.GF.toGeometry(new Envelope(1100,2100,0,1000));
+   Geometry original=geographic(a.union(b)),closed=unifiedForest(original);
+   if(closed.getNumGeometries()!=1||!closed.covers(geographic(Geo.point(1050,500)))||metric(closed).getArea()<2000000-1)throw new AssertionError("Forest closure across gap");
+ }
  static boolean residential(Map<String,String> t){
    return Set.of("apartments","residential","house","detached","terrace","semidetached_house","dormitory").contains(t.getOrDefault("building",""))||t.containsKey("building:flats")||("yes".equals(t.get("building"))&&t.containsKey("addr:housenumber"));
  }
@@ -132,7 +150,7 @@ public final class LebyazhyeRun {
    ObjectNode summary=J.createObjectNode();summary.set("weight",numbers(total));summary.set("weightedDistance",numbers(weighted));summary.put("attachedWeight",round(attached));summary.put("edges",edges.size());summary.put("entrances",entries.size());summary.set("forestFlow",flow);return summary;
  }
  public static void main(String[] a)throws Exception{
-   if(a.length==1&&a[0].equals("--self-test")){ForestFlow.selfTest();System.out.println("Forest flow conservation/split/attenuation tests passed");return;}
+   if(a.length==1&&a[0].equals("--self-test")){ForestFlow.selfTest();geometrySelfTest();System.out.println("Forest flow conservation/split/attenuation tests passed");return;}
    if(a.length!=6)throw new IllegalArgumentException("PBF forest.geojson codificator.json destination snapshot sourceCommit");
    Path dest=Path.of(a[3]);Files.createDirectories(dest);
    OsmData osm=DataLoader.load(Path.of(a[0]));
@@ -160,7 +178,7 @@ public final class LebyazhyeRun {
    }
    System.out.println("Residential "+homes.size()+" attached "+attachedHomes+" catalog "+matched);
    List<Geometry> areas=new ArrayList<>();for(JsonNode f:J.readTree(Path.of(a[1]).toFile()).path("features"))areas.add(geometry(f.path("geometry")));
-   Geometry forest=UnaryUnionOp.union(areas).buffer(0);
+   Geometry originalForest=UnaryUnionOp.union(areas).buffer(0);Geometry forest=unifiedForest(originalForest);if(forest.getNumGeometries()!=1||!forest.isValid())throw new IllegalStateException("Expected one continuous forest analysis domain, got "+forest.getNumGeometries());writeForest(forest,dest.resolve("forest.geojson"));Files.copy(Path.of(a[1]),dest.resolve("forest-original.geojson"),StandardCopyOption.REPLACE_EXISTING);
    List<Integer> tunnel=new ArrayList<>();for(var e:g.edges)if(e.osmType().equals("way")&&e.osmId()==TUNNEL&&allowed(g,e))tunnel.add(e.id());
    if(tunnel.isEmpty())throw new IllegalStateException("Current tunnel missing in current YOMGAQ WALK graph: "+TUNNEL);
    long[] pair=historicalPair(osm);var oldWay=osm.ways.get(OLD_B);List<Integer> extra=new ArrayList<>();
@@ -183,8 +201,8 @@ public final class LebyazhyeRun {
      if(ca>=0&&cb>=0&&ca!=cb&&nearest<=100&&g.route(ca,cb,Status.Profile.WALK,false,nearest+2)==null){g.edge(ca,cb,nearest,Status.UNKNOWN,true,true,true,"historical_common","way",-1150503450L,List.of("ORIGINAL_RAIL_SIDE_ACCESS"));commonLength=nearest;}
    }
    List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();seed(g,forest,entries,starts);
-   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v4-forest-flow");manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
-   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),ForestFlow.build(g,osm,forest)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v5-unified-forest-flow");manifest.put("forestGapRadiusM",FOREST_GAP_RADIUS_M);manifest.put("originalForestComponents",originalForest.getNumGeometries());manifest.put("unifiedForestComponents",forest.getNumGeometries());manifest.put("originalForestAreaM2",metric(originalForest).getArea());manifest.put("unifiedForestAreaM2",metric(forest).getArea());manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
+   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),ForestFlow.build(g,osm,forest,originalForest)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
    double changedOld=0,changedNone=0;for(int i=0;i<origins.size();i++){
       if(Double.compare(previous[0][i],previous[1][i])!=0)changedOld+=origins.get(i).weight;
       if(Double.compare(previous[0][i],previous[2][i])!=0)changedNone+=origins.get(i).weight;
