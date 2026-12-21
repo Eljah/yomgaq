@@ -12,9 +12,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: full
+            suffix: ''
+            branch: urmanrun-tiles-data
+          - profile: surface
+            suffix: '-surface'
+            branch: urmanrun-surface-tiles-data
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PROFILE: ${{ matrix.profile }}
+      BRANCH: ${{ matrix.branch }}
     steps:
       - uses: actions/checkout@v4
       - name: Identify completed tile artifact
@@ -22,21 +35,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
+          NAME: urmanrun-static-xyz-tiles${{ matrix.suffix }}
         run: |
-          COUNT=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/"$RUN"/artifacts --jq '[.artifacts[] | select(.name=="urmanrun-static-xyz-tiles" and (.expired|not))] | length')
-          test "$COUNT" -gt 0 || { echo 'No validated raster artifact to publish'; exit 1; }
+          COUNT=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/"$RUN"/artifacts --jq '[.artifacts[] | select(.name=="'"$NAME"'" and (.expired|not))] | length')
+          if [ "$PROFILE" = full ]; then test "$COUNT" -gt 0; fi
           echo "available=$COUNT" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.artifact.outputs.available != '0'
         with:
-          name: urmanrun-static-xyz-tiles
+          name: urmanrun-static-xyz-tiles${{ matrix.suffix }}
           path: archive/tiles
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
       - uses: actions/download-artifact@v4
         if: steps.artifact.outputs.available != '0'
         with:
-          name: urmanrun-scenario-input
+          name: urmanrun-scenario-input${{ matrix.suffix }}
           path: archive/UrmanRun/fresh
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
@@ -46,56 +60,80 @@ jobs:
           ref: gh-pages
           path: old
           sparse-checkout: UrmanRun/vendor
-      - name: Snapshot standalone static tile site in Git
-        id: release
+      - name: Snapshot standalone profile site in Git
         if: steps.artifact.outputs.available != '0'
         run: |
           cp -a urmanrun-tiles/site/. archive/
           cp -a old/UrmanRun/vendor archive/
           cp -a old/UrmanRun/vendor archive/UrmanRun/
-          python3 -c 'import json; assert json.load(open("archive/tiles/metadata.json"))["calculation"] == json.load(open("archive/UrmanRun/fresh/manifest.json"))'
-          sed -i 's|href="legacy.html"|href="https://eljah.github.io/yomgaq/UrmanRun/legacy.html"|' archive/index.html
+          python3 -c 'import json,os; m=json.load(open("archive/tiles/metadata.json"))["calculation"]; assert m == json.load(open("archive/UrmanRun/fresh/manifest.json")); assert m.get("crossingProfile","full")==os.environ["PROFILE"]'
           python3 urmanrun-tiles/validate.py archive/tiles
-          mkdir -p "$RUNNER_TEMP/urmanrun-site"
-          mv archive/* "$RUNNER_TEMP/urmanrun-site/"
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           DEST="$RUNNER_TEMP/urmanrun-data-worktree"
-          if git fetch origin urmanrun-tiles-data; then
+          if git fetch --depth=1 origin "$BRANCH"; then
             git worktree add --detach "$DEST" FETCH_HEAD
             git -C "$DEST" rm -r .
           else
             git worktree add --detach "$DEST" HEAD
-            git -C "$DEST" switch --orphan urmanrun-tiles-data
+            git -C "$DEST" switch --orphan "$BRANCH"
           fi
-          cp -a "$RUNNER_TEMP/urmanrun-site/." "$DEST/"
-          git -C "$DEST" add index.html tiles.js fresh.css method-*.html methods.css methods.js vendor tiles UrmanRun
-          git -C "$DEST" diff --cached --quiet || git -C "$DEST" commit -m "UrmanRun: complete raster release and immutable scenario inputs"
-          git -C "$DEST" push origin HEAD:urmanrun-tiles-data
-          echo "sha=$(git -C "$DEST" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "manifest=$(git -C "$DEST" rev-parse HEAD:tiles/metadata.json)" >> "$GITHUB_OUTPUT"
+          cp -a archive/. "$DEST/"
+          git -C "$DEST" add .
+          git -C "$DEST" diff --cached --quiet || git -C "$DEST" commit -m "UrmanRun: validated $PROFILE raster release"
+          git -C "$DEST" push origin HEAD:"$BRANCH"
+          export SHA="$(git -C "$DEST" rev-parse HEAD)" BLOB="$(git -C "$DEST" rev-parse HEAD:tiles/metadata.json)"
+          python3 - <<'PY'
+          import json,os,pathlib
+          m=json.load(open("archive/UrmanRun/fresh/manifest.json"))
+          p={"commit":os.environ["SHA"],"metadataBlob":os.environ["BLOB"],"calculationCommit":m["yomgaqCommit"],"osmTimestamp":m["osmTimestamp"],"profile":os.environ["PROFILE"],"weights":{k:v["weight"] for k,v in m["scenarios"].items()},"inputHashes":pathlib.Path("archive/UrmanRun/fresh/input-sha256.txt").read_text() if pathlib.Path("archive/UrmanRun/fresh/input-sha256.txt").exists() else ""}
+          json.dump(p,open("pointer-"+os.environ["PROFILE"]+".json","w"))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.artifact.outputs.available != '0'
+        with:
+          name: pointer-${{ matrix.profile }}
+          path: pointer-${{ matrix.profile }}.json
+  publish:
+    needs: archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pointer-*
+          path: pointers
+          merge-multiple: true
       - uses: actions/checkout@v4
         with:
           ref: gh-pages
           path: publish
           sparse-checkout: UrmanRun
-      - name: Publish lightweight map with immutable tile pointer
+      - name: Publish atomic profile pointers and lightweight UI
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ steps.release.outputs.sha }}
-          METADATA: ${{ steps.release.outputs.manifest }}
         run: |
-          [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+          cp urmanrun-tiles/site/index.html urmanrun-tiles/site/tiles.js urmanrun-tiles/site/fresh.css urmanrun-tiles/site/method-*.html urmanrun-tiles/site/methods.css urmanrun-tiles/site/methods.js publish/UrmanRun/
+          python3 - <<'PY'
+          import json,pathlib
+          full=json.load(open("pointers/pointer-full.json")); p={k:full[k] for k in ("commit","metadataBlob")}
+          s=pathlib.Path("pointers/pointer-surface.json")
+          if s.exists():
+              surface=json.load(s.open())
+              assert full["osmTimestamp"]==surface["osmTimestamp"] and full["calculationCommit"]==surface["calculationCommit"]
+              assert full["inputHashes"]==surface["inputHashes"]
+              for mode in full["weights"]:
+                  assert all(b<=a+0.1 for a,b in zip(full["weights"][mode],surface["weights"][mode])), ("Closure added access",mode)
+              p.update(surfaceCommit=surface["commit"],surfaceMetadataBlob=surface["metadataBlob"])
+          pathlib.Path("publish/UrmanRun/tile-source.json").write_text(json.dumps(p)+"\n")
+          PY
           cd publish
-          cp "$RUNNER_TEMP/urmanrun-site/index.html" "$RUNNER_TEMP/urmanrun-site/tiles.js" "$RUNNER_TEMP/urmanrun-site/fresh.css" "$RUNNER_TEMP"/urmanrun-site/method-*.html "$RUNNER_TEMP/urmanrun-site/methods.css" "$RUNNER_TEMP/urmanrun-site/methods.js" UrmanRun/
-          printf '{"commit":"%s","metadataBlob":"%s"}\n' "$RELEASE" "$METADATA" > UrmanRun/tile-source.json
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add UrmanRun/index.html UrmanRun/tiles.js UrmanRun/fresh.css UrmanRun/method-*.html UrmanRun/methods.css UrmanRun/methods.js UrmanRun/tile-source.json
           if ! git diff --cached --quiet; then
-            git commit -m "UrmanRun: publish static raster release $RELEASE"
+            git commit -m "UrmanRun: publish validated static profile releases"
             git pull --rebase origin gh-pages
             git push origin HEAD:gh-pages
           fi
           gh api --method POST repos/"$GITHUB_REPOSITORY"/pages/builds
-
