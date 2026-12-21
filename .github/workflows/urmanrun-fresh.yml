@@ -60,6 +60,10 @@ jobs:
               fs=s['forestFlow']
               assert fs['visibleSegments']>0 and fs['mappedEntrances']>0 and fs['attenuation']=='entrance-weight-linear-visible-depth'
               assert m['unifiedForestComponents']==1 and m['originalForestComponents']>1
+              assert m['filledInteriorWindows']>0 and m['remainingInteriorWindows']==0
+              assert 118415639 in m['gorkyUnderpasses'] and 1307677187 in m['gorkyUnderpasses'], m['gorkyUnderpasses']
+              assert fs['underpassSegments']>0 and fs['visibleUnderpassSegments']>0
+              assert m['underpassExtensionEdges']>0
               assert fs['gapSegments']>0 and fs['visibleGapSegments']>0
               assert abs(fs['depth40000M']/fs['depth4000M']-10)<1e-8
               assert fs['branchPolicy']=='downstream-length-shared-at-merges' and fs['depthMultiplier']==3
@@ -91,3 +95,4 @@ jobs:
           name: urmanrun-scenario-input
           path: build/fresh/
           if-no-files-found: error
+

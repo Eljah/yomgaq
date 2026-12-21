@@ -38,7 +38,14 @@ public final class LebyazhyeRun {
  static final double FOREST_GAP_RADIUS_M=100, SX=62500, SY=111320;
  static Geometry metric(Geometry g){return new AffineTransformation(SX,0,-49*SX,0,SY,-55.8*SY).transform(g);}
  static Geometry geographic(Geometry g){return new AffineTransformation(1/SX,0,49,0,1/SY,55.8).transform(g);}
- static Geometry unifiedForest(Geometry original){Geometry m=metric(original);return geographic(m.union(m.buffer(FOREST_GAP_RADIUS_M).buffer(-FOREST_GAP_RADIUS_M)).buffer(0));}
+ static Geometry closedForest(Geometry original){Geometry m=metric(original);return geographic(m.union(m.buffer(FOREST_GAP_RADIUS_M).buffer(-FOREST_GAP_RADIUS_M)).buffer(0));}
+ static Geometry fillWindows(Geometry closed){
+   List<Geometry> shells=new ArrayList<>();
+   for(int i=0;i<closed.getNumGeometries();i++){Polygon p=(Polygon)closed.getGeometryN(i);shells.add(Geo.GF.createPolygon((LinearRing)p.getExteriorRing().copy()));}
+   return UnaryUnionOp.union(shells).buffer(0);
+ }
+ static int windows(Geometry g){int n=0;for(int i=0;i<g.getNumGeometries();i++)n+=((Polygon)g.getGeometryN(i)).getNumInteriorRing();return n;}
+ static Geometry unifiedForest(Geometry original){return fillWindows(closedForest(original));}
  static ArrayNode coordinates(LineString line){ArrayNode a=J.createArrayNode();for(Coordinate c:line.getCoordinates())a.addArray().add(c.x).add(c.y);return a;}
  static ArrayNode polygonCoordinates(Polygon p){ArrayNode a=J.createArrayNode();a.add(coordinates(p.getExteriorRing()));for(int i=0;i<p.getNumInteriorRing();i++)a.add(coordinates(p.getInteriorRingN(i)));return a;}
  static void writeForest(Geometry forest,Path file)throws Exception{
@@ -50,6 +57,13 @@ public final class LebyazhyeRun {
    Geometry a=Geo.GF.toGeometry(new Envelope(0,1000,0,1000)),b=Geo.GF.toGeometry(new Envelope(1100,2100,0,1000));
    Geometry original=geographic(a.union(b)),closed=unifiedForest(original);
    if(closed.getNumGeometries()!=1||!closed.covers(geographic(Geo.point(1050,500)))||metric(closed).getArea()<2000000-1)throw new AssertionError("Forest closure across gap");
+   Geometry outer=Geo.GF.toGeometry(new Envelope(0,1000,0,1000)),hole=Geo.GF.toGeometry(new Envelope(200,800,200,800));
+   Geometry windowed=geographic(outer.difference(hole)),filled=unifiedForest(windowed);
+   if(windows(closedForest(windowed))!=1||windows(filled)!=0||!filled.covers(geographic(Geo.point(500,500))))throw new AssertionError("Internal window must be forest interior");
+   Graph g=new Graph();Coordinate x=geographic(Geo.point(300,500)).getCoordinate(),y=geographic(Geo.point(900,500)).getCoordinate(),z=geographic(Geo.point(1100,500)).getCoordinate();
+   int u=g.vertex(1,x.x,x.y,"0"),v=g.vertex(2,y.x,y.y,"0"),w=g.vertex(3,z.x,z.y,"0");
+   g.edge(u,v,600,Status.UNKNOWN,true,true,true,"test","way",1,List.of());g.edge(v,w,200,Status.UNKNOWN,true,true,true,"test","way",2,List.of());
+   List<Entrance> ent=new ArrayList<>();seed(g,filled,ent,new ArrayList<>(),Set.of());if(ent.size()!=1)throw new AssertionError("Internal window created an entrance");
  }
  static boolean residential(Map<String,String> t){
    return Set.of("apartments","residential","house","detached","terrace","semidetached_house","dormitory").contains(t.getOrDefault("building",""))||t.containsKey("building:flats")||("yes".equals(t.get("building"))&&t.containsKey("addr:housenumber"));
@@ -106,13 +120,13 @@ public final class LebyazhyeRun {
    return new long[]{an,bn};
  }
  static boolean allowed(Graph g,Graph.Edge e){return g.allowed(e,Status.Profile.WALK,false);}
- static void seed(Graph g,Geometry forest,List<Entrance> entries,List<Start> starts){
-   Geometry boundary=forest.getBoundary();var prepared=org.locationtech.jts.geom.prep.PreparedGeometryFactory.prepare(boundary);
+ static void seed(Graph g,Geometry forest,List<Entrance> entries,List<Start> starts,Set<Integer> internalDetours){
+   Geometry boundary=forest.getBoundary();var prepared=org.locationtech.jts.geom.prep.PreparedGeometryFactory.prepare(boundary);var interior=org.locationtech.jts.geom.prep.PreparedGeometryFactory.prepare(forest);
    Map<String,Integer> entryIds=new HashMap<>();
-   for(var e:g.edges){if(!allowed(g,e)||e.lengthM()<=0||!e.osmType().equals("way")||e.osmId()==-OLD_A)continue;
+   for(var e:g.edges){if(!allowed(g,e)||e.lengthM()<=0||!e.osmType().equals("way")||e.osmId()==-OLD_A||internalDetours.contains(e.id()))continue;
      var a=g.vertices.get(e.from());var b=g.vertices.get(e.to());
      if(!boundary.getEnvelopeInternal().intersects(new Envelope(a.lon(),b.lon(),a.lat(),b.lat())))continue;
-     LineString line=Geo.line(new Coordinate(a.lon(),a.lat()),new Coordinate(b.lon(),b.lat()));if(!prepared.intersects(line))continue;
+     LineString line=Geo.line(new Coordinate(a.lon(),a.lat()),new Coordinate(b.lon(),b.lat()));if(!prepared.intersects(line)||interior.covers(line))continue;
      Geometry cross=line.intersection(boundary);for(Coordinate q:cross.getCoordinates()){
        double f=line.getCoordinateN(0).distance(q)/Math.max(1e-15,line.getLength());
        f=Math.max(0,Math.min(1,f));String key=Math.round(q.x*1e8)+"/"+Math.round(q.y*1e8); int id=entryIds.computeIfAbsent(key,k->{int i=entries.size();entries.add(new Entrance(q.x,q.y,e.id()));return i;});
@@ -178,7 +192,7 @@ public final class LebyazhyeRun {
    }
    System.out.println("Residential "+homes.size()+" attached "+attachedHomes+" catalog "+matched);
    List<Geometry> areas=new ArrayList<>();for(JsonNode f:J.readTree(Path.of(a[1]).toFile()).path("features"))areas.add(geometry(f.path("geometry")));
-   Geometry originalForest=UnaryUnionOp.union(areas).buffer(0);Geometry forest=unifiedForest(originalForest);if(forest.getNumGeometries()!=1||!forest.isValid())throw new IllegalStateException("Expected one continuous forest analysis domain, got "+forest.getNumGeometries());writeForest(forest,dest.resolve("forest.geojson"));Files.copy(Path.of(a[1]),dest.resolve("forest-original.geojson"),StandardCopyOption.REPLACE_EXISTING);
+   Geometry originalForest=UnaryUnionOp.union(areas).buffer(0);Geometry closed=closedForest(originalForest),forest=fillWindows(closed);if(forest.getNumGeometries()!=1||!forest.isValid())throw new IllegalStateException("Expected one continuous forest analysis domain, got "+forest.getNumGeometries());writeForest(forest,dest.resolve("forest.geojson"));Files.copy(Path.of(a[1]),dest.resolve("forest-original.geojson"),StandardCopyOption.REPLACE_EXISTING);
    List<Integer> tunnel=new ArrayList<>();for(var e:g.edges)if(e.osmType().equals("way")&&e.osmId()==TUNNEL&&allowed(g,e))tunnel.add(e.id());
    if(tunnel.isEmpty())throw new IllegalStateException("Current tunnel missing in current YOMGAQ WALK graph: "+TUNNEL);
    long[] pair=historicalPair(osm);var oldWay=osm.ways.get(OLD_B);List<Integer> extra=new ArrayList<>();
@@ -200,9 +214,10 @@ public final class LebyazhyeRun {
        var px=g.vertices.get(vx);var py=g.vertices.get(vy);double d=Geo.distance(px.lon(),px.lat(),py.lon(),py.lat());if(d<nearest){nearest=d;ca=vx;cb=vy;}}
      if(ca>=0&&cb>=0&&ca!=cb&&nearest<=100&&g.route(ca,cb,Status.Profile.WALK,false,nearest+2)==null){g.edge(ca,cb,nearest,Status.UNKNOWN,true,true,true,"historical_common","way",-1150503450L,List.of("ORIGINAL_RAIL_SIDE_ACCESS"));commonLength=nearest;}
    }
-   List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();seed(g,forest,entries,starts);
-   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v6-weighted-forest-branches");manifest.put("forestGapRadiusM",FOREST_GAP_RADIUS_M);manifest.put("originalForestComponents",originalForest.getNumGeometries());manifest.put("unifiedForestComponents",forest.getNumGeometries());manifest.put("originalForestAreaM2",metric(originalForest).getArea());manifest.put("unifiedForestAreaM2",metric(forest).getArea());manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
-   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),ForestFlow.build(g,osm,forest,originalForest)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
+   ForestFlow.Crossings crossings=ForestFlow.crossings(g,osm,forest);
+   List<Entrance> entries=new ArrayList<>();List<Start> starts=new ArrayList<>();seed(g,forest,entries,starts,crossings.internalDetours());
+   ObjectNode manifest=J.createObjectNode();manifest.put("model","urmanrun-yomgaq-full-profile-v7-solid-forest-underpasses");manifest.put("forestGapRadiusM",FOREST_GAP_RADIUS_M);manifest.put("filledInteriorWindows",windows(closed));manifest.put("remainingInteriorWindows",windows(forest));manifest.put("filledInteriorAreaM2",metric(forest.difference(closed)).getArea());manifest.set("gorkyUnderpasses",J.valueToTree(crossings.ways()));manifest.put("underpassNearRadiusM",ForestFlow.NEAR_UNDERPASS_M);manifest.put("underpassApproachLimitM",ForestFlow.APPROACH_LIMIT_M);manifest.put("underpassExtensionEdges",crossings.edges().size());manifest.put("internalUnderpassDetourEdges",crossings.internalDetours().size());manifest.put("originalForestComponents",originalForest.getNumGeometries());manifest.put("unifiedForestComponents",forest.getNumGeometries());manifest.put("originalForestAreaM2",metric(originalForest).getArea());manifest.put("unifiedForestAreaM2",metric(forest).getArea());manifest.put("profileSource","dcf94ec6769228ca46f0cd75fc2ff2a01070debf");manifest.put("osmTimestamp",a[4]);manifest.put("yomgaqCommit",a[5]);manifest.put("tunnelWay",TUNNEL);manifest.put("oldFromWay",OLD_A);manifest.put("oldToWay",OLD_B);manifest.put("oldConnectorLengthM",oldLength);manifest.put("tunnelEdges",tunnel.size());manifest.put("commonRailAccessLengthM",commonLength);manifest.set("oldEndpoints",J.valueToTree(List.of(List.of(p.lon(),p.lat()),List.of(q.lon(),q.lat()))));manifest.put("residentialHomes",homes.size());manifest.put("attachedHomes",attachedHomes);manifest.put("codificatorMatched",matched);manifest.put("residentialWeight",round(totalResidential));manifest.put("unattachedWeight",round(unattached));manifest.put("lonStep",DX);manifest.put("latStep",DY);manifest.put("vertices",g.vertices.size());manifest.put("graphEdges",g.edges.size());ObjectNode scenarios=manifest.putObject("scenarios");
+   double[][] previous=new double[3][]; int modeIndex=0; for(String mode:MODES){for(int e:tunnel)g.disabled.set(e,!mode.equals("now"));for(int e:extra)g.disabled.set(e,!mode.equals("old"));Result r=route(g,starts);double[] od=new double[origins.size()];for(int i=0;i<od.length;i++)od[i]=r.dist[origins.get(i).v];previous[modeIndex++]=od;scenarios.set(mode,export(g,origins,entries,r,dest.resolve(mode+".json"),ForestFlow.build(g,osm,forest,originalForest,closed,crossings)));System.out.println("Scenario "+mode+": "+scenarios.get(mode));}
    double changedOld=0,changedNone=0;for(int i=0;i<origins.size();i++){
       if(Double.compare(previous[0][i],previous[1][i])!=0)changedOld+=origins.get(i).weight;
       if(Double.compare(previous[0][i],previous[2][i])!=0)changedNone+=origins.get(i).weight;
@@ -212,3 +227,4 @@ public final class LebyazhyeRun {
    J.writeValue(dest.resolve("manifest.json").toFile(),manifest);
  }
 }
+

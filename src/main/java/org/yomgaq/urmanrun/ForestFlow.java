@@ -17,7 +17,7 @@ final class ForestFlow {
  record Arc(int from,int to,double len,int segment){}
  record Segment(Node a,Node b){}
  record Q(int v,double d){}
- record Network(List<Node> nodes,List<Arc> arcs,List<List<Integer>> out,List<Segment> segments,Map<String,List<Integer>> byCoord,BitSet gapSegments){}
+ record Network(List<Node> nodes,List<Arc> arcs,List<List<Integer>> out,List<Segment> segments,Map<String,List<Integer>> byCoord,BitSet gapSegments,BitSet underpassSegments){}
  record Spread(double[][] segmentMid,double[] absorbed,double[] terminal,double[] reachableDepth,int forks,int unequalForks){}
  record BranchPlan(double[] capacity,double[] edgeWeight,int forks,int unequalForks){}
  // On an unbranched trail the visible range (one apartment-equivalent) is proportional to the initial weight.
@@ -30,23 +30,70 @@ final class ForestFlow {
   Map<String,Integer> ids=new HashMap<>(),segmentIds=new HashMap<>();Map<String,List<Integer>> byCoord=new HashMap<>();Set<Long> directed=new HashSet<>();
   int node(String id,Coordinate p){return ids.computeIfAbsent(id,k->{int i=nodes.size();nodes.add(new Node(p.x,p.y));out.add(new ArrayList<>());byCoord.computeIfAbsent(coordinate(p.x,p.y),z->new ArrayList<>()).add(i);return i;});}
   void arc(int a,int b,double length){if(a==b)return;long key=((long)a<<32)|(b&0xffffffffL);if(!directed.add(key))return;Node x=nodes.get(a),y=nodes.get(b);int segment=-1;if(!coordinate(x.x,x.y).equals(coordinate(y.x,y.y)))segment=segmentIds.computeIfAbsent(segmentKey(x,y),k->{segments.add(new Segment(x,y));return segments.size()-1;});out.get(a).add(arcs.size());arcs.add(new Arc(a,b,Math.max(.01,length),segment));}
-  Network build(){return new Network(nodes,arcs,out,segments,byCoord,new BitSet());}
+  Network build(){return new Network(nodes,arcs,out,segments,byCoord,new BitSet(),new BitSet());}
  }
  static boolean eligible(Graph.Edge e,OsmData osm){if(!e.osmType().equals("way")||e.osmId()<0)return false;var w=osm.ways.get(e.osmId());return w==null||TRAILS.contains(w.tags().getOrDefault("highway",""));}
- static int clipNode(Builder b,Coordinate p,Coordinate a,Coordinate z,int from,int to){if(p.distance(a)<1e-9)return b.node("v"+from,a);if(p.distance(z)<1e-9)return b.node("v"+to,z);return b.node("b"+coordinate(p.x,p.y),p);}
+ static final double NEAR_UNDERPASS_M=150, APPROACH_LIMIT_M=350, ROAD_PROXIMITY_M=40;
+ record Crossings(List<Long> ways,Set<Integer> edges,Set<Integer> internalDetours){}
+ record Approach(List<Integer> edges,double length){}
+ // Follow real links, not a spatial snap: portal -> nearest vertex inside the forest.
+ static Approach approach(Graph g,OsmData osm,int start,long tunnel,org.locationtech.jts.geom.prep.PreparedGeometry forest){
+  Map<Integer,Double> d=new HashMap<>();Map<Integer,Integer> via=new HashMap<>(),prev=new HashMap<>();
+  PriorityQueue<Q> q=new PriorityQueue<>(Comparator.comparingDouble(Q::d).thenComparingInt(Q::v));d.put(start,0.);q.add(new Q(start,0));
+  while(!q.isEmpty()){
+   Q item=q.poll();if(item.d!=d.get(item.v))continue;var p=g.vertices.get(item.v);
+   if(forest.covers(Geo.point(p.lon(),p.lat()))){List<Integer> path=new ArrayList<>();for(int v=item.v;v!=start;v=prev.get(v))path.add(via.get(v));return new Approach(path,item.d);}
+   for(var a:g.outgoing.get(item.v)){var e=g.edges.get(a.edge());if(e.osmId()==tunnel||!LebyazhyeRun.allowed(g,e)||!eligible(e,osm))continue;double nd=item.d+e.lengthM();if(nd<=APPROACH_LIMIT_M&&nd<d.getOrDefault(a.target(),Double.POSITIVE_INFINITY)){d.put(a.target(),nd);via.put(a.target(),e.id());prev.put(a.target(),item.v);q.add(new Q(a.target(),nd));}}
+  }return null;
+ }
+ static Crossings crossings(Graph g,OsmData osm,Geometry forest){
+  Geometry mf=LebyazhyeRun.metric(forest);List<Geometry> roads=new ArrayList<>();for(var w:osm.ways.values()){
+   String name=w.tags().getOrDefault("name","").toLowerCase(Locale.ROOT);if(!name.contains("горьковское шоссе"))continue;
+   LineString l=Geo.line(osm,w);if(l!=null)roads.add(LebyazhyeRun.metric(l));
+  }
+  Geometry highway=Geo.GF.buildGeometry(roads);Set<Long> candidates=new TreeSet<>();
+  if(!highway.isEmpty())for(var w:osm.ways.values()){
+   var t=w.tags();if(!TRAILS.contains(t.getOrDefault("highway",""))||!Walk.allowed(t)||!Set.of("yes","building_passage").contains(t.getOrDefault("tunnel","")))continue;
+   // Motor-only underground roads and private passages are not pedestrian underpasses.
+   if(!Set.of("footway","path","cycleway","steps","pedestrian","track").contains(t.getOrDefault("highway","")))continue;
+   LineString line=Geo.line(osm,w);if(line==null)continue;Geometry m=LebyazhyeRun.metric(line);
+   if(m.isWithinDistance(mf,NEAR_UNDERPASS_M)&&m.isWithinDistance(highway,ROAD_PROXIMITY_M))candidates.add(w.id());
+  }
+  Map<Long,List<Graph.Edge>> links=new HashMap<>();for(var e:g.edges)if(candidates.contains(e.osmId())&&LebyazhyeRun.allowed(g,e)&&eligible(e,osm))links.computeIfAbsent(e.osmId(),k->new ArrayList<>()).add(e);
+  Set<Integer> all=new HashSet<>(),internal=new HashSet<>();List<Long> included=new ArrayList<>();var prepared=PreparedGeometryFactory.prepare(forest);
+  for(long way:candidates){List<Graph.Edge> es=links.getOrDefault(way,List.of());if(es.isEmpty())continue;
+   Map<Integer,Set<Integer>> neighbors=new TreeMap<>();Set<Integer> corridor=new HashSet<>();for(var e:es){neighbors.computeIfAbsent(e.from(),k->new HashSet<>()).add(e.to());neighbors.computeIfAbsent(e.to(),k->new HashSet<>()).add(e.from());corridor.add(e.id());}
+   List<Integer> portals=neighbors.entrySet().stream().filter(e->e.getValue().size()==1).map(Map.Entry::getKey).toList();
+   int connected=0;for(int portal:portals){Approach a=approach(g,osm,portal,way,prepared);if(a!=null){connected++;corridor.addAll(a.edges);}}
+   if(connected==0)continue;
+   // Add the reverse graph links as well (YOMGAQ stores directed arcs separately).
+   Set<Long> pairs=new HashSet<>();for(int id:corridor){var e=g.edges.get(id);pairs.add(((long)e.from()<<32)|(e.to()&0xffffffffL));pairs.add(((long)e.to()<<32)|(e.from()&0xffffffffL));}
+   for(int id:new ArrayList<>(corridor)){var e=g.edges.get(id);for(var a:g.outgoing.get(e.to())){var rev=g.edges.get(a.edge());if(rev.osmId()==e.osmId()&&LebyazhyeRun.allowed(g,rev)&&pairs.contains(((long)rev.from()<<32)|(rev.to()&0xffffffffL)))corridor.add(rev.id());}}
+   all.addAll(corridor);included.add(way);
+   // A detour from forest to forest is not a new outside entrance.
+   if(portals.size()>=2&&connected==portals.size())internal.addAll(corridor);
+   System.out.printf("Gorky underpass %d: %d/%d portals connected, %d graph links%n",way,connected,portals.size(),corridor.size());
+  }
+  return new Crossings(List.copyOf(included),Set.copyOf(all),Set.copyOf(internal));
+ }
+ static int clipNode(Builder b,Coordinate p,Coordinate a,Coordinate z,int from,int to){if(p.distance(a)<1e-9)return b.node("v"+from,a);if(p.distance(z)<1e-9)return b.node("v"+to,z);return b.node("b"+Math.min(from,to)+"/"+Math.max(from,to)+"/"+coordinate(p.x,p.y),p);}
  static void addClipped(Builder b,Geometry part,Coordinate a,Coordinate z,int from,int to,double len,double geomLen,boolean fw,boolean bw){
   if(part instanceof LineString l){if(l.getLength()<1e-12)return;Coordinate p=l.getCoordinateN(0),q=l.getCoordinateN(l.getNumPoints()-1);if(p.distance(a)>q.distance(a)){Coordinate temp=p;p=q;q=temp;}
    int u=clipNode(b,p,a,z,from,to),v=clipNode(b,q,a,z,from,to);double d=len*l.getLength()/geomLen;if(fw)b.arc(u,v,d);if(bw)b.arc(v,u,d);
   }else if(part instanceof GeometryCollection gc){for(int i=0;i<gc.getNumGeometries();i++)addClipped(b,gc.getGeometryN(i),a,z,from,to,len,geomLen,fw,bw);}
  }
- static Network build(Graph g,OsmData osm,Geometry forest,Geometry original){
-  Builder b=new Builder();var prepared=PreparedGeometryFactory.prepare(forest);Geometry gaps=forest.difference(original);var gapPrepared=PreparedGeometryFactory.prepare(gaps);Envelope env=forest.getEnvelopeInternal();
-  for(Graph.Edge e:g.edges){if(!LebyazhyeRun.allowed(g,e)||!e.osmType().equals("way"))continue;boolean trail=eligible(e,osm);var u=g.vertices.get(e.from());var v=g.vertices.get(e.to());Coordinate a=new Coordinate(u.lon(),u.lat()),z=new Coordinate(v.lon(),v.lat());if(!env.intersects(new Envelope(a,z)))continue;
-   if(a.distance(z)<1e-12){if((trail?prepared:gapPrepared).covers(Geo.point(a.x,a.y))){int x=b.node("v"+e.from(),a),y=b.node("v"+e.to(),z);if(e.forward())b.arc(x,y,e.lengthM());if(e.backward())b.arc(y,x,e.lengthM());}continue;}
-   LineString line=Geo.line(a,z);if(!(trail?prepared:gapPrepared).intersects(line))continue;
-   Geometry inside=trail?(prepared.covers(line)?line:forest.intersection(line)):(gapPrepared.covers(line)?line:gaps.intersection(line));addClipped(b,inside,a,z,e.from(),e.to(),e.lengthM(),line.getLength(),e.forward(),e.backward());
+ static Network build(Graph g,OsmData osm,Geometry forest,Geometry original,Geometry closed,Crossings crossings){
+  Builder b=new Builder();var prepared=PreparedGeometryFactory.prepare(forest);Geometry gaps=forest.difference(original),roadGaps=closed.difference(original);var gapPrepared=PreparedGeometryFactory.prepare(gaps);var roadGapPrepared=PreparedGeometryFactory.prepare(roadGaps);Set<String> tunnelSegments=new HashSet<>();Envelope env=forest.getEnvelopeInternal();
+  for(Graph.Edge e:g.edges){if(!LebyazhyeRun.allowed(g,e)||!e.osmType().equals("way"))continue;boolean trail=eligible(e,osm);var u=g.vertices.get(e.from());var v=g.vertices.get(e.to());Coordinate a=new Coordinate(u.lon(),u.lat()),z=new Coordinate(v.lon(),v.lat());boolean extended=crossings.edges.contains(e.id());if(!extended&&!env.intersects(new Envelope(a,z)))continue;
+   if(a.distance(z)<1e-12){if(extended||(trail?prepared:roadGapPrepared).covers(Geo.point(a.x,a.y))){int x=b.node("v"+e.from(),a),y=b.node("v"+e.to(),z);if(e.forward())b.arc(x,y,e.lengthM());if(e.backward())b.arc(y,x,e.lengthM());}continue;}
+   LineString line=Geo.line(a,z);if(!extended&&!(trail?prepared:roadGapPrepared).intersects(line))continue;
+   Geometry inside=extended?(prepared.covers(line)?line:forest.intersection(line)):trail?(prepared.covers(line)?line:forest.intersection(line)):(roadGapPrepared.covers(line)?line:roadGaps.intersection(line));
+   int before=b.segments.size();
+   addClipped(b,inside,a,z,e.from(),e.to(),e.lengthM(),line.getLength(),e.forward(),e.backward());
+   if(extended&&!prepared.covers(line))addClipped(b,line.difference(forest),a,z,e.from(),e.to(),e.lengthM(),line.getLength(),e.forward(),e.backward());
+   if(crossings.ways.contains(e.osmId()))for(int i=before;i<b.segments.size();i++){Segment seg=b.segments.get(i);tunnelSegments.add(segmentKey(seg.a,seg.b));}
   }
-  Network n=b.build();if(n.segments.isEmpty())throw new IllegalStateException("Empty forest trail network");for(int i=0;i<n.segments.size();i++){Segment s=n.segments.get(i);if(gapPrepared.covers(Geo.point((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2)))n.gapSegments.set(i);}return n;
+  Network n=b.build();if(n.segments.isEmpty())throw new IllegalStateException("Empty forest trail network");for(int i=0;i<n.segments.size();i++){Segment s=n.segments.get(i);if(gapPrepared.covers(Geo.point((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2)))n.gapSegments.set(i);if(tunnelSegments.contains(segmentKey(s.a,s.b)))n.underpassSegments.set(i);}return n;
  }
  // The outward DAG contains all reachable graph arcs, not only a shortest-path tree.
  // At reconvergence the downstream capacity is shared between incoming outward arcs.
@@ -91,8 +138,8 @@ final class ForestFlow {
    for(int k=0;k<10;k++){matched[k]+=w[k];stopped[k]+=spread.absorbed[k];terminal[k]+=spread.terminal[k];}
    for(int i=0;i<n.segments.size();i++){double[] a=spread.segmentMid[i];for(int k=0;k<10;k++)total[i][k]+=a[k];if(visible(a)){roots.add(row(n.segments.get(i),root,a));for(int k=0;k<10;k++)if(a[k]>=MIN_VISIBLE)rootMasks[root]|=1<<k;}}
   }
-  int mask=0,visibleGapSegments=0;for(int i=0;i<total.length;i++)if(visible(total[i])){if(n.gapSegments.get(i))visibleGapSegments++;totals.add(row(n.segments.get(i),-1,total[i]));for(int k=0;k<10;k++)if(total[i][k]>=MIN_VISIBLE)mask|=1<<k;}
-  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",3);summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",MIN_HALF_LIFE_M);summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
+  int mask=0,visibleGapSegments=0,visibleUnderpassSegments=0;for(int i=0;i<total.length;i++)if(visible(total[i])){if(n.gapSegments.get(i))visibleGapSegments++;if(n.underpassSegments.get(i))visibleUnderpassSegments++;totals.add(row(n.segments.get(i),-1,total[i]));for(int k=0;k<10;k++)if(total[i][k]>=MIN_VISIBLE)mask|=1<<k;}
+  ObjectNode summary=LebyazhyeRun.J.createObjectNode();summary.put("attenuation","entrance-weight-linear-visible-depth");summary.put("branchPolicy","downstream-length-shared-at-merges");summary.put("weightedForks",weightedForks);summary.put("unequalForks",unequalForks);summary.put("depthMultiplier",3);summary.put("referenceWeight",REFERENCE_WEIGHT);summary.put("referenceDepthM",REFERENCE_DEPTH_M);summary.put("minHalfLifeM",MIN_HALF_LIFE_M);summary.put("depth4000M",visibleDepth(4000));summary.put("depth40000M",visibleDepth(40000));summary.set("entryVisibleDepthM",LebyazhyeRun.J.valueToTree(rootDepth));summary.put("minVisible",MIN_VISIBLE);summary.put("networkSegments",n.segments.size());summary.put("networkNodes",n.nodes.size());summary.put("mappedEntrances",mapped);summary.put("visibleSegments",totals.size());summary.put("gapSegments",n.gapSegments.cardinality());summary.put("visibleGapSegments",visibleGapSegments);summary.put("underpassSegments",n.underpassSegments.cardinality());summary.put("visibleUnderpassSegments",visibleUnderpassSegments);summary.put("entrySegmentRows",roots.size());summary.put("visibleMask",mask);summary.set("entryMasks",LebyazhyeRun.J.valueToTree(rootMasks));summary.set("matchedWeight",LebyazhyeRun.numbers(matched));summary.set("unmatchedWeight",LebyazhyeRun.numbers(unmatched));summary.set("stoppedWeight",LebyazhyeRun.numbers(stopped));summary.set("terminalWeight",LebyazhyeRun.numbers(terminal));return summary;
  }
  static void selfTest(){
   Builder b=new Builder();for(int i=0;i<4;i++)b.node("v"+i,new Coordinate(i,i));double len=halfLife(4000);b.arc(0,1,len);b.arc(1,2,len);b.arc(1,3,3*len);b.arc(2,1,len);Network n=b.build();Spread s=spread(n,List.of(0),new double[]{4000,40000});
@@ -105,3 +152,4 @@ final class ForestFlow {
   if(Math.abs(diamond.capacity[0]-152)>1e-9||Math.abs(diamond.edgeWeight[0]-70)>1e-9||Math.abs(diamond.edgeWeight[1]-82)>1e-9)throw new AssertionError("Shared branch length double counted");
  }
 }
+
